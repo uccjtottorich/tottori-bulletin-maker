@@ -14,6 +14,7 @@ import { getBulletinJsonFilename } from '../utils/storage'
 import {
   clearSavedWorkspaceHandle,
   isFileSystemAccessSupported,
+  listWorkspaceExcelFiles,
   listWorkspaceJsonFiles,
   loadSavedWorkspaceHandle,
   pickWorkspaceDirectory,
@@ -22,18 +23,21 @@ import {
   requestWorkspacePermission,
   writeWorkspaceJsonFile,
   type WorkspaceDirectoryHandle,
+  type WorkspaceExcelFileInfo,
   type WorkspaceJsonFileInfo,
 } from '../utils/workspaceFolder'
 
 interface WorkspaceFolderControlProps {
   doc: BulletinDocument
   onLoadDocument: (loaded: BulletinDocument, filename: string) => void
+  onWorkspaceExcelFiles?: (files: WorkspaceExcelFileInfo[]) => Promise<void>
   onToast: (message: string, tone?: 'info' | 'error') => void
 }
 
 export function WorkspaceFolderControl({
   doc,
   onLoadDocument,
+  onWorkspaceExcelFiles,
   onToast,
 }: WorkspaceFolderControlProps) {
   const supported = isFileSystemAccessSupported()
@@ -49,11 +53,17 @@ export function WorkspaceFolderControl({
   const menuContainerRef = useRef<HTMLDivElement>(null)
 
   const refreshFiles = useCallback(
-    async (handle: WorkspaceDirectoryHandle) => {
+    async (handle: WorkspaceDirectoryHandle, scanExcel = true) => {
       setLoadingFiles(true)
       try {
         const list = await listWorkspaceJsonFiles(handle)
         setFiles(list)
+        if (scanExcel && onWorkspaceExcelFiles) {
+          const excelFiles = await listWorkspaceExcelFiles(handle)
+          if (excelFiles.length > 0) {
+            await onWorkspaceExcelFiles(excelFiles)
+          }
+        }
       } catch (err) {
         onToast(
           err instanceof Error
@@ -65,7 +75,7 @@ export function WorkspaceFolderControl({
         setLoadingFiles(false)
       }
     },
-    [onToast],
+    [onToast, onWorkspaceExcelFiles],
   )
 
   useEffect(() => {
@@ -169,8 +179,8 @@ export function WorkspaceFolderControl({
     setSaving(true)
     try {
       await writeWorkspaceJsonFile(dirHandle, targetFilename, doc)
-      await refreshFiles(dirHandle)
-      onToast(`「${dirHandle.name}/${targetFilename}」へ上書き保存しました`)
+      await refreshFiles(dirHandle, false)
+      onToast(`「${dirHandle.name}/json/${targetFilename}」へ上書き保存しました`)
     } catch (err) {
       onToast(
         err instanceof Error
@@ -204,7 +214,7 @@ export function WorkspaceFolderControl({
         type="button"
         onClick={handleConnect}
         className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-teal-300 bg-teal-50 px-2.5 py-1.5 text-xs font-semibold text-teal-800 transition hover:bg-teal-100"
-        title="Google Drive等の同期フォルダを指定し、YYYY-MM-DD.json を直接読み書きします"
+        title="Google Drive等の同期フォルダを指定し、json/YYYY-MM-DD.json の保存と直下Excelの自動検知を行います"
       >
         <FolderOpen className="h-3.5 w-3.5" />
         作業フォルダ接続
@@ -244,7 +254,7 @@ export function WorkspaceFolderControl({
         onClick={handleSaveToFolder}
         disabled={saving}
         className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-teal-400 bg-teal-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-teal-700 disabled:cursor-wait disabled:opacity-60"
-        title={`${dirHandle.name}/${targetFilename} に直接上書き保存します`}
+        title={`${dirHandle.name}/json/${targetFilename} に直接上書き保存します`}
       >
         <Save className="h-3.5 w-3.5" />
         {saving ? '保存中...' : 'フォルダ上書き保存'}
@@ -276,7 +286,7 @@ export function WorkspaceFolderControl({
                 {dirHandle.name}
               </p>
               <p className="text-[10px] text-slate-500">
-                保存先: {targetFilename}
+                保存先: json/{targetFilename}
               </p>
             </div>
             <button
@@ -317,6 +327,11 @@ export function WorkspaceFolderControl({
                         <span className="flex min-w-0 items-center gap-1.5">
                           <FileJson className="h-3.5 w-3.5 shrink-0 text-teal-600" />
                           <span className="truncate">{item.name}</span>
+                          {item.location === 'root' && (
+                            <span className="shrink-0 rounded bg-slate-200 px-1 py-0.5 text-[9px] font-medium text-slate-600">
+                              直下
+                            </span>
+                          )}
                         </span>
                         {isCurrent && (
                           <span className="ml-2 shrink-0 rounded bg-teal-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">

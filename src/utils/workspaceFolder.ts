@@ -24,6 +24,10 @@ export interface WorkspaceDirectoryHandle {
     name: string,
     options?: { create?: boolean },
   ): Promise<WorkspaceFileHandle>
+  getDirectoryHandle(
+    name: string,
+    options?: { create?: boolean },
+  ): Promise<WorkspaceDirectoryHandle>
   queryPermission?(desc: {
     mode: 'read' | 'readwrite'
   }): Promise<WorkspacePermissionState>
@@ -33,6 +37,13 @@ export interface WorkspaceDirectoryHandle {
 }
 
 export interface WorkspaceJsonFileInfo {
+  name: string
+  location: 'json' | 'root'
+  handle: WorkspaceFileHandle
+  lastModified: number
+}
+
+export interface WorkspaceExcelFileInfo {
   name: string
   handle: WorkspaceFileHandle
   lastModified: number
@@ -46,7 +57,6 @@ export function isFileSystemAccessSupported(): boolean {
   if (typeof window === 'undefined') return false
   const win = window as unknown as {
     showDirectoryPicker?: unknown
-    isSecureContext?: boolean
   }
   return typeof win.showDirectoryPicker === 'function'
 }
@@ -170,13 +180,79 @@ export async function pickWorkspaceDirectory(): Promise<WorkspaceDirectoryHandle
 
 const ISO_JSON_RE = /^(\d{4}-\d{2}-\d{2})\.json$/i
 
-export async function listWorkspaceJsonFiles(
-  handle: WorkspaceDirectoryHandle,
+async function collectJsonInDirectory(
+  dirHandle: WorkspaceDirectoryHandle,
+  location: 'json' | 'root',
 ): Promise<WorkspaceJsonFileInfo[]> {
-  const items: WorkspaceJsonFileInfo[] = []
-  for await (const entry of handle.values()) {
+  const result: WorkspaceJsonFileInfo[] = []
+  for await (const entry of dirHandle.values()) {
     if (entry.kind !== 'file') continue
     if (!entry.name.toLowerCase().endsWith('.json')) continue
+    try {
+      const file = await entry.getFile()
+      result.push({
+        name: entry.name,
+        location,
+        handle: entry,
+        lastModified: file.lastModified,
+      })
+    } catch {
+      result.push({
+        name: entry.name,
+        location,
+        handle: entry,
+        lastModified: 0,
+      })
+    }
+  }
+  return result
+}
+
+export async function listWorkspaceJsonFiles(
+  rootHandle: WorkspaceDirectoryHandle,
+): Promise<WorkspaceJsonFileInfo[]> {
+  const byName = new Map<string, WorkspaceJsonFileInfo>()
+
+  // Primary location: <workspace>/json/
+  try {
+    const jsonSubdir = await rootHandle.getDirectoryHandle('json', {
+      create: false,
+    })
+    const subItems = await collectJsonInDirectory(jsonSubdir, 'json')
+    for (const item of subItems) {
+      byName.set(item.name, item)
+    }
+  } catch {
+    // json/ subfolder does not exist yet
+  }
+
+  // Backward-compatible fallback: legacy JSON files directly in root
+  const rootItems = await collectJsonInDirectory(rootHandle, 'root')
+  for (const item of rootItems) {
+    if (!byName.has(item.name)) {
+      byName.set(item.name, item)
+    }
+  }
+
+  return Array.from(byName.values()).sort((a, b) => {
+    const aIso = a.name.match(ISO_JSON_RE)?.[1]
+    const bIso = b.name.match(ISO_JSON_RE)?.[1]
+    if (aIso && bIso) return bIso.localeCompare(aIso) // YYYY-MM-DD newest first
+    if (aIso) return -1
+    if (bIso) return 1
+    return a.name.localeCompare(b.name, 'ja')
+  })
+}
+
+export async function listWorkspaceExcelFiles(
+  rootHandle: WorkspaceDirectoryHandle,
+): Promise<WorkspaceExcelFileInfo[]> {
+  const items: WorkspaceExcelFileInfo[] = []
+  for await (const entry of rootHandle.values()) {
+    if (entry.kind !== 'file') continue
+    const lower = entry.name.toLowerCase()
+    if (entry.name.startsWith('~$')) continue
+    if (!lower.endsWith('.xlsx') && !lower.endsWith('.xls')) continue
     try {
       const file = await entry.getFile()
       items.push({
@@ -193,14 +269,7 @@ export async function listWorkspaceJsonFiles(
     }
   }
 
-  return items.sort((a, b) => {
-    const aIso = a.name.match(ISO_JSON_RE)?.[1]
-    const bIso = b.name.match(ISO_JSON_RE)?.[1]
-    if (aIso && bIso) return bIso.localeCompare(aIso) // YYYY-MM-DD newest first
-    if (aIso) return -1
-    if (bIso) return 1
-    return a.name.localeCompare(b.name, 'ja')
-  })
+  return items.sort((a, b) => b.lastModified - a.lastModified)
 }
 
 export async function readWorkspaceJsonFile(
@@ -212,19 +281,20 @@ export async function readWorkspaceJsonFile(
 }
 
 export async function writeWorkspaceJsonFile(
-  dirHandle: WorkspaceDirectoryHandle,
+  rootHandle: WorkspaceDirectoryHandle,
   filename: string,
   doc: BulletinDocument,
 ): Promise<void> {
-  const perm = await queryWorkspacePermission(dirHandle, 'readwrite')
+  const perm = await queryWorkspacePermission(rootHandle, 'readwrite')
   if (perm !== 'granted') {
-    const req = await requestWorkspacePermission(dirHandle, 'readwrite')
+    const req = await requestWorkspacePermission(rootHandle, 'readwrite')
     if (req !== 'granted') {
       throw new Error('作業フォルダへの書き込み権限が許可されていません。')
     }
   }
 
-  const fileHandle = await dirHandle.getFileHandle(filename, { create: true })
+  const jsonDir = await rootHandle.getDirectoryHandle('json', { create: true })
+  const fileHandle = await jsonDir.getFileHandle(filename, { create: true })
   const writable = await fileHandle.createWritable()
   await writable.write(JSON.stringify(doc, null, 2))
   await writable.close()

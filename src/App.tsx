@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react'
 import { CarryOverModal } from './components/CarryOverModal'
+import { MasterDataControl } from './components/MasterDataControl'
 import { PageDensityControl } from './components/PageDensityControl'
 import { WorkspaceFolderControl } from './components/WorkspaceFolderControl'
 import { Page1Editor } from './components/editor/Page1Editor'
@@ -33,7 +34,15 @@ import type {
 } from './types/bulletin'
 import { computeAutoFit } from './utils/autoFit'
 import { carryOverToNextWeek } from './utils/carryOver'
+import {
+  applyMasterDataToBulletin,
+  detectAndParseExcelFile,
+  loadMasterDataCache,
+  saveMasterDataCache,
+  type MasterDataCache,
+} from './utils/excelMasterData'
 import { FONT_OPTIONS } from './utils/fonts'
+import type { WorkspaceExcelFileInfo } from './utils/workspaceFolder'
 import {
   exportBulletinJson,
   loadFromLocalStorage,
@@ -68,6 +77,9 @@ export function App() {
   const [isOffline, setIsOffline] = useState(() =>
     typeof navigator !== 'undefined' ? !navigator.onLine : false,
   )
+  const [masterData, setMasterData] = useState<MasterDataCache>(() =>
+    loadMasterDataCache(),
+  )
 
   const pageRefs = useRef<Partial<Record<PageKey, PageDOMRefs>>>({})
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -92,6 +104,10 @@ export function App() {
   useEffect(() => {
     saveToLocalStorage(doc)
   }, [doc])
+
+  useEffect(() => {
+    saveMasterDataCache(masterData)
+  }, [masterData])
 
   useEffect(() => {
     const goOnline = () => setIsOffline(false)
@@ -211,6 +227,64 @@ export function App() {
     [doc, showToast],
   )
 
+  const handleWorkspaceExcelFiles = useCallback(
+    async (excelFiles: WorkspaceExcelFileInfo[]) => {
+      let nextSchedule = masterData.schedule
+      let nextAnniversaries = masterData.anniversaries
+      const detected: string[] = []
+
+      for (const item of excelFiles) {
+        try {
+          const file = await item.handle.getFile()
+          const buf = await file.arrayBuffer()
+          const parsed = detectAndParseExcelFile(buf, item.name)
+          if (parsed.kind === 'schedule') {
+            nextSchedule = parsed.data
+            detected.push(`月予定表(${item.name})`)
+          } else {
+            nextAnniversaries = parsed.data
+            detected.push(`記念日(${item.name})`)
+          }
+        } catch {
+          // Skip unrecognized Excel workbooks silently during folder scan
+        }
+      }
+
+      if (detected.length > 0) {
+        setMasterData({
+          schedule: nextSchedule,
+          anniversaries: nextAnniversaries,
+        })
+        showToast(
+          `作業フォルダからマスターExcelを自動読込しました: ${detected.join('・')}`,
+        )
+      }
+    },
+    [masterData.anniversaries, masterData.schedule, showToast],
+  )
+
+  const handleApplyMasterData = useCallback(
+    (scope: 'all' | 'schedule' | 'anniversaries') => {
+      setUndoSnapshot({
+        doc,
+        label: `自動補完前の状態（No.${doc.issueNumber}）`,
+      })
+      const { nextDoc, appliedItems, warnings } = applyMasterDataToBulletin(
+        doc,
+        masterData,
+        scope,
+      )
+      setDoc(nextDoc)
+      if (appliedItems.length > 0) {
+        const suffix = warnings.length > 0 ? `（※${warnings.join(' / ')}）` : ''
+        showToast(`補完完了: ${appliedItems.join('・')}${suffix}`)
+      } else if (warnings.length > 0) {
+        showToast(warnings.join(' / '), 'error')
+      }
+    },
+    [doc, masterData, showToast],
+  )
+
   const handleResetSample = () => {
     if (
       window.confirm(
@@ -321,6 +395,15 @@ export function App() {
             <WorkspaceFolderControl
               doc={doc}
               onLoadDocument={handleLoadFromWorkspace}
+              onWorkspaceExcelFiles={handleWorkspaceExcelFiles}
+              onToast={showToast}
+            />
+
+            <MasterDataControl
+              doc={doc}
+              master={masterData}
+              onUpdateMaster={setMasterData}
+              onApplyMaster={handleApplyMasterData}
               onToast={showToast}
             />
 
