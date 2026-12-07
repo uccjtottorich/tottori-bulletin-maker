@@ -253,6 +253,7 @@ export function carryOverToNextWeek(doc: BulletinDocument): BulletinDocument {
       openingHymn: parsedHymns.openingHymn,
       responsivePsalm:
         nextWeek.responsivePsalm.trim() || doc.page1.responsivePsalm,
+      scripture: nextWeek.scripture.trim() || doc.page1.scripture,
       sermonHymn: parsedHymns.sermonHymn,
       sermonTitle: nextWeek.sermonTitle,
       responseHymn: parsedHymns.responseHymn,

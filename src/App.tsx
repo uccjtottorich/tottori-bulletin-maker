@@ -9,10 +9,12 @@ import {
   Type,
   Undo2,
   Upload,
+  WifiOff,
   X,
 } from 'lucide-react'
 import { CarryOverModal } from './components/CarryOverModal'
 import { PageDensityControl } from './components/PageDensityControl'
+import { WorkspaceFolderControl } from './components/WorkspaceFolderControl'
 import { Page1Editor } from './components/editor/Page1Editor'
 import { Page2Editor } from './components/editor/Page2Editor'
 import { Page3Editor } from './components/editor/Page3Editor'
@@ -63,6 +65,9 @@ export function App() {
     doc: BulletinDocument
     label: string
   } | null>(null)
+  const [isOffline, setIsOffline] = useState(() =>
+    typeof navigator !== 'undefined' ? !navigator.onLine : false,
+  )
 
   const pageRefs = useRef<Partial<Record<PageKey, PageDOMRefs>>>({})
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -87,6 +92,17 @@ export function App() {
   useEffect(() => {
     saveToLocalStorage(doc)
   }, [doc])
+
+  useEffect(() => {
+    const goOnline = () => setIsOffline(false)
+    const goOffline = () => setIsOffline(true)
+    window.addEventListener('online', goOnline)
+    window.addEventListener('offline', goOffline)
+    return () => {
+      window.removeEventListener('online', goOnline)
+      window.removeEventListener('offline', goOffline)
+    }
+  }, [])
 
   const handleRegisterRefs = useCallback(
     (pageKey: PageKey, refs: PageDOMRefs | null) => {
@@ -183,6 +199,18 @@ export function App() {
     }
   }
 
+  const handleLoadFromWorkspace = useCallback(
+    (loaded: BulletinDocument, filename: string) => {
+      setUndoSnapshot({
+        doc,
+        label: `読込前の状態（No.${doc.issueNumber}）`,
+      })
+      setDoc(loaded)
+      showToast(`${filename} を作業フォルダから読み込みました`)
+    },
+    [doc, showToast],
+  )
+
   const handleResetSample = () => {
     if (
       window.confirm(
@@ -246,6 +274,16 @@ export function App() {
               </div>
             </div>
 
+            {isOffline && (
+              <span
+                className="inline-flex items-center gap-1 rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-semibold text-slate-700"
+                title="オフライン環境です。編集内容の自動保存・印刷・作業フォルダ操作は引き続き利用できます。"
+              >
+                <WifiOff className="h-3.5 w-3.5" />
+                オフライン動作中
+              </span>
+            )}
+
             {overflowPages.length > 0 && (
               <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-700">
                 <AlertTriangle className="h-3.5 w-3.5" />
@@ -279,6 +317,12 @@ export function App() {
                 ))}
               </select>
             </div>
+
+            <WorkspaceFolderControl
+              doc={doc}
+              onLoadDocument={handleLoadFromWorkspace}
+              onToast={showToast}
+            />
 
             <button
               type="button"

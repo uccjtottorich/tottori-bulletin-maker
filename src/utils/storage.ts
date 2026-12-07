@@ -157,9 +157,14 @@ export function saveToLocalStorage(doc: BulletinDocument): void {
   }
 }
 
+export function getBulletinJsonFilename(doc: BulletinDocument): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(doc.date)
+    ? `${doc.date}.json`
+    : 'bulletin-draft.json'
+}
+
 export function exportBulletinJson(doc: BulletinDocument): string {
-  const yyyymmdd = doc.date.replace(/-/g, '') || 'draft'
-  const filename = `主日礼拝週報${yyyymmdd}.json`
+  const filename = getBulletinJsonFilename(doc)
   const blob = new Blob([JSON.stringify(doc, null, 2)], {
     type: 'application/json;charset=utf-8',
   })
