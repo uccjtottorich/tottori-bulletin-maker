@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  AlertCircle,
+  Check,
   ChevronDown,
   FileJson,
   FolderCheck,
   FolderOpen,
   FolderSync,
+  Loader2,
   RefreshCw,
   Save,
   Unlink,
@@ -26,6 +29,19 @@ import {
   type WorkspaceExcelFileInfo,
   type WorkspaceJsonFileInfo,
 } from '../utils/workspaceFolder'
+
+const AUTO_SAVE_DEBOUNCE_MS = 1500
+
+type AutoSaveStatus =
+  | { state: 'idle' }
+  | { state: 'pending' }
+  | { state: 'saving' }
+  | { state: 'saved'; timeLabel: string }
+  | { state: 'error'; message: string }
+
+function formatHHMM(date: Date): string {
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+}
 
 interface WorkspaceFolderControlProps {
   doc: BulletinDocument
@@ -49,8 +65,23 @@ export function WorkspaceFolderControl({
   const [loadingFiles, setLoadingFiles] = useState(false)
   const [saving, setSaving] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [autoSaveStatus, setAutoSaveStatus] = useState<AutoSaveStatus>({
+    state: 'idle',
+  })
 
   const menuContainerRef = useRef<HTMLDivElement>(null)
+  const lastSavedJsonRef = useRef<string | null>(null)
+  const autoSaveTimerRef = useRef<number | null>(null)
+  const writeInFlightRef = useRef<boolean>(false)
+  const latestDocRef = useRef<BulletinDocument>(doc)
+  latestDocRef.current = doc
+
+  const clearAutoSaveTimer = useCallback(() => {
+    if (autoSaveTimerRef.current !== null) {
+      window.clearTimeout(autoSaveTimerRef.current)
+      autoSaveTimerRef.current = null
+    }
+  }, [])
 
   const refreshFiles = useCallback(
     async (handle: WorkspaceDirectoryHandle, scanExcel = true) => {
@@ -86,6 +117,8 @@ export function WorkspaceFolderControl({
       const perm = await queryWorkspacePermission(saved, 'readwrite')
       if (cancelled) return
       if (perm === 'granted') {
+        lastSavedJsonRef.current = JSON.stringify(latestDocRef.current)
+        setAutoSaveStatus({ state: 'idle' })
         setDirHandle(saved)
         setNeedsReconnect(false)
         await refreshFiles(saved)
@@ -113,6 +146,69 @@ export function WorkspaceFolderControl({
     return () => window.removeEventListener('mousedown', handleClickOutside)
   }, [menuOpen])
 
+  // Real-time debounced auto-save to json/YYYY-MM-DD.json (1.5s)
+  useEffect(() => {
+    clearAutoSaveTimer()
+    if (!supported || !dirHandle || needsReconnect) {
+      return
+    }
+
+    const serialized = JSON.stringify(doc)
+    if (lastSavedJsonRef.current === null) {
+      lastSavedJsonRef.current = serialized
+      return
+    }
+    if (serialized === lastSavedJsonRef.current) {
+      return
+    }
+
+    setAutoSaveStatus({ state: 'pending' })
+
+    const performAutoSave = async () => {
+      if (writeInFlightRef.current) {
+        autoSaveTimerRef.current = window.setTimeout(performAutoSave, 400)
+        return
+      }
+      const snapshotDoc = latestDocRef.current
+      const snapshotJson = JSON.stringify(snapshotDoc)
+      const filename = getBulletinJsonFilename(snapshotDoc)
+
+      writeInFlightRef.current = true
+      setAutoSaveStatus({ state: 'saving' })
+      try {
+        await writeWorkspaceJsonFile(dirHandle, filename, snapshotDoc)
+        lastSavedJsonRef.current = snapshotJson
+        setAutoSaveStatus({
+          state: 'saved',
+          timeLabel: formatHHMM(new Date()),
+        })
+        const list = await listWorkspaceJsonFiles(dirHandle)
+        setFiles(list)
+      } catch (err) {
+        setAutoSaveStatus({
+          state: 'error',
+          message:
+            err instanceof Error
+              ? err.message
+              : '作業フォルダへの自動保存に失敗しました',
+        })
+      } finally {
+        writeInFlightRef.current = false
+      }
+    }
+
+    autoSaveTimerRef.current = window.setTimeout(
+      performAutoSave,
+      AUTO_SAVE_DEBOUNCE_MS,
+    )
+
+    return () => {
+      clearAutoSaveTimer()
+    }
+  }, [clearAutoSaveTimer, dirHandle, doc, needsReconnect, supported])
+
+  useEffect(() => clearAutoSaveTimer, [clearAutoSaveTimer])
+
   if (!supported) {
     // Safari / iPad / unsupported browsers automatically fall back to JSON保存 / JSON読込
     return null
@@ -132,6 +228,9 @@ export function WorkspaceFolderControl({
           return
         }
       }
+      clearAutoSaveTimer()
+      lastSavedJsonRef.current = JSON.stringify(latestDocRef.current)
+      setAutoSaveStatus({ state: 'idle' })
       setDirHandle(picked)
       setNeedsReconnect(false)
       await refreshFiles(picked)
@@ -154,6 +253,9 @@ export function WorkspaceFolderControl({
     }
     const perm = await requestWorkspacePermission(dirHandle, 'readwrite')
     if (perm === 'granted') {
+      clearAutoSaveTimer()
+      lastSavedJsonRef.current = JSON.stringify(latestDocRef.current)
+      setAutoSaveStatus({ state: 'idle' })
       setNeedsReconnect(false)
       await refreshFiles(dirHandle)
       onToast(`作業フォルダ「${dirHandle.name}」に再接続しました`)
@@ -166,6 +268,9 @@ export function WorkspaceFolderControl({
   }
 
   const handleDisconnect = async () => {
+    clearAutoSaveTimer()
+    lastSavedJsonRef.current = null
+    setAutoSaveStatus({ state: 'idle' })
     await clearSavedWorkspaceHandle()
     setDirHandle(null)
     setNeedsReconnect(false)
@@ -175,27 +280,40 @@ export function WorkspaceFolderControl({
   }
 
   const handleSaveToFolder = async () => {
-    if (!dirHandle || saving) return
+    if (!dirHandle || saving || writeInFlightRef.current) return
+    clearAutoSaveTimer()
+    writeInFlightRef.current = true
     setSaving(true)
+    setAutoSaveStatus({ state: 'saving' })
     try {
+      const serialized = JSON.stringify(doc)
       await writeWorkspaceJsonFile(dirHandle, targetFilename, doc)
+      lastSavedJsonRef.current = serialized
+      setAutoSaveStatus({
+        state: 'saved',
+        timeLabel: formatHHMM(new Date()),
+      })
       await refreshFiles(dirHandle, false)
       onToast(`「${dirHandle.name}/json/${targetFilename}」へ上書き保存しました`)
     } catch (err) {
-      onToast(
+      const msg =
         err instanceof Error
-          ? `フォルダ保存に失敗しました: ${err.message}`
-          : '作業フォルダへの保存に失敗しました',
-        'error',
-      )
+          ? err.message
+          : '作業フォルダへの保存に失敗しました'
+      setAutoSaveStatus({ state: 'error', message: msg })
+      onToast(`フォルダ保存に失敗しました: ${msg}`, 'error')
     } finally {
       setSaving(false)
+      writeInFlightRef.current = false
     }
   }
 
   const handleOpenFile = async (item: WorkspaceJsonFileInfo) => {
     try {
+      clearAutoSaveTimer()
       const loaded = await readWorkspaceJsonFile(item.handle)
+      lastSavedJsonRef.current = JSON.stringify(loaded)
+      setAutoSaveStatus({ state: 'idle' })
       onLoadDocument(loaded, item.name)
       setMenuOpen(false)
     } catch (err) {
@@ -214,7 +332,7 @@ export function WorkspaceFolderControl({
         type="button"
         onClick={handleConnect}
         className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-teal-300 bg-teal-50 px-2.5 py-1.5 text-xs font-semibold text-teal-800 transition hover:bg-teal-100"
-        title="Google Drive等の同期フォルダを指定し、json/YYYY-MM-DD.json の保存と直下Excelの自動検知を行います"
+        title="Google Drive等の同期フォルダを指定し、json/YYYY-MM-DD.json の自動保存と直下Excelの自動検知を行います"
       >
         <FolderOpen className="h-3.5 w-3.5" />
         作業フォルダ接続
@@ -248,17 +366,51 @@ export function WorkspaceFolderControl({
   }
 
   return (
-    <div ref={menuContainerRef} className="relative inline-flex items-center gap-1">
+    <div ref={menuContainerRef} className="relative inline-flex items-center gap-1.5">
       <button
         type="button"
         onClick={handleSaveToFolder}
         disabled={saving}
         className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-teal-400 bg-teal-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-teal-700 disabled:cursor-wait disabled:opacity-60"
-        title={`${dirHandle.name}/json/${targetFilename} に直接上書き保存します`}
+        title={`${dirHandle.name}/json/${targetFilename} に今すぐ上書き保存します（編集停止1.5秒後に自動保存も動作します）`}
       >
         <Save className="h-3.5 w-3.5" />
         {saving ? '保存中...' : 'フォルダ上書き保存'}
       </button>
+
+      {/* Auto-save status indicator */}
+      {autoSaveStatus.state === 'pending' || autoSaveStatus.state === 'saving' ? (
+        <span
+          className="inline-flex items-center gap-1 rounded-md border border-teal-200 bg-teal-50 px-2 py-1 text-[11px] font-medium text-teal-800"
+          title={`json/${targetFilename} へ自動保存しています`}
+        >
+          <Loader2 className="h-3 w-3 animate-spin" />
+          自動保存中...
+        </span>
+      ) : autoSaveStatus.state === 'saved' ? (
+        <span
+          className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-800"
+          title={`json/${targetFilename} へ自動保存済み`}
+        >
+          <Check className="h-3 w-3" />
+          自動保存済み ({autoSaveStatus.timeLabel})
+        </span>
+      ) : autoSaveStatus.state === 'error' ? (
+        <span
+          className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2 py-1 text-[11px] font-medium text-red-700"
+          title={autoSaveStatus.message}
+        >
+          <AlertCircle className="h-3 w-3" />
+          自動保存失敗
+        </span>
+      ) : (
+        <span
+          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-600"
+          title={`編集後1.5秒で json/${targetFilename} へ自動保存されます`}
+        >
+          自動保存ON
+        </span>
+      )}
 
       <button
         type="button"
@@ -286,7 +438,7 @@ export function WorkspaceFolderControl({
                 {dirHandle.name}
               </p>
               <p className="text-[10px] text-slate-500">
-                保存先: json/{targetFilename}
+                保存先: json/{targetFilename}（1.5秒自動保存）
               </p>
             </div>
             <button
