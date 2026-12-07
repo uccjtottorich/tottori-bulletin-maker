@@ -587,6 +587,18 @@ export function App() {
                           }))
                       : undefined
                 }
+                scriptureStyle={
+                  activePage === 'page1' ? doc.page1.scriptureStyle : undefined
+                }
+                onScriptureStyleChange={
+                  activePage === 'page1'
+                    ? (next) =>
+                        setDoc((prev) => ({
+                          ...prev,
+                          page1: { ...prev.page1, scriptureStyle: next },
+                        }))
+                    : undefined
+                }
               />
 
               {activePage === 'page1' && (

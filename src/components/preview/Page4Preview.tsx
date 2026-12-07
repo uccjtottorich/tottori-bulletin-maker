@@ -5,6 +5,7 @@ import {
   getServiceTitleInlineStyle,
 } from '../../utils/autoFit'
 import {
+  formatFullwidthTime,
   formatNextWeekHeading,
   formatWorshipNumerals,
 } from '../../utils/textSanitize'
@@ -57,12 +58,12 @@ export function Page4Preview({ doc }: Page4PreviewProps) {
           {regularMeetings.map((rm) => (
             <div
               key={rm.id}
-              className="grid grid-cols-[1fr_5.5em_4.5em] items-baseline gap-x-2"
+              className="grid grid-cols-[1fr_5em_minmax(5.2em,auto)] items-baseline gap-x-2"
             >
               <span className="whitespace-nowrap">● {rm.name}</span>
               <span className="whitespace-nowrap">{rm.day}</span>
               <span className="text-right tabular-nums whitespace-nowrap">
-                {rm.time}
+                {formatFullwidthTime(rm.time)}
               </span>
             </div>
           ))}
@@ -88,6 +89,8 @@ export function Page4Preview({ doc }: Page4PreviewProps) {
             <span
               style={getServiceTitleInlineStyle(
                 page4.serviceTitleStyle ?? DEFAULT_SERVICE_TITLE_STYLE,
+                0,
+                { compensateWidth: true },
               )}
             >
               &lt; 次週{' '}

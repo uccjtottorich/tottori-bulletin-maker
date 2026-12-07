@@ -83,30 +83,88 @@ export function isServiceTitleStyleModified(style: {
 export function getServiceTitleInlineStyle(
   style: { scaleX: number; letterSpacingEm: number; fontSizeOffsetPt: number },
   baseLetterSpacingEm = 0,
+  options?: {
+    allowWrapAtDefaultScale?: boolean
+    compensateWidth?: boolean
+  },
 ): {
-  display: 'inline-block'
-  whiteSpace: 'nowrap'
-  transformOrigin: string
+  display?: 'inline-block'
+  whiteSpace?: 'nowrap'
+  transformOrigin?: string
   transform?: string
+  width?: string
   letterSpacing?: string
   fontSize?: string
 } {
   const scaleRatio = style.scaleX / 100
+  const isScaled = Math.abs(scaleRatio - 1) > 1e-6
   const totalLetterSpacing = baseLetterSpacingEm + style.letterSpacingEm
-  return {
-    display: 'inline-block',
-    whiteSpace: 'nowrap',
-    transformOrigin: 'left center',
-    ...(Math.abs(scaleRatio - 1) > 1e-6
-      ? { transform: `scaleX(${scaleRatio.toFixed(4)})` }
-      : {}),
-    ...(Math.abs(style.letterSpacingEm) > 1e-6 || Math.abs(baseLetterSpacingEm) > 1e-6
+  const textStyles: {
+    letterSpacing?: string
+    fontSize?: string
+  } = {
+    ...(Math.abs(style.letterSpacingEm) > 1e-6 ||
+    Math.abs(baseLetterSpacingEm) > 1e-6
       ? { letterSpacing: `${totalLetterSpacing.toFixed(3)}em` }
       : {}),
     ...(Math.abs(style.fontSizeOffsetPt) > 1e-6
       ? { fontSize: `calc(1em + ${style.fontSizeOffsetPt}pt)` }
       : {}),
   }
+
+  if (options?.allowWrapAtDefaultScale && !isScaled) {
+    return textStyles
+  }
+
+  return {
+    display: 'inline-block',
+    whiteSpace: 'nowrap',
+    transformOrigin: 'left center',
+    ...(isScaled ? { transform: `scaleX(${scaleRatio.toFixed(4)})` } : {}),
+    ...(options?.compensateWidth && scaleRatio < 1
+      ? { width: `${(100 / scaleRatio).toFixed(2)}%` }
+      : {}),
+    ...textStyles,
+  }
+}
+
+export function estimateTextWidthEm(text: string): number {
+  let width = 0
+  for (const ch of text) {
+    if (/^[\u0020-\u007e\uff61-\uff9f]$/.test(ch)) {
+      width += 0.55
+    } else {
+      width += 1.0
+    }
+  }
+  return width
+}
+
+export function computeAutoScaleX(
+  available: number,
+  content: number,
+  minScale = 0.5,
+): number {
+  if (available <= 0 || content <= 0 || content <= available) return 1
+  return Math.max(minScale, Math.min(1, available / content))
+}
+
+export function computeMeetingTimeScaleX(
+  text: string,
+  maxWidthEm: number,
+  measuredAvailablePx?: number,
+  measuredContentPx?: number,
+  minScale = 0.5,
+): number {
+  if (
+    measuredAvailablePx !== undefined &&
+    measuredContentPx !== undefined &&
+    measuredAvailablePx > 0 &&
+    measuredContentPx > 0
+  ) {
+    return computeAutoScaleX(measuredAvailablePx, measuredContentPx, minScale)
+  }
+  return computeAutoScaleX(maxWidthEm, estimateTextWidthEm(text), minScale)
 }
 
 export function splitOfferingLabel(

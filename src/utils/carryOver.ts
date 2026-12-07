@@ -190,8 +190,10 @@ export function getCarryOverSummary(doc: BulletinDocument): CarryOverSummary {
     currentDateLabel: formatJapaneseDate(doc.date),
     nextDateLabel: formatJapaneseDate(nextDate),
     promotedServiceTitle:
-      doc.page4.nextWeek.serviceTitle.replace(/予告$/, '').trim() ||
-      doc.page1.serviceTitle,
+      doc.page4.nextWeek.serviceTitle
+        .replace(/^[\s\u3000]+|[\s\u3000]+$/g, '')
+        .replace(/予告$/, '')
+        .replace(/^[\s\u3000]+|[\s\u3000]+$/g, '') || doc.page1.serviceTitle,
     promotedSermonTitle: doc.page4.nextWeek.sermonTitle,
     promotedPreacher: doc.page4.nextWeek.preacher,
     movedMeetingsCount: doc.page2.nextWeekMeetings.length,
@@ -250,6 +252,7 @@ export function carryOverToNextWeek(doc: BulletinDocument): BulletinDocument {
     page1: {
       ...doc.page1,
       serviceTitleStyle: { ...doc.page1.serviceTitleStyle },
+      scriptureStyle: { ...doc.page1.scriptureStyle },
       startTime: nextWeek.startTime.trim() || doc.page1.startTime,
       serviceTitle: formatWorshipNumerals(promotedServiceTitle),
       callToWorship:
@@ -292,7 +295,7 @@ export function carryOverToNextWeek(doc: BulletinDocument): BulletinDocument {
     page2: {
       thisWeekMeetings: promotedThisWeekMeetings,
       nextWeekMeetings: [],
-      personalNews: '',
+      personalNews: { enabled: false, items: [] },
       reports: '',
     },
     notices: continuedNotices,

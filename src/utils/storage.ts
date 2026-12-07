@@ -46,6 +46,24 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
     }
   }
 
+  const mergeServiceTitleStyle = (
+    rawStyle:
+      | { scaleX?: unknown; letterSpacingEm?: unknown; fontSizeOffsetPt?: unknown }
+      | undefined,
+    fallback: typeof base.page1.serviceTitleStyle,
+  ) => ({
+    scaleX:
+      typeof rawStyle?.scaleX === 'number' ? rawStyle.scaleX : fallback.scaleX,
+    letterSpacingEm:
+      typeof rawStyle?.letterSpacingEm === 'number'
+        ? rawStyle.letterSpacingEm
+        : fallback.letterSpacingEm,
+    fontSizeOffsetPt:
+      typeof rawStyle?.fontSizeOffsetPt === 'number'
+        ? rawStyle.fontSizeOffsetPt
+        : fallback.fontSizeOffsetPt,
+  })
+
   return {
     ...base,
     ...raw,
@@ -60,20 +78,14 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
     page1: {
       ...base.page1,
       ...(raw.page1 ?? {}),
-      serviceTitleStyle: {
-        scaleX:
-          typeof raw.page1?.serviceTitleStyle?.scaleX === 'number'
-            ? raw.page1.serviceTitleStyle.scaleX
-            : base.page1.serviceTitleStyle.scaleX,
-        letterSpacingEm:
-          typeof raw.page1?.serviceTitleStyle?.letterSpacingEm === 'number'
-            ? raw.page1.serviceTitleStyle.letterSpacingEm
-            : base.page1.serviceTitleStyle.letterSpacingEm,
-        fontSizeOffsetPt:
-          typeof raw.page1?.serviceTitleStyle?.fontSizeOffsetPt === 'number'
-            ? raw.page1.serviceTitleStyle.fontSizeOffsetPt
-            : base.page1.serviceTitleStyle.fontSizeOffsetPt,
-      },
+      serviceTitleStyle: mergeServiceTitleStyle(
+        raw.page1?.serviceTitleStyle,
+        base.page1.serviceTitleStyle,
+      ),
+      scriptureStyle: mergeServiceTitleStyle(
+        raw.page1?.scriptureStyle,
+        base.page1.scriptureStyle,
+      ),
       leaderLineStyle:
         raw.page1?.leaderLineStyle === 'dotted' ||
         raw.page1?.leaderLineStyle === 'solid' ||
@@ -105,6 +117,33 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
       nextWeekMeetings: Array.isArray(raw.page2?.nextWeekMeetings)
         ? raw.page2.nextWeekMeetings
         : base.page2.nextWeekMeetings,
+      personalNews: (() => {
+        const rawPn = raw.page2?.personalNews as unknown
+        if (typeof rawPn === 'string') {
+          return rawPn.trim().length > 0
+            ? { enabled: true, items: [{ id: 'pn-legacy-0', text: rawPn }] }
+            : { enabled: false, items: [] }
+        }
+        if (rawPn && typeof rawPn === 'object') {
+          const obj = rawPn as { enabled?: unknown; items?: unknown }
+          return {
+            enabled: Boolean(obj.enabled),
+            items: Array.isArray(obj.items)
+              ? obj.items.map((item, idx) => {
+                  const rec = (item ?? {}) as { id?: unknown; text?: unknown }
+                  return {
+                    id:
+                      typeof rec.id === 'string' && rec.id
+                        ? rec.id
+                        : `pn-${idx}`,
+                    text: typeof rec.text === 'string' ? rec.text : '',
+                  }
+                })
+              : [],
+          }
+        }
+        return { enabled: false, items: [] }
+      })(),
     },
     notices: Array.isArray(raw.notices)
       ? raw.notices.map((n) => ({
@@ -138,20 +177,10 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
     page4: {
       ...base.page4,
       ...(raw.page4 ?? {}),
-      serviceTitleStyle: {
-        scaleX:
-          typeof raw.page4?.serviceTitleStyle?.scaleX === 'number'
-            ? raw.page4.serviceTitleStyle.scaleX
-            : base.page4.serviceTitleStyle.scaleX,
-        letterSpacingEm:
-          typeof raw.page4?.serviceTitleStyle?.letterSpacingEm === 'number'
-            ? raw.page4.serviceTitleStyle.letterSpacingEm
-            : base.page4.serviceTitleStyle.letterSpacingEm,
-        fontSizeOffsetPt:
-          typeof raw.page4?.serviceTitleStyle?.fontSizeOffsetPt === 'number'
-            ? raw.page4.serviceTitleStyle.fontSizeOffsetPt
-            : base.page4.serviceTitleStyle.fontSizeOffsetPt,
-      },
+      serviceTitleStyle: mergeServiceTitleStyle(
+        raw.page4?.serviceTitleStyle,
+        base.page4.serviceTitleStyle,
+      ),
       nextWeek: {
         ...base.page4.nextWeek,
         ...(raw.page4?.nextWeek ?? {}),

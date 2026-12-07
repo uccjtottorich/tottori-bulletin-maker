@@ -57,6 +57,8 @@ interface PageDensityControlProps {
   }) => void
   serviceTitleStyle?: ServiceTitleStyle
   onServiceTitleStyleChange?: (next: ServiceTitleStyle) => void
+  scriptureStyle?: ServiceTitleStyle
+  onScriptureStyleChange?: (next: ServiceTitleStyle) => void
 }
 
 const PX_PER_MM = 96 / 25.4
@@ -84,6 +86,8 @@ export function PageDensityControl({
   onOfferingLongLabelChange,
   serviceTitleStyle,
   onServiceTitleStyleChange,
+  scriptureStyle,
+  onScriptureStyleChange,
 }: PageDensityControlProps) {
   const [blocksOpen, setBlocksOpen] = useState(true)
   const [selectedBlockKey, setSelectedBlockKey] = useState<string>('')
@@ -184,6 +188,9 @@ export function PageDensityControl({
       onServiceTitleStyleChange
     ) {
       onServiceTitleStyleChange(cloneDefaultServiceTitleStyle())
+    }
+    if (pageKey === 'page1' && onScriptureStyleChange) {
+      onScriptureStyleChange(cloneDefaultServiceTitleStyle())
     }
   }
 
@@ -522,6 +529,13 @@ export function PageDensityControl({
               title="主日・節気名の調整（礼拝式順下）"
               style={serviceTitleStyle}
               onChange={onServiceTitleStyleChange}
+            />
+          )}
+          {scriptureStyle && onScriptureStyleChange && (
+            <ServiceTitleStyleCard
+              title="礼拝式順『聖書』欄の調整（長い新約聖書名等）"
+              style={scriptureStyle}
+              onChange={onScriptureStyleChange}
             />
           )}
         </div>

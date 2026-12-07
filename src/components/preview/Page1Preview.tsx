@@ -363,6 +363,7 @@ export function Page1Preview({ doc }: Page1PreviewProps) {
               style={getServiceTitleInlineStyle(
                 page1.serviceTitleStyle ?? DEFAULT_SERVICE_TITLE_STYLE,
                 0.04,
+                { compensateWidth: true },
               )}
             >
               {formatWorshipNumerals(page1.serviceTitle)}
@@ -431,9 +432,42 @@ export function Page1Preview({ doc }: Page1PreviewProps) {
 
                       {/* Content left-aligned + trailing leader line */}
                       <div className="flex min-w-0 flex-1 items-center">
-                        <span className="min-w-0 text-left leading-snug">
-                          {formatWorshipNumerals(row.content)}
-                        </span>
+                        {row.key === 'scripture' ? (
+                          (() => {
+                            const scriptureStyle =
+                              page1.scriptureStyle ??
+                              DEFAULT_SERVICE_TITLE_STYLE
+                            const useFullWidthBox =
+                              leaderStyle === 'none' &&
+                              scriptureStyle.scaleX < 100
+                            return (
+                              <span
+                                className={
+                                  useFullWidthBox
+                                    ? 'min-w-0 flex-1 text-left leading-snug'
+                                    : 'min-w-0 text-left leading-snug'
+                                }
+                              >
+                                <span
+                                  style={getServiceTitleInlineStyle(
+                                    scriptureStyle,
+                                    0,
+                                    {
+                                      allowWrapAtDefaultScale: true,
+                                      compensateWidth: useFullWidthBox,
+                                    },
+                                  )}
+                                >
+                                  {formatWorshipNumerals(row.content)}
+                                </span>
+                              </span>
+                            )
+                          })()
+                        ) : (
+                          <span className="min-w-0 text-left leading-snug">
+                            {formatWorshipNumerals(row.content)}
+                          </span>
+                        )}
                         {hasLeader && <TrailingLeaderLine style={leaderStyle} />}
                       </div>
                     </>

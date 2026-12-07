@@ -32,6 +32,7 @@ export function createSamplePreset(): BulletinDocument {
       startTime: '10:30',
       serviceTitle: '降誕前節第3主日礼拝',
       serviceTitleStyle: cloneDefaultServiceTitleStyle(),
+      scriptureStyle: cloneDefaultServiceTitleStyle(),
       leaderLineStyle: 'none',
       longLabelScaleX: 92,
       longLabelLetterSpacingEm: -0.02,
@@ -247,7 +248,7 @@ export function createSamplePreset(): BulletinDocument {
           time: '',
         },
       ],
-      personalNews: '',
+      personalNews: { enabled: false, items: [] },
       reports: '',
     },
     notices: [

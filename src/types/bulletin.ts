@@ -83,6 +83,7 @@ export interface Page1Data {
   startTime: string
   serviceTitle: string
   serviceTitleStyle: ServiceTitleStyle
+  scriptureStyle: ServiceTitleStyle
   leaderLineStyle: LeaderLineStyle
   longLabelScaleX: number
   longLabelLetterSpacingEm: number
@@ -148,10 +149,20 @@ export interface NoticeItem {
   continueNextWeek: boolean
 }
 
+export interface PersonalNewsItem {
+  id: string
+  text: string
+}
+
+export interface PersonalNewsSection {
+  enabled: boolean
+  items: PersonalNewsItem[]
+}
+
 export interface Page2Data {
   thisWeekMeetings: MeetingItem[]
   nextWeekMeetings: MeetingItem[]
-  personalNews: string
+  personalNews: PersonalNewsSection
   reports: string
 }
 

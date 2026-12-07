@@ -37,6 +37,14 @@ const toHalfwidthDigits = (s: string) =>
   s.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
 
 /**
+ * 4面「定例集会」等の時刻表記に含まれる半角数字（0-9）および半角コロン（:）を全角（０-９、：）に統一する。
+ */
+export function formatFullwidthTime(text: string): string {
+  if (!text) return text
+  return toFullwidthDigits(text).replace(/:/g, '：')
+}
+
+/**
  * Formats numbers in Order of Worship and Next-Week Preview:
  * - Converts general digits (0-9) and time/chapter colons (:) to fullwidth.
  * - Keeps page numbers after "p." / "pp." (e.g. p.1474, p.21) halfwidth.

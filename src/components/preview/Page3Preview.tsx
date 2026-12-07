@@ -193,6 +193,9 @@ export function Page3Preview({ doc }: Page3PreviewProps) {
     anniversaries.birth.length > 0 ||
     anniversaries.baptism.length > 0 ||
     anniversaries.memorial.length > 0
+  const hasPage3Notices = page3Notices.length > 0
+  const hasBeforeAnniversaries = hasPage3Notices
+  const hasBeforeOfferings = hasPage3Notices || hasAnyAnniversary
 
   const combineBirthAndBaptism =
     offerings.birth.trim().length > 0 &&
@@ -222,7 +225,7 @@ export function Page3Preview({ doc }: Page3PreviewProps) {
       {/* 今週の記念日 */}
       {hasAnyAnniversary && (
         <div
-          className={page3Notices.length > 0 ? 'bulletin-sec-gap' : ''}
+          className={hasBeforeAnniversaries ? 'bulletin-chapter-gap' : ''}
           style={getBlockContainerStyle('anniversaries')}
         >
           <SectionBadge title="【今週の記念日】" />
@@ -239,7 +242,7 @@ export function Page3Preview({ doc }: Page3PreviewProps) {
 
       {/* 献金報告 */}
       <div
-        className="bulletin-sec-gap"
+        className={hasBeforeOfferings ? 'bulletin-chapter-gap' : ''}
         style={getBlockContainerStyle('offerings')}
       >
         <SectionBadge title="【献 金 報 告】" />
@@ -321,7 +324,7 @@ export function Page3Preview({ doc }: Page3PreviewProps) {
 
       {/* 集会報告 */}
       <div
-        className="bulletin-sec-gap"
+        className="bulletin-chapter-gap"
         style={getBlockContainerStyle('meetingReports')}
       >
         <SectionBadge title="【集 会 報 告】" />

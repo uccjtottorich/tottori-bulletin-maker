@@ -65,6 +65,10 @@
   margin-top: var(--page-sec-gap, 6pt);
 }
 
+.bulletin-chapter-gap {
+  margin-top: calc(var(--page-sec-gap, 6pt) + 0.55em);
+}
+
 .bulletin-p-gap {
   margin-top: var(--page-p-gap, 2.5pt);
 }

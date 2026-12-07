@@ -13,6 +13,7 @@ import type {
   MeetingItem,
   NoticeBullet,
   NoticeItem,
+  PersonalNewsSection,
 } from '../../types/bulletin'
 import { PlainInput, PlainTextarea } from '../PlainInputs'
 
@@ -42,11 +43,51 @@ export function Page2Editor({
   onBeforeBulkChange,
 }: Page2EditorProps) {
   const [optionalOpen, setOptionalOpen] = useState(
-    Boolean(doc.page2.personalNews.trim() || doc.page2.reports.trim()),
+    Boolean(doc.page2.reports.trim()),
   )
   const [reflectOpen, setReflectOpen] = useState(false)
   const [clearNextAfterReflect, setClearNextAfterReflect] = useState(true)
   const { page2, notices } = doc
+  const personalNews: PersonalNewsSection = page2.personalNews ?? {
+    enabled: false,
+    items: [],
+  }
+
+  const updatePersonalNews = (next: PersonalNewsSection) => {
+    onUpdateDoc((prev) => ({
+      ...prev,
+      page2: { ...prev.page2, personalNews: next },
+    }))
+  }
+
+  const enablePersonalNews = () => {
+    updatePersonalNews({
+      enabled: true,
+      items:
+        personalNews.items.length > 0
+          ? personalNews.items
+          : [{ id: `pn-${Date.now()}`, text: '' }],
+    })
+  }
+
+  const addPersonalNewsItem = () => {
+    updatePersonalNews({
+      enabled: true,
+      items: [
+        ...personalNews.items,
+        { id: `pn-${Date.now()}-${personalNews.items.length}`, text: '' },
+      ],
+    })
+  }
+
+  const movePersonalNewsItem = (idx: number, delta: -1 | 1) => {
+    const target = idx + delta
+    if (target < 0 || target >= personalNews.items.length) return
+    const copy = [...personalNews.items]
+    const [removed] = copy.splice(idx, 1)
+    copy.splice(target, 0, removed)
+    updatePersonalNews({ ...personalNews, items: copy })
+  }
 
   const handleReflectNextWeek = (mode: 'replace' | 'append') => {
     if (page2.nextWeekMeetings.length === 0) return
@@ -187,14 +228,118 @@ export function Page2Editor({
         onChange={(next) => updateMeetingList('nextWeekMeetings', next)}
       />
 
-      {/* 個人消息・報告（任意・空欄時非表示） */}
+      {/* 個人消息（追加・削除可能） */}
+      {!personalNews.enabled ? (
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={enablePersonalNews}
+            className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-indigo-400 hover:bg-indigo-50/50 hover:text-indigo-700"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            【個人消息】セクションを追加
+          </button>
+        </div>
+      ) : (
+        <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-slate-800">【個人消息】</h3>
+              <p className="text-[11px] text-slate-500">
+                2面「次週以降の主な集会」の下に表示されます
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={addPersonalNewsItem}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                行追加
+              </button>
+              <button
+                type="button"
+                onClick={() => updatePersonalNews({ enabled: false, items: [] })}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-100"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                セクション削除
+              </button>
+            </div>
+          </div>
+
+          {personalNews.items.length === 0 ? (
+            <p className="text-xs text-slate-400">
+              項目がありません。「＋ 行追加」から入力行を追加できます。
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {personalNews.items.map((item, idx) => (
+                <div key={item.id} className="flex items-start gap-1.5">
+                  <PlainTextarea
+                    rows={2}
+                    value={item.text}
+                    onChange={(v) =>
+                      updatePersonalNews({
+                        ...personalNews,
+                        items: personalNews.items.map((x) =>
+                          x.id === item.id ? { ...x, text: v } : x,
+                        ),
+                      })
+                    }
+                    placeholder="例: 〇〇さんが退院されました。お祈りください。"
+                  />
+                  <div className="flex shrink-0 flex-col items-center gap-0.5 pt-0.5">
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => movePersonalNewsItem(idx, -1)}
+                      className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-30"
+                      title="上へ"
+                    >
+                      <ArrowUp className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === personalNews.items.length - 1}
+                      onClick={() => movePersonalNewsItem(idx, 1)}
+                      className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-30"
+                      title="下へ"
+                    >
+                      <ArrowDown className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updatePersonalNews({
+                          ...personalNews,
+                          items: personalNews.items.filter(
+                            (x) => x.id !== item.id,
+                          ),
+                        })
+                      }
+                      className="cursor-pointer rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                      title="行を削除"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* 報告（任意・空欄時非表示） */}
       <section className="rounded-lg border border-slate-200 bg-white shadow-2xs">
         <button
           type="button"
           onClick={() => setOptionalOpen((v) => !v)}
           className="flex w-full cursor-pointer items-center justify-between px-3.5 py-2.5 text-left text-xs font-bold text-slate-700 hover:bg-slate-50"
         >
-          <span>【個人消息】・【報告】（空欄時は自動非表示）</span>
+          <span>【報告】（空欄時は自動非表示）</span>
           {optionalOpen ? (
             <ChevronDown className="h-4 w-4" />
           ) : (
@@ -203,22 +348,6 @@ export function Page2Editor({
         </button>
         {optionalOpen && (
           <div className="space-y-3 border-t border-slate-200 p-3.5">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-600">
-                【個人消息】
-              </label>
-              <PlainTextarea
-                rows={2}
-                value={page2.personalNews}
-                onChange={(v) =>
-                  onUpdateDoc((prev) => ({
-                    ...prev,
-                    page2: { ...prev.page2, personalNews: v },
-                  }))
-                }
-                placeholder="空欄の場合はプレビュー・印刷に表示されません"
-              />
-            </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-600">
                 【報告】
@@ -523,7 +652,7 @@ function MeetingListSection({
         {items.map((item, idx) => (
           <div
             key={item.id}
-            className="grid grid-cols-[6.6rem_2.6rem_1fr_5.8rem_auto] items-center gap-1.5"
+            className="grid grid-cols-[6.4rem_2.4rem_1fr_8.2rem_auto] items-center gap-1.5"
           >
             <PlainInput
               value={item.sameAsAbove ? '' : item.dateText}
