@@ -19,6 +19,17 @@ export function sanitizePlainText(raw: string, multiline: boolean): string {
 }
 
 /**
+ * 「【個人消息】」などの箇条書き先頭に手動入力された単一の白丸（○ / 〇）と直後の空白を除去し二重化を防ぐ。
+ * 伏せ字の連続表記（「〇〇」「○○」）は本文として保持する。
+ */
+export function stripLeadingWhiteCircleBullet(text: string): string {
+  return text.replace(
+    /^[ \t\u3000]*(?:[○〇](?=[ \t\u3000]+)|○(?!○)|〇(?!〇))[ \t\u3000]*/,
+    '',
+  )
+}
+
+/**
  * Normalizes punctuation/digits if needed for tidy bulletin text.
  */
 export function formatJapaneseDate(isoDate: string): string {

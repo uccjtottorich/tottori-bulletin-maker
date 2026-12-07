@@ -39,6 +39,7 @@ import {
   detectAndParseExcelFile,
   loadMasterDataCache,
   saveMasterDataCache,
+  type MasterApplyScope,
   type MasterDataCache,
 } from './utils/excelMasterData'
 import { FONT_OPTIONS } from './utils/fonts'
@@ -264,7 +265,7 @@ export function App() {
   )
 
   const handleApplyMasterData = useCallback(
-    (scope: 'all' | 'schedule' | 'anniversaries') => {
+    (scope: MasterApplyScope) => {
       setUndoSnapshot({
         doc,
         label: `自動補完前の状態（No.${doc.issueNumber}）`,

@@ -66,7 +66,7 @@ export function CarryOverModal({
               <li>
                 <strong>2面 今週の集会と予定：</strong>
                 {summary.movedMeetingsCount > 0
-                  ? `「次週以降の主な集会」（${summary.movedMeetingsCount}件）を今週欄へ移動します。`
+                  ? `「次週以降の主な集会」（${summary.movedMeetingsCount}件）を今週欄へそのまま引き継ぎます（月予定表Excelでは自動上書きしません）。`
                   : '「次週以降の主な集会」が空のため、現在の「今週の集会と予定」を維持します。'}
               </li>
               <li>

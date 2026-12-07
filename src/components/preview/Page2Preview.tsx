@@ -8,14 +8,15 @@ import {
   computeMeetingTimeScaleX,
   getBlockContainerStyle,
 } from '../../utils/autoFit'
+import { stripLeadingWhiteCircleBullet } from '../../utils/textSanitize'
 
 interface Page2PreviewProps {
   doc: BulletinDocument
 }
 
-function SectionBadge({ title }: { title: string }) {
+export function SectionBadge({ title }: { title: string }) {
   return (
-    <div className="text-center">
+    <div className="bulletin-section-badge-wrap">
       <h2 className="bulletin-section-badge bulletin-bold m-0">{title}</h2>
     </div>
   )
@@ -164,6 +165,12 @@ export function Page2Preview({ doc }: Page2PreviewProps) {
   const page2Notices = notices.filter((n) => n.page === 2)
   const personalNews = page2.personalNews ?? { enabled: false, items: [] }
   const personalNewsItems = personalNews.items ?? []
+  const normalizedPersonalNewsItems = personalNewsItems
+    .map((item) => ({
+      id: item.id,
+      displayText: stripLeadingWhiteCircleBullet(item.text),
+    }))
+    .filter((item) => item.displayText.trim().length > 0)
   const hasPersonalNews = Boolean(personalNews.enabled)
   const hasReports = page2.reports.trim().length > 0
 
@@ -186,23 +193,21 @@ export function Page2Preview({ doc }: Page2PreviewProps) {
           {hasPersonalNews && (
             <div className="bulletin-chapter-gap">
               <SectionBadge title="【個 人 消 息】" />
-              {personalNewsItems.some(
-                (item) => item.text.trim().length > 0,
-              ) && (
+              {normalizedPersonalNewsItems.length > 0 && (
                 <div
                   className="bulletin-p-gap flex flex-col"
                   style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.42)' }}
                 >
-                  {personalNewsItems
-                    .filter((item) => item.text.trim().length > 0)
-                    .map((item) => (
-                      <div
-                        key={item.id}
-                        className="text-justify whitespace-pre-wrap"
-                      >
-                        {item.text}
+                  {normalizedPersonalNewsItems.map((item) => (
+                    <div key={item.id} className="flex items-start gap-1">
+                      <span className="w-[1.3em] shrink-0 text-center text-[0.95em]">
+                        ○
+                      </span>
+                      <div className="min-w-0 flex-1 text-justify whitespace-pre-wrap">
+                        {item.displayText}
                       </div>
-                    ))}
+                    </div>
+                  ))}
                 </div>
               )}
             </div>

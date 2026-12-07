@@ -710,19 +710,48 @@ export interface AutoFillResult {
   warnings: string[]
 }
 
+export type MasterApplyScope =
+  | 'all'
+  | 'schedule-next-only'
+  | 'schedule-both'
+  | 'anniversaries'
+
 /**
  * マスターデータ（月予定表・記念日）を現在編集中の週報へ一括反映する。
  */
 export function applyMasterDataToBulletin(
   doc: BulletinDocument,
   master: MasterDataCache,
-  scope: 'all' | 'schedule' | 'anniversaries' = 'all',
+  scope: MasterApplyScope = 'all',
 ): AutoFillResult {
   const appliedItems: string[] = []
   const warnings: string[] = []
   let nextDoc: BulletinDocument = { ...doc }
 
-  if ((scope === 'all' || scope === 'schedule') && master.schedule) {
+  if (scope === 'schedule-next-only' && master.schedule) {
+    const nextIso = addDaysIso(doc.date, 7)
+    const nextWeek = master.schedule.weeks[nextIso]
+
+    if (nextWeek) {
+      nextDoc = {
+        ...nextDoc,
+        page2: {
+          ...nextDoc.page2,
+          nextWeekMeetings: nextWeek.meetings.map((m, idx) => ({
+            ...m,
+            id: `nw-xl-${Date.now()}-${idx}`,
+          })),
+        },
+      }
+      appliedItems.push(
+        `次週予定のみ反映（${nextIso}・${nextWeek.meetings.length}件／今週予定は保持）`,
+      )
+    } else {
+      warnings.push(`月予定表に次週（${nextIso}）のデータが見つかりませんでした`)
+    }
+  }
+
+  if ((scope === 'all' || scope === 'schedule-both') && master.schedule) {
     const thisWeek = master.schedule.weeks[doc.date]
     const nextIso = addDaysIso(doc.date, 7)
     const nextWeek = master.schedule.weeks[nextIso]

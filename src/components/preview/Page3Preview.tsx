@@ -11,18 +11,10 @@ import {
   layoutOfferingWithCumulative,
   OFFERING_NAMES_MAX_FULLWIDTH_CHARS,
 } from '../../utils/textSanitize'
-import { NoticeList } from './Page2Preview'
+import { NoticeList, SectionBadge } from './Page2Preview'
 
 interface Page3PreviewProps {
   doc: BulletinDocument
-}
-
-function SectionBadge({ title }: { title: string }) {
-  return (
-    <div className="text-center">
-      <h2 className="bulletin-section-badge bulletin-bold m-0">{title}</h2>
-    </div>
-  )
 }
 
 function AnniversaryGroup({
@@ -213,12 +205,10 @@ export function Page3Preview({ doc }: Page3PreviewProps) {
       {/* お知らせ（後半） */}
       {page3Notices.length > 0 && (
         <div style={getBlockContainerStyle('notices')}>
-          {!page2HasNotices && (
-            <div className="mb-1.5">
-              <SectionBadge title="【お 知 ら せ】" />
-            </div>
-          )}
-          <NoticeList notices={page3Notices} />
+          {!page2HasNotices && <SectionBadge title="【お 知 ら せ】" />}
+          <div className={!page2HasNotices ? 'bulletin-p-gap' : undefined}>
+            <NoticeList notices={page3Notices} />
+          </div>
         </div>
       )}
 

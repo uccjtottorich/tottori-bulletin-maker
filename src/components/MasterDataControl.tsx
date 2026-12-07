@@ -15,6 +15,7 @@ import { addDaysIso } from '../utils/carryOver'
 import {
   detectAndParseExcelFile,
   extractWeeklyAnniversaries,
+  type MasterApplyScope,
   type MasterDataCache,
 } from '../utils/excelMasterData'
 
@@ -22,7 +23,7 @@ interface MasterDataControlProps {
   doc: BulletinDocument
   master: MasterDataCache
   onUpdateMaster: (updater: (prev: MasterDataCache) => MasterDataCache) => void
-  onApplyMaster: (scope: 'all' | 'schedule' | 'anniversaries') => void
+  onApplyMaster: (scope: MasterApplyScope) => void
   onToast: (message: string, tone?: 'info' | 'error') => void
 }
 
@@ -281,30 +282,49 @@ export function MasterDataControl({
                 当週・次週を一括自動補完
               </button>
 
-              <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  disabled={!master.schedule}
-                  onClick={() => {
-                    onApplyMaster('schedule')
-                    setOpen(false)
-                  }}
-                  className="cursor-pointer rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
-                >
-                  月予定表のみ反映
-                </button>
-                <button
-                  type="button"
-                  disabled={!master.anniversaries}
-                  onClick={() => {
-                    onApplyMaster('anniversaries')
-                    setOpen(false)
-                  }}
-                  className="cursor-pointer rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
-                >
-                  記念日のみ反映
-                </button>
+              <div className="space-y-1.5 rounded-md border border-slate-200 bg-slate-50/80 p-2">
+                <p className="text-[10px] font-bold text-slate-600">
+                  月予定表の反映
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    disabled={!master.schedule}
+                    onClick={() => {
+                      onApplyMaster('schedule-next-only')
+                      setOpen(false)
+                    }}
+                    title="現在編集中の「【今週の集会と予定】」は変更せず、「【次週以降の主な集会】」のみを月予定表Excelから反映します"
+                    className="cursor-pointer rounded border border-indigo-300 bg-indigo-50 px-2 py-1 text-[11px] font-semibold text-indigo-800 hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    次週予定のみ反映
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!master.schedule}
+                    onClick={() => {
+                      onApplyMaster('schedule-both')
+                      setOpen(false)
+                    }}
+                    title="「【今週の集会と予定】」および「【次週以降の主な集会】」の両方を月予定表Excelの内容で上書き反映します（奉仕者・特別式順も反映）"
+                    className="cursor-pointer rounded border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    今週・次週どちらも上書き
+                  </button>
+                </div>
               </div>
+
+              <button
+                type="button"
+                disabled={!master.anniversaries}
+                onClick={() => {
+                  onApplyMaster('anniversaries')
+                  setOpen(false)
+                }}
+                className="w-full cursor-pointer rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                記念日のみ反映
+              </button>
             </div>
           </div>
         </div>

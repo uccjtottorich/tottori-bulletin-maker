@@ -246,7 +246,7 @@ export function Page2Editor({
             <div>
               <h3 className="text-sm font-bold text-slate-800">【個人消息】</h3>
               <p className="text-[11px] text-slate-500">
-                2面「次週以降の主な集会」の下に表示されます
+                2面「次週以降の主な集会」の下に表示されます（各項目の先頭に白丸が自動付与されます）
               </p>
             </div>
             <div className="flex items-center gap-1.5">

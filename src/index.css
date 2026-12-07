@@ -61,6 +61,11 @@
   print-color-adjust: exact;
 }
 
+.bulletin-section-badge-wrap {
+  text-align: center;
+  padding-bottom: 0.13em;
+}
+
 .bulletin-sec-gap {
   margin-top: var(--page-sec-gap, 6pt);
 }
