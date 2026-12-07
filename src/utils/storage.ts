@@ -1,7 +1,9 @@
 import type {
   BlockLayoutOffsets,
   BulletinDocument,
+  OfferingData,
   PageKey,
+  SpecialOfferingEntry,
 } from '../types/bulletin'
 import { createSamplePreset } from '../data/samplePreset'
 import {
@@ -166,10 +168,96 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
         ...base.page3.anniversaries,
         ...(raw.page3?.anniversaries ?? {}),
       },
-      offerings: {
-        ...base.page3.offerings,
-        ...(raw.page3?.offerings ?? {}),
-      },
+      offerings: ((): OfferingData => {
+        const baseOff = base.page3.offerings
+        const cloneBaseSpecials = (): SpecialOfferingEntry[] =>
+          baseOff.specialOfferings.map((item) => ({ ...item }))
+
+        const rawOff = raw.page3?.offerings as
+          | (Partial<OfferingData> & {
+              specialLabel?: unknown
+              specialNames?: unknown
+              specialCumulative?: unknown
+            })
+          | undefined
+
+        if (!rawOff || typeof rawOff !== 'object') {
+          return {
+            ...baseOff,
+            specialOfferings: cloneBaseSpecials(),
+          }
+        }
+
+        let specialOfferings: SpecialOfferingEntry[]
+        if (Array.isArray(rawOff.specialOfferings)) {
+          specialOfferings = rawOff.specialOfferings.map((item, idx) => {
+            const rec = (item ?? {}) as Partial<SpecialOfferingEntry>
+            return {
+              id:
+                typeof rec.id === 'string' && rec.id
+                  ? rec.id
+                  : `sp-${idx}`,
+              label: typeof rec.label === 'string' ? rec.label : '',
+              names: typeof rec.names === 'string' ? rec.names : '',
+              cumulative:
+                typeof rec.cumulative === 'string' ? rec.cumulative : '',
+            }
+          })
+        } else if (
+          'specialLabel' in rawOff ||
+          'specialNames' in rawOff ||
+          'specialCumulative' in rawOff
+        ) {
+          const label =
+            typeof rawOff.specialLabel === 'string' ? rawOff.specialLabel : ''
+          const names =
+            typeof rawOff.specialNames === 'string' ? rawOff.specialNames : ''
+          const cumulative =
+            typeof rawOff.specialCumulative === 'string'
+              ? rawOff.specialCumulative
+              : ''
+          specialOfferings =
+            label.trim() || names.trim() || cumulative.trim()
+              ? [{ id: 'sp-legacy-0', label, names, cumulative }]
+              : []
+        } else {
+          specialOfferings = cloneBaseSpecials()
+        }
+
+        return {
+          worshipAmount:
+            typeof rawOff.worshipAmount === 'string'
+              ? rawOff.worshipAmount
+              : baseOff.worshipAmount,
+          monthlyAmount:
+            typeof rawOff.monthlyAmount === 'string'
+              ? rawOff.monthlyAmount
+              : baseOff.monthlyAmount,
+          birth:
+            typeof rawOff.birth === 'string' ? rawOff.birth : baseOff.birth,
+          baptism:
+            typeof rawOff.baptism === 'string'
+              ? rawOff.baptism
+              : baseOff.baptism,
+          marriage:
+            typeof rawOff.marriage === 'string'
+              ? rawOff.marriage
+              : baseOff.marriage,
+          memorial:
+            typeof rawOff.memorial === 'string'
+              ? rawOff.memorial
+              : baseOff.memorial,
+          thanksgiving:
+            typeof rawOff.thanksgiving === 'string'
+              ? rawOff.thanksgiving
+              : baseOff.thanksgiving,
+          designated:
+            typeof rawOff.designated === 'string'
+              ? rawOff.designated
+              : baseOff.designated,
+          specialOfferings,
+        }
+      })(),
       meetingReports: Array.isArray(raw.page3?.meetingReports)
         ? raw.page3.meetingReports
         : base.page3.meetingReports,

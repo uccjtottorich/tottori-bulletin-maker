@@ -317,9 +317,14 @@ export function carryOverToNextWeek(doc: BulletinDocument): BulletinDocument {
         memorial: '',
         thanksgiving: '',
         designated: '',
-        specialLabel: doc.page3.offerings.specialLabel,
-        specialNames: '',
-        specialCumulative: '',
+        specialOfferings: (doc.page3.offerings.specialOfferings ?? [])
+          .filter((s) => s.label.trim().length > 0)
+          .map((s, idx) => ({
+            id: `sp-co-${ts}-${idx}`,
+            label: s.label,
+            names: '',
+            cumulative: '',
+          })),
       },
       meetingReports: generatedReports,
     },

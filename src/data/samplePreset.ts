@@ -347,10 +347,15 @@ export function createSamplePreset(): BulletinDocument {
         memorial: '上田一郎（〇〇〇〇）',
         thanksgiving: '青木太郎（感謝）　音楽教室',
         designated: '青木太郎（聖書購入）　遠藤次郎（維持費）',
-        specialLabel: 'クリスマス',
-        specialNames:
-          '青木太郎　石井花子　上田一郎　遠藤次郎　大野美咲　木村健太　小林陽子　清水　誠　中村　良子・健・優',
-        specialCumulative: '120,000円',
+        specialOfferings: [
+          {
+            id: 'sp-1',
+            label: 'クリスマス',
+            names:
+              '青木太郎　石井花子　上田一郎　遠藤次郎　大野美咲　木村健太　小林陽子　清水　誠　中村　良子・健・優',
+            cumulative: '120,000円',
+          },
+        ],
       },
       meetingReports: [
         {

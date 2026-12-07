@@ -4,6 +4,7 @@ import type {
   BulletinDocument,
   MeetingReportItem,
   OfferingData,
+  SpecialOfferingEntry,
 } from '../../types/bulletin'
 import { PlainInput, PlainTextarea } from '../PlainInputs'
 
@@ -48,6 +49,48 @@ export function Page3Editor({
         offerings: { ...prev.page3.offerings, [key]: value },
       },
     }))
+  }
+
+  const specialOfferings = page3.offerings.specialOfferings ?? []
+
+  const updateSpecialOfferings = (next: SpecialOfferingEntry[]) => {
+    updateOffering('specialOfferings', next)
+  }
+
+  const addSpecialOffering = () => {
+    updateSpecialOfferings([
+      ...specialOfferings,
+      {
+        id: `sp-${Date.now()}-${specialOfferings.length}`,
+        label: '',
+        names: '',
+        cumulative: '',
+      },
+    ])
+  }
+
+  const updateSpecialOfferingItem = (
+    id: string,
+    patch: Partial<SpecialOfferingEntry>,
+  ) => {
+    updateSpecialOfferings(
+      specialOfferings.map((item) =>
+        item.id === id ? { ...item, ...patch } : item,
+      ),
+    )
+  }
+
+  const moveSpecialOffering = (idx: number, delta: -1 | 1) => {
+    const target = idx + delta
+    if (target < 0 || target >= specialOfferings.length) return
+    const copy = [...specialOfferings]
+    const [removed] = copy.splice(idx, 1)
+    copy.splice(target, 0, removed)
+    updateSpecialOfferings(copy)
+  }
+
+  const removeSpecialOffering = (id: string) => {
+    updateSpecialOfferings(specialOfferings.filter((item) => item.id !== id))
   }
 
   const updateReports = (next: MeetingReportItem[]) => {
@@ -212,36 +255,103 @@ export function Page3Editor({
             onChange={(v) => updateOffering('designated', v)}
           />
 
-          <div className="rounded-md border border-slate-200 bg-slate-50 p-2.5">
-            <div className="mb-2 grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="mb-1 block text-[11px] font-medium text-slate-600">
-                  特別献金名（イースター/総員/クリスマス等）
-                </label>
-                <PlainInput
-                  value={page3.offerings.specialLabel}
-                  onChange={(v) => updateOffering('specialLabel', v)}
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-medium text-slate-600">
-                  累計額
-                </label>
-                <PlainInput
-                  value={page3.offerings.specialCumulative}
-                  onChange={(v) => updateOffering('specialCumulative', v)}
-                  placeholder="例: 120,000円"
-                />
-              </div>
+          <div className="space-y-2 pt-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-700">
+                特別献金（{specialOfferings.length}件）
+              </span>
+              <button
+                type="button"
+                onClick={addSpecialOffering}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                特別献金を追加
+              </button>
             </div>
-            <label className="mb-1 block text-[11px] font-medium text-slate-600">
-              特別献金者氏名
-            </label>
-            <PlainTextarea
-              rows={2}
-              value={page3.offerings.specialNames}
-              onChange={(v) => updateOffering('specialNames', v)}
-            />
+
+            {specialOfferings.length > 0 && (
+              <div className="space-y-2">
+                {specialOfferings.map((sp, idx) => (
+                  <div
+                    key={sp.id}
+                    className="rounded-md border border-slate-200 bg-slate-50 p-2.5"
+                  >
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-slate-600">
+                        特別献金 #{idx + 1}
+                      </span>
+                      <div className="flex items-center gap-0.5">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => moveSpecialOffering(idx, -1)}
+                          className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-200 disabled:opacity-30"
+                          title="上へ"
+                        >
+                          <ArrowUp className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === specialOfferings.length - 1}
+                          onClick={() => moveSpecialOffering(idx, 1)}
+                          className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-200 disabled:opacity-30"
+                          title="下へ"
+                        >
+                          <ArrowDown className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeSpecialOffering(sp.id)}
+                          className="cursor-pointer rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                          title="削除"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="mb-2 grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                          特別献金名（イースター/総員/クリスマス等）
+                        </label>
+                        <PlainInput
+                          value={sp.label}
+                          onChange={(v) =>
+                            updateSpecialOfferingItem(sp.id, { label: v })
+                          }
+                          placeholder="例: クリスマス / 社会事業"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                          累計額
+                        </label>
+                        <PlainInput
+                          value={sp.cumulative}
+                          onChange={(v) =>
+                            updateSpecialOfferingItem(sp.id, { cumulative: v })
+                          }
+                          placeholder="例: 120,000円"
+                        />
+                      </div>
+                    </div>
+                    <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                      特別献金者氏名
+                    </label>
+                    <PlainTextarea
+                      rows={2}
+                      value={sp.names}
+                      onChange={(v) =>
+                        updateSpecialOfferingItem(sp.id, { names: v })
+                      }
+                      placeholder="氏名（全角スペース区切り）"
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </section>

@@ -302,13 +302,16 @@ export function Page3Preview({ doc }: Page3PreviewProps) {
             longScaleX={offeringLongScaleX}
             longLetterSpacingEm={offeringLongLsEm}
           />
-          <OfferingRow
-            label={`（${offerings.specialLabel || '特別'}）`}
-            value={offerings.specialNames}
-            cumulative={offerings.specialCumulative}
-            longScaleX={offeringLongScaleX}
-            longLetterSpacingEm={offeringLongLsEm}
-          />
+          {(offerings.specialOfferings ?? []).map((sp) => (
+            <OfferingRow
+              key={sp.id}
+              label={`（${sp.label.trim() || '特別'}）`}
+              value={sp.names}
+              cumulative={sp.cumulative}
+              longScaleX={offeringLongScaleX}
+              longLetterSpacingEm={offeringLongLsEm}
+            />
+          ))}
         </div>
       </div>
 

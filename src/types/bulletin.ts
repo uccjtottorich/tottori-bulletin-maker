@@ -172,6 +172,13 @@ export interface AnniversaryEntry {
   names: string
 }
 
+export interface SpecialOfferingEntry {
+  id: string
+  label: string
+  names: string
+  cumulative: string
+}
+
 export interface OfferingData {
   worshipAmount: string
   monthlyAmount: string
@@ -181,9 +188,7 @@ export interface OfferingData {
   memorial: string
   thanksgiving: string
   designated: string
-  specialLabel: string
-  specialNames: string
-  specialCumulative: string
+  specialOfferings: SpecialOfferingEntry[]
 }
 
 export interface MeetingReportItem {
