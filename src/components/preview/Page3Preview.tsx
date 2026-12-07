@@ -8,6 +8,10 @@ import {
 } from '../../utils/autoFit'
 import {
   calcFullwidthCharUnits,
+  formatAnniversaryDay,
+  formatFigureSpaceDate,
+  formatFigureSpaceText,
+  formatMeetingReportCount,
   layoutOfferingWithCumulative,
   OFFERING_NAMES_MAX_FULLWIDTH_CHARS,
 } from '../../utils/textSanitize'
@@ -32,7 +36,7 @@ function AnniversaryGroup({
       <div className="flex min-w-0 flex-1 flex-wrap gap-x-2">
         {entries.map((e) => (
           <span key={e.id} className="whitespace-nowrap">
-            （{e.day.length === 2 ? ` ${e.day}` : e.day}）{e.names}
+            （{formatAnniversaryDay(e.day)}）{e.names}
           </span>
         ))}
       </div>
@@ -334,12 +338,12 @@ export function Page3Preview({ doc }: Page3PreviewProps) {
                 {rep.sameAsAbove ? (
                   <span className="inline-block w-full text-center">〃</span>
                 ) : (
-                  rep.dateText
+                  formatFigureSpaceDate(rep.dateText)
                 )}
               </div>
-              <div className="min-w-0">{rep.title}</div>
+              <div className="min-w-0">{formatFigureSpaceText(rep.title)}</div>
               <div className="text-right tabular-nums whitespace-nowrap">
-                {rep.count}
+                {formatMeetingReportCount(rep.count)}
               </div>
             </div>
           ))}

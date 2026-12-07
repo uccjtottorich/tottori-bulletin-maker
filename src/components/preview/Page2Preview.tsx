@@ -8,7 +8,11 @@ import {
   computeMeetingTimeScaleX,
   getBlockContainerStyle,
 } from '../../utils/autoFit'
-import { stripLeadingWhiteCircleBullet } from '../../utils/textSanitize'
+import {
+  formatFigureSpaceDate,
+  formatFigureSpaceText,
+  stripLeadingWhiteCircleBullet,
+} from '../../utils/textSanitize'
 
 interface Page2PreviewProps {
   doc: BulletinDocument
@@ -102,10 +106,10 @@ function MeetingTable({ items }: { items: MeetingItem[] }) {
               {item.sameAsAbove ? (
                 <span className="inline-block w-full text-center">〃</span>
               ) : (
-                item.dateText
+                formatFigureSpaceDate(item.dateText)
               )}
             </div>
-            <div className="min-w-0">{item.title}</div>
+            <div className="min-w-0">{formatFigureSpaceText(item.title)}</div>
             {isTimeSame ? (
               <div className="text-right tabular-nums whitespace-nowrap">
                 <span className="inline-block w-[3em] text-center">〃</span>
@@ -141,7 +145,7 @@ export function NoticeList({ notices }: { notices: NoticeItem[] }) {
             <div className="min-w-0 flex-1">
               {hasTitleRow && (
                 <div className="bulletin-bold flex items-baseline justify-between gap-2">
-                  <span>{notice.title}</span>
+                  <span>{formatFigureSpaceText(notice.title)}</span>
                   {notice.tag.trim() && (
                     <span className="shrink-0 text-right">{notice.tag}</span>
                   )}
@@ -149,7 +153,7 @@ export function NoticeList({ notices }: { notices: NoticeItem[] }) {
               )}
               {notice.body.trim() && (
                 <div className="text-justify whitespace-pre-wrap">
-                  {notice.body}
+                  {formatFigureSpaceText(notice.body)}
                 </div>
               )}
             </div>
@@ -204,7 +208,7 @@ export function Page2Preview({ doc }: Page2PreviewProps) {
                         ○
                       </span>
                       <div className="min-w-0 flex-1 text-justify whitespace-pre-wrap">
-                        {item.displayText}
+                        {formatFigureSpaceText(item.displayText)}
                       </div>
                     </div>
                   ))}
@@ -217,7 +221,7 @@ export function Page2Preview({ doc }: Page2PreviewProps) {
             <div className="bulletin-chapter-gap">
               <SectionBadge title="【報　告】" />
               <div className="bulletin-p-gap text-justify whitespace-pre-wrap">
-                {page2.reports}
+                {formatFigureSpaceText(page2.reports)}
               </div>
             </div>
           )}

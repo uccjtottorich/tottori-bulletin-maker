@@ -41,6 +41,90 @@ export function formatJapaneseDate(isoDate: string): string {
   return `${year}年${month}月${day}日`
 }
 
+export const FIGURE_SPACE = '\u2007'
+
+/**
+ * 1桁の半角数字（1〜9）で表される月・日（例: 1月、6日）の直前に
+ * フィギュアスペース（\u2007）を挿入し、2桁表記と縦位置を揃える。
+ * 既存の半角スペース・フィギュアスペースは \u2007 1つ分に正規化し、
+ * 0埋め2桁（06日等）・小数・全角数字は変更しない。
+ */
+export function formatFigureSpaceDate(text: string): string {
+  if (!text) return text
+  return text.replace(
+    /(?<![0-9.])[ \u2007]*([1-9])(月|日(?!曜))/g,
+    `${FIGURE_SPACE}$1$2`,
+  )
+}
+
+/**
+ * 3面「【今週の記念日】」の日付表記（例: 5日 → \u20075日、 5日 → \u20075日）を整形する。
+ */
+export function formatAnniversaryDay(day: string): string {
+  if (!day) return day
+  const formatted = formatFigureSpaceDate(day)
+  if (/^[ \u2007]*[1-9]$/.test(formatted)) {
+    return `${FIGURE_SPACE}${formatted.trim()}`
+  }
+  return formatted
+}
+
+/**
+ * 1桁の半角数字（1〜9）で表される人数（〜名）の直前に
+ * フィギュアスペース（\u2007）を挿入し、2桁の人数と位置を揃える。
+ */
+export function formatFigureSpaceCount(text: string): string {
+  if (!text) return text
+  return text.replace(
+    /(?<![0-9.])[ \u2007]*([1-9])名/g,
+    `${FIGURE_SPACE}$1名`,
+  )
+}
+
+/**
+ * 3面「【集会報告】」の人数欄（例: 5名 → \u20075名、5 → \u20075）を整形する。
+ */
+export function formatMeetingReportCount(count: string): string {
+  if (!count) return count
+  const formatted = formatFigureSpaceCount(count)
+  if (/^[ \u2007]*[1-9]$/.test(formatted)) {
+    return `${FIGURE_SPACE}${formatted.trim()}`
+  }
+  return formatted
+}
+
+/**
+ * 1桁の半角数字（1〜9）で表される番号・回数表記（No.5、第3回、3回 等）の直前に
+ * フィギュアスペース（\u2007）を挿入する（全角数字は変更しない）。
+ */
+export function formatFigureSpaceNumbers(text: string): string {
+  if (!text) return text
+  return text
+    .replace(
+      /(No\.|NO\.|no\.|№)[ \u2007]*([1-9])(?![0-9])/g,
+      `$1${FIGURE_SPACE}$2`,
+    )
+    .replace(/(?<![0-9.])[ \u2007]*([1-9])回/g, `${FIGURE_SPACE}$1回`)
+}
+
+/**
+ * 週報番号（issueNumber）を1桁（1〜9）のとき \u2007 付きで整形する（例: 5 → \u20075、12 → 12）。
+ */
+export function formatIssueNumber(issueNumber: number): string {
+  const s = String(issueNumber)
+  return /^[1-9]$/.test(s) ? `${FIGURE_SPACE}${s}` : s
+}
+
+/**
+ * 日付・人数・番号/回数表記に含まれる1桁の半角数字（1〜9）を一括でフィギュアスペース整形する。
+ */
+export function formatFigureSpaceText(text: string): string {
+  if (!text) return text
+  return formatFigureSpaceNumbers(
+    formatFigureSpaceCount(formatFigureSpaceDate(text)),
+  )
+}
+
 const toFullwidthDigits = (s: string) =>
   s.replace(/[0-9]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0xfee0))
 

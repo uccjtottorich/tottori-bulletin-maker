@@ -21,7 +21,8 @@
   line-height: var(--page-line-height, 1.32);
   position: relative;
   overflow: hidden;
-  font-feature-settings: "palt" 0;
+  font-feature-settings: "palt" 0, "tnum" 1;
+  font-variant-numeric: tabular-nums;
   text-align: left;
   -webkit-font-smoothing: antialiased;
   -webkit-print-color-adjust: exact;

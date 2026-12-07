@@ -10,6 +10,8 @@ import {
   getServiceTitleInlineStyle,
 } from '../../utils/autoFit'
 import {
+  formatFigureSpaceDate,
+  formatIssueNumber,
   formatJapaneseDate,
   formatWorshipNumerals,
 } from '../../utils/textSanitize'
@@ -312,7 +314,7 @@ export function Page1Preview({ doc }: Page1PreviewProps) {
           style={getBlockContainerStyle('header')}
         >
           <div className="w-full border-b-[0.75px] border-neutral-500 pb-0.5 text-right text-[0.94em] tracking-[0.06em]">
-            {formatJapaneseDate(date)}
+            {formatFigureSpaceDate(formatJapaneseDate(date))}
           </div>
 
           <div className="mt-1.5 flex w-full items-baseline justify-start gap-3 pl-[0.5em]">
@@ -320,7 +322,7 @@ export function Page1Preview({ doc }: Page1PreviewProps) {
               週報
             </span>
             <span className="text-[0.95em] tracking-[0.06em]">
-              No.{issueNumber}
+              No.{formatIssueNumber(issueNumber)}
             </span>
           </div>
 
