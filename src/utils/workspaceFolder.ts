@@ -1,5 +1,5 @@
 import type { BulletinDocument } from '../types/bulletin'
-import { parseBulletinJson } from './storage'
+import { getBulletinJsonFilename, parseBulletinJson } from './storage'
 
 export type WorkspacePermissionState = 'granted' | 'prompt' | 'denied'
 
@@ -16,10 +16,7 @@ export interface WorkspaceFileHandle {
 export interface WorkspaceDirectoryHandle {
   readonly kind: 'directory'
   readonly name: string
-  values(): AsyncIterable<
-    | WorkspaceFileHandle
-    | { readonly kind: 'directory'; readonly name: string }
-  >
+  values(): AsyncIterable<WorkspaceFileHandle | WorkspaceDirectoryHandle>
   getFileHandle(
     name: string,
     options?: { create?: boolean },
@@ -38,9 +35,16 @@ export interface WorkspaceDirectoryHandle {
 
 export interface WorkspaceJsonFileInfo {
   name: string
-  location: 'json' | 'root'
+  fiscalYear: string | null
+  location: 'fiscal' | 'json-root' | 'root'
+  relativePath: string
   handle: WorkspaceFileHandle
   lastModified: number
+}
+
+export interface WorkspaceJsonListing {
+  fiscalYears: string[]
+  files: WorkspaceJsonFileInfo[]
 }
 
 export interface WorkspaceExcelFileInfo {
@@ -52,6 +56,28 @@ export interface WorkspaceExcelFileInfo {
 const IDB_NAME = 'bulletin-editor-fs'
 const IDB_STORE = 'handles'
 const IDB_KEY = 'workspaceDir'
+
+/**
+ * 日本の会計年度（4月始まり〜翌年3月締め）を算出する。
+ * 例: 2026-12-13 / 2027-01-03 -> "2026年度", 2027-04-04 -> "2027年度"
+ */
+export function getJapaneseFiscalYearLabel(isoDate: string): string {
+  const m = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (m) {
+    const year = Number(m[1])
+    const month = Number(m[2])
+    const fy = month >= 4 ? year : year - 1
+    return `${fy}年度`
+  }
+  const now = new Date()
+  const nowFy =
+    now.getMonth() + 1 >= 4 ? now.getFullYear() : now.getFullYear() - 1
+  return `${nowFy}年度`
+}
+
+export function getWorkspaceJsonRelativePath(doc: BulletinDocument): string {
+  return `json/${getJapaneseFiscalYearLabel(doc.date)}/${getBulletinJsonFilename(doc)}`
+}
 
 export function isFileSystemAccessSupported(): boolean {
   if (typeof window === 'undefined') return false
@@ -179,69 +205,102 @@ export async function pickWorkspaceDirectory(): Promise<WorkspaceDirectoryHandle
 }
 
 const ISO_JSON_RE = /^(\d{4}-\d{2}-\d{2})\.json$/i
+const FISCAL_YEAR_DIR_RE = /^(\d{4})年度$/
 
-async function collectJsonInDirectory(
-  dirHandle: WorkspaceDirectoryHandle,
-  location: 'json' | 'root',
-): Promise<WorkspaceJsonFileInfo[]> {
-  const result: WorkspaceJsonFileInfo[] = []
-  for await (const entry of dirHandle.values()) {
-    if (entry.kind !== 'file') continue
-    if (!entry.name.toLowerCase().endsWith('.json')) continue
-    try {
-      const file = await entry.getFile()
-      result.push({
-        name: entry.name,
-        location,
-        handle: entry,
-        lastModified: file.lastModified,
-      })
-    } catch {
-      result.push({
-        name: entry.name,
-        location,
-        handle: entry,
-        lastModified: 0,
-      })
-    }
+async function readFileLastModified(handle: WorkspaceFileHandle): Promise<number> {
+  try {
+    const file = await handle.getFile()
+    return file.lastModified
+  } catch {
+    return 0
   }
-  return result
+}
+
+function sortJsonFiles(files: WorkspaceJsonFileInfo[]): WorkspaceJsonFileInfo[] {
+  return files.sort((a, b) => {
+    const aIso = a.name.match(ISO_JSON_RE)?.[1]
+    const bIso = b.name.match(ISO_JSON_RE)?.[1]
+    if (aIso && bIso) {
+      const cmp = bIso.localeCompare(aIso) // YYYY-MM-DD newest first
+      if (cmp !== 0) return cmp
+    } else if (aIso) {
+      return -1
+    } else if (bIso) {
+      return 1
+    }
+    return a.relativePath.localeCompare(b.relativePath, 'ja')
+  })
 }
 
 export async function listWorkspaceJsonFiles(
   rootHandle: WorkspaceDirectoryHandle,
-): Promise<WorkspaceJsonFileInfo[]> {
-  const byName = new Map<string, WorkspaceJsonFileInfo>()
+): Promise<WorkspaceJsonListing> {
+  const files: WorkspaceJsonFileInfo[] = []
+  const fySet = new Set<string>()
 
-  // Primary location: <workspace>/json/
+  // 1. Scan <workspace>/json/ and its <YYYY年度> subdirectories
   try {
     const jsonSubdir = await rootHandle.getDirectoryHandle('json', {
       create: false,
     })
-    const subItems = await collectJsonInDirectory(jsonSubdir, 'json')
-    for (const item of subItems) {
-      byName.set(item.name, item)
+    for await (const entry of jsonSubdir.values()) {
+      if (entry.kind === 'directory' && FISCAL_YEAR_DIR_RE.test(entry.name)) {
+        const fiscalYear = entry.name
+        fySet.add(fiscalYear)
+        for await (const subEntry of entry.values()) {
+          if (subEntry.kind !== 'file') continue
+          if (!subEntry.name.toLowerCase().endsWith('.json')) continue
+          files.push({
+            name: subEntry.name,
+            fiscalYear,
+            location: 'fiscal',
+            relativePath: `json/${fiscalYear}/${subEntry.name}`,
+            handle: subEntry,
+            lastModified: await readFileLastModified(subEntry),
+          })
+        }
+      } else if (
+        entry.kind === 'file' &&
+        entry.name.toLowerCase().endsWith('.json')
+      ) {
+        files.push({
+          name: entry.name,
+          fiscalYear: null,
+          location: 'json-root',
+          relativePath: `json/${entry.name}`,
+          handle: entry,
+          lastModified: await readFileLastModified(entry),
+        })
+      }
     }
   } catch {
     // json/ subfolder does not exist yet
   }
 
-  // Backward-compatible fallback: legacy JSON files directly in root
-  const rootItems = await collectJsonInDirectory(rootHandle, 'root')
-  for (const item of rootItems) {
-    if (!byName.has(item.name)) {
-      byName.set(item.name, item)
-    }
+  // 2. Scan <workspace> root for backward-compatible legacy JSON files
+  for await (const entry of rootHandle.values()) {
+    if (entry.kind !== 'file') continue
+    if (!entry.name.toLowerCase().endsWith('.json')) continue
+    files.push({
+      name: entry.name,
+      fiscalYear: null,
+      location: 'root',
+      relativePath: entry.name,
+      handle: entry,
+      lastModified: await readFileLastModified(entry),
+    })
   }
 
-  return Array.from(byName.values()).sort((a, b) => {
-    const aIso = a.name.match(ISO_JSON_RE)?.[1]
-    const bIso = b.name.match(ISO_JSON_RE)?.[1]
-    if (aIso && bIso) return bIso.localeCompare(aIso) // YYYY-MM-DD newest first
-    if (aIso) return -1
-    if (bIso) return 1
-    return a.name.localeCompare(b.name, 'ja')
+  const fiscalYears = Array.from(fySet).sort((a, b) => {
+    const aNum = Number(a.match(FISCAL_YEAR_DIR_RE)?.[1] ?? 0)
+    const bNum = Number(b.match(FISCAL_YEAR_DIR_RE)?.[1] ?? 0)
+    return bNum - aNum // newest fiscal year first
   })
+
+  return {
+    fiscalYears,
+    files: sortJsonFiles(files),
+  }
 }
 
 export async function listWorkspaceExcelFiles(
@@ -253,20 +312,11 @@ export async function listWorkspaceExcelFiles(
     const lower = entry.name.toLowerCase()
     if (entry.name.startsWith('~$')) continue
     if (!lower.endsWith('.xlsx') && !lower.endsWith('.xls')) continue
-    try {
-      const file = await entry.getFile()
-      items.push({
-        name: entry.name,
-        handle: entry,
-        lastModified: file.lastModified,
-      })
-    } catch {
-      items.push({
-        name: entry.name,
-        handle: entry,
-        lastModified: 0,
-      })
-    }
+    items.push({
+      name: entry.name,
+      handle: entry,
+      lastModified: await readFileLastModified(entry),
+    })
   }
 
   return items.sort((a, b) => b.lastModified - a.lastModified)
@@ -284,7 +334,7 @@ export async function writeWorkspaceJsonFile(
   rootHandle: WorkspaceDirectoryHandle,
   filename: string,
   doc: BulletinDocument,
-): Promise<void> {
+): Promise<{ fiscalYear: string; relativePath: string }> {
   const perm = await queryWorkspacePermission(rootHandle, 'readwrite')
   if (perm !== 'granted') {
     const req = await requestWorkspacePermission(rootHandle, 'readwrite')
@@ -293,9 +343,16 @@ export async function writeWorkspaceJsonFile(
     }
   }
 
+  const fiscalYear = getJapaneseFiscalYearLabel(doc.date)
   const jsonDir = await rootHandle.getDirectoryHandle('json', { create: true })
-  const fileHandle = await jsonDir.getFileHandle(filename, { create: true })
+  const fyDir = await jsonDir.getDirectoryHandle(fiscalYear, { create: true })
+  const fileHandle = await fyDir.getFileHandle(filename, { create: true })
   const writable = await fileHandle.createWritable()
   await writable.write(JSON.stringify(doc, null, 2))
   await writable.close()
+
+  return {
+    fiscalYear,
+    relativePath: `json/${fiscalYear}/${filename}`,
+  }
 }
