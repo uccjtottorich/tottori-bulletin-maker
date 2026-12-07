@@ -1,0 +1,183 @@
+import type {
+  BlockLayoutOffsets,
+  BulletinDocument,
+  PageKey,
+} from '../types/bulletin'
+import { createSamplePreset } from '../data/samplePreset'
+import {
+  cloneBlockOverrides,
+  createDefaultBlockOverrides,
+  ZERO_BLOCK_OFFSETS,
+} from './autoFit'
+
+const STORAGE_KEY = 'church-bulletin-maker:doc:v1.7'
+
+export function mergeWithPreset(partial: unknown): BulletinDocument {
+  const base = createSamplePreset()
+  if (!partial || typeof partial !== 'object') return base
+
+  const raw = partial as Partial<BulletinDocument>
+  const mergeDensity = (pk: PageKey) => {
+    const rawDensity = raw.density?.[pk] as
+      | (Partial<BulletinDocument['density'][PageKey]> & {
+          blockFontOffsets?: Record<string, number>
+        })
+      | undefined
+    const overrides: Record<string, BlockLayoutOffsets> = cloneBlockOverrides(
+      rawDensity?.blockOverrides,
+      pk,
+    )
+    // Seamless migration from earlier blockFontOffsets-only JSON
+    if (rawDensity?.blockFontOffsets && !rawDensity?.blockOverrides) {
+      const defaults = createDefaultBlockOverrides(pk)
+      for (const [k, offset] of Object.entries(rawDensity.blockFontOffsets)) {
+        if (k in defaults && typeof offset === 'number') {
+          overrides[k] = {
+            ...ZERO_BLOCK_OFFSETS,
+            fontSizeOffsetPt: offset,
+          }
+        }
+      }
+    }
+    return {
+      ...base.density[pk],
+      ...(rawDensity ?? {}),
+      blockOverrides: overrides,
+    }
+  }
+
+  return {
+    ...base,
+    ...raw,
+    version: 1,
+    churchHeader: { ...base.churchHeader, ...(raw.churchHeader ?? {}) },
+    density: {
+      page1: mergeDensity('page1'),
+      page2: mergeDensity('page2'),
+      page3: mergeDensity('page3'),
+      page4: mergeDensity('page4'),
+    },
+    page1: {
+      ...base.page1,
+      ...(raw.page1 ?? {}),
+      leaderLineStyle:
+        raw.page1?.leaderLineStyle === 'dotted' ||
+        raw.page1?.leaderLineStyle === 'solid' ||
+        raw.page1?.leaderLineStyle === 'none'
+          ? raw.page1.leaderLineStyle
+          : 'none',
+      longLabelScaleX:
+        typeof raw.page1?.longLabelScaleX === 'number'
+          ? raw.page1.longLabelScaleX
+          : base.page1.longLabelScaleX,
+      longLabelLetterSpacingEm:
+        typeof raw.page1?.longLabelLetterSpacingEm === 'number'
+          ? raw.page1.longLabelLetterSpacingEm
+          : base.page1.longLabelLetterSpacingEm,
+      specialToggles: {
+        ...base.page1.specialToggles,
+        ...(raw.page1?.specialToggles ?? {}),
+      },
+      customItems: Array.isArray(raw.page1?.customItems)
+        ? raw.page1.customItems
+        : base.page1.customItems,
+    },
+    page2: {
+      ...base.page2,
+      ...(raw.page2 ?? {}),
+      thisWeekMeetings: Array.isArray(raw.page2?.thisWeekMeetings)
+        ? raw.page2.thisWeekMeetings
+        : base.page2.thisWeekMeetings,
+      nextWeekMeetings: Array.isArray(raw.page2?.nextWeekMeetings)
+        ? raw.page2.nextWeekMeetings
+        : base.page2.nextWeekMeetings,
+    },
+    notices: Array.isArray(raw.notices)
+      ? raw.notices.map((n) => ({
+          ...n,
+          bullet: n.bullet ?? '●',
+        }))
+      : base.notices,
+    page3: {
+      ...base.page3,
+      ...(raw.page3 ?? {}),
+      offeringLongLabelScaleX:
+        typeof raw.page3?.offeringLongLabelScaleX === 'number'
+          ? raw.page3.offeringLongLabelScaleX
+          : base.page3.offeringLongLabelScaleX,
+      offeringLongLabelLetterSpacingEm:
+        typeof raw.page3?.offeringLongLabelLetterSpacingEm === 'number'
+          ? raw.page3.offeringLongLabelLetterSpacingEm
+          : base.page3.offeringLongLabelLetterSpacingEm,
+      anniversaries: {
+        ...base.page3.anniversaries,
+        ...(raw.page3?.anniversaries ?? {}),
+      },
+      offerings: {
+        ...base.page3.offerings,
+        ...(raw.page3?.offerings ?? {}),
+      },
+      meetingReports: Array.isArray(raw.page3?.meetingReports)
+        ? raw.page3.meetingReports
+        : base.page3.meetingReports,
+    },
+    page4: {
+      ...base.page4,
+      ...(raw.page4 ?? {}),
+      nextWeek: {
+        ...base.page4.nextWeek,
+        ...(raw.page4?.nextWeek ?? {}),
+      },
+      forWorship: Array.isArray(raw.page4?.forWorship)
+        ? raw.page4.forWorship
+        : base.page4.forWorship,
+      regularMeetings: Array.isArray(raw.page4?.regularMeetings)
+        ? raw.page4.regularMeetings
+        : base.page4.regularMeetings,
+    },
+  }
+}
+
+export function loadFromLocalStorage(): BulletinDocument {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return createSamplePreset()
+    const parsed = JSON.parse(raw)
+    return mergeWithPreset(parsed)
+  } catch {
+    return createSamplePreset()
+  }
+}
+
+export function saveToLocalStorage(doc: BulletinDocument): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(doc))
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
+export function exportBulletinJson(doc: BulletinDocument): string {
+  const yyyymmdd = doc.date.replace(/-/g, '') || 'draft'
+  const filename = `主日礼拝週報${yyyymmdd}.json`
+  const blob = new Blob([JSON.stringify(doc, null, 2)], {
+    type: 'application/json;charset=utf-8',
+  })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+  return filename
+}
+
+export function parseBulletinJson(text: string): BulletinDocument {
+  const parsed = JSON.parse(text)
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('JSONデータの形式が正しくありません。')
+  }
+  return mergeWithPreset(parsed)
+}

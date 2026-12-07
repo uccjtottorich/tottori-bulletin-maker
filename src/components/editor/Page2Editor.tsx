@@ -1,0 +1,610 @@
+import { useState } from 'react'
+import {
+  ArrowDown,
+  ArrowDownToLine,
+  ArrowUp,
+  ChevronDown,
+  ChevronRight,
+  Plus,
+  Trash2,
+} from 'lucide-react'
+import type {
+  BulletinDocument,
+  MeetingItem,
+  NoticeBullet,
+  NoticeItem,
+} from '../../types/bulletin'
+import { PlainInput, PlainTextarea } from '../PlainInputs'
+
+interface Page2EditorProps {
+  doc: BulletinDocument
+  onUpdateDoc: (updater: (prev: BulletinDocument) => BulletinDocument) => void
+  onBeforeBulkChange?: (undoLabel: string, toastMessage?: string) => void
+}
+
+const TAG_PRESETS = [
+  '',
+  '【伝道委員会】',
+  '【社会委員会】',
+  '【教育委員会】',
+  '【財務委員会】',
+  '【礼拝委員会】',
+  '【役員会】',
+  '【婦人会】',
+  '【壮年会】',
+  '【青年会】',
+  '【聖歌隊】',
+]
+
+export function Page2Editor({
+  doc,
+  onUpdateDoc,
+  onBeforeBulkChange,
+}: Page2EditorProps) {
+  const [optionalOpen, setOptionalOpen] = useState(
+    Boolean(doc.page2.personalNews.trim() || doc.page2.reports.trim()),
+  )
+  const [reflectOpen, setReflectOpen] = useState(false)
+  const [clearNextAfterReflect, setClearNextAfterReflect] = useState(true)
+  const { page2, notices } = doc
+
+  const handleReflectNextWeek = (mode: 'replace' | 'append') => {
+    if (page2.nextWeekMeetings.length === 0) return
+    const ts = Date.now()
+    const copied: MeetingItem[] = page2.nextWeekMeetings.map((m, idx) => ({
+      ...m,
+      id: `tw-ref-${ts}-${idx}`,
+    }))
+    const count = copied.length
+    onBeforeBulkChange?.(
+      '予定反映前',
+      mode === 'replace'
+        ? `次週の予定（${count}件）で今週の予定を置き換えました`
+        : `次週の予定（${count}件）を今週の予定へ追記しました`,
+    )
+    onUpdateDoc((prev) => ({
+      ...prev,
+      page2: {
+        ...prev.page2,
+        thisWeekMeetings:
+          mode === 'replace'
+            ? copied
+            : [...prev.page2.thisWeekMeetings, ...copied],
+        nextWeekMeetings: clearNextAfterReflect
+          ? []
+          : prev.page2.nextWeekMeetings,
+      },
+    }))
+    setReflectOpen(false)
+  }
+
+  const updateMeetingList = (
+    field: 'thisWeekMeetings' | 'nextWeekMeetings',
+    next: MeetingItem[],
+  ) => {
+    onUpdateDoc((prev) => ({
+      ...prev,
+      page2: { ...prev.page2, [field]: next },
+    }))
+  }
+
+  const updateNotices = (next: NoticeItem[]) => {
+    onUpdateDoc((prev) => ({ ...prev, notices: next }))
+  }
+
+  const addNotice = (page: 2 | 3 = 2) => {
+    const item: NoticeItem = {
+      id: `notice-${Date.now()}`,
+      title: '',
+      tag: '',
+      body: '',
+      bullet: '●',
+      page,
+      continueNextWeek: false,
+    }
+    updateNotices([...notices, item])
+  }
+
+  const moveNotice = (index: number, delta: -1 | 1) => {
+    const target = index + delta
+    if (target < 0 || target >= notices.length) return
+    const copy = [...notices]
+    const [removed] = copy.splice(index, 1)
+    copy.splice(target, 0, removed)
+    updateNotices(copy)
+  }
+
+  return (
+    <div className="space-y-4">
+      <MeetingListSection
+        title="【今週の集会と予定】"
+        items={page2.thisWeekMeetings}
+        onChange={(next) => updateMeetingList('thisWeekMeetings', next)}
+        headerActions={
+          <button
+            type="button"
+            disabled={page2.nextWeekMeetings.length === 0}
+            onClick={() => setReflectOpen((v) => !v)}
+            title="「次週以降の主な集会」の内容を今週の予定へ一括反映します"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <ArrowDownToLine className="h-3.5 w-3.5" />
+            次週の予定を今週へ反映
+          </button>
+        }
+        topBanner={
+          reflectOpen &&
+          page2.nextWeekMeetings.length > 0 && (
+            <div className="mb-3 rounded-md border border-emerald-200 bg-emerald-50/70 p-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-emerald-900">
+                  次週以降の主な集会（{page2.nextWeekMeetings.length}
+                  件）を今週へ反映
+                </span>
+                <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-emerald-900">
+                  <input
+                    type="checkbox"
+                    checked={clearNextAfterReflect}
+                    onChange={(e) =>
+                      setClearNextAfterReflect(e.target.checked)
+                    }
+                    className="accent-emerald-600"
+                  />
+                  反映後に「次週以降の主な集会」をクリアする
+                </label>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleReflectNextWeek('replace')}
+                  className="cursor-pointer rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                >
+                  置き換えて反映
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleReflectNextWeek('append')}
+                  className="cursor-pointer rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100"
+                >
+                  末尾に追記
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReflectOpen(false)}
+                  className="ml-auto cursor-pointer rounded px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-200"
+                >
+                  キャンセル
+                </button>
+              </div>
+            </div>
+          )
+        }
+      />
+
+      <MeetingListSection
+        title="【次週以降の主な集会】"
+        items={page2.nextWeekMeetings}
+        onChange={(next) => updateMeetingList('nextWeekMeetings', next)}
+      />
+
+      {/* 個人消息・報告（任意・空欄時非表示） */}
+      <section className="rounded-lg border border-slate-200 bg-white shadow-2xs">
+        <button
+          type="button"
+          onClick={() => setOptionalOpen((v) => !v)}
+          className="flex w-full cursor-pointer items-center justify-between px-3.5 py-2.5 text-left text-xs font-bold text-slate-700 hover:bg-slate-50"
+        >
+          <span>【個人消息】・【報告】（空欄時は自動非表示）</span>
+          {optionalOpen ? (
+            <ChevronDown className="h-4 w-4" />
+          ) : (
+            <ChevronRight className="h-4 w-4" />
+          )}
+        </button>
+        {optionalOpen && (
+          <div className="space-y-3 border-t border-slate-200 p-3.5">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-600">
+                【個人消息】
+              </label>
+              <PlainTextarea
+                rows={2}
+                value={page2.personalNews}
+                onChange={(v) =>
+                  onUpdateDoc((prev) => ({
+                    ...prev,
+                    page2: { ...prev.page2, personalNews: v },
+                  }))
+                }
+                placeholder="空欄の場合はプレビュー・印刷に表示されません"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-600">
+                【報告】
+              </label>
+              <PlainTextarea
+                rows={2}
+                value={page2.reports}
+                onChange={(v) =>
+                  onUpdateDoc((prev) => ({
+                    ...prev,
+                    page2: { ...prev.page2, reports: v },
+                  }))
+                }
+                placeholder="空欄の場合はプレビュー・印刷に表示されません"
+              />
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* お知らせカード管理（2面・3面共通管理） */}
+      <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
+        <div className="mb-3 flex items-center justify-between">
+          <div>
+            <h3 className="text-sm font-bold text-slate-800">
+              【お知らせ】（2面・3面配置切替）
+            </h3>
+            <p className="text-[11px] text-slate-500">
+              2面から溢れる項目は「3面」ボタンで後半ページへ移動できます
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => addNotice(2)}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            追加
+          </button>
+        </div>
+
+        <div className="space-y-3">
+          {notices.map((notice, idx) => (
+            <div
+              key={notice.id}
+              className={`rounded-lg border p-3 transition ${
+                notice.page === 2
+                  ? 'border-slate-200 bg-slate-50/70'
+                  : 'border-amber-200 bg-amber-50/40'
+              }`}
+            >
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[11px] font-bold text-slate-700">
+                    #{idx + 1}
+                  </span>
+                  <div className="inline-flex rounded-md border border-slate-300 bg-white p-0.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateNotices(
+                          notices.map((n) =>
+                            n.id === notice.id ? { ...n, page: 2 } : n,
+                          ),
+                        )
+                      }
+                      className={`cursor-pointer rounded px-2 py-0.5 font-semibold ${
+                        notice.page === 2
+                          ? 'bg-indigo-600 text-white'
+                          : 'text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      2面
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateNotices(
+                          notices.map((n) =>
+                            n.id === notice.id ? { ...n, page: 3 } : n,
+                          ),
+                        )
+                      }
+                      className={`cursor-pointer rounded px-2 py-0.5 font-semibold ${
+                        notice.page === 3
+                          ? 'bg-amber-600 text-white'
+                          : 'text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      3面
+                    </button>
+                  </div>
+
+                  <div className="inline-flex rounded-md border border-slate-300 bg-white p-0.5 text-[11px]">
+                    {(
+                      [
+                        { key: '●', label: '●' },
+                        { key: '○', label: '○' },
+                        { key: 'none', label: 'なし' },
+                      ] as Array<{ key: NoticeBullet; label: string }>
+                    ).map((bOpt) => (
+                      <button
+                        key={bOpt.key}
+                        type="button"
+                        onClick={() =>
+                          updateNotices(
+                            notices.map((n) =>
+                              n.id === notice.id
+                                ? { ...n, bullet: bOpt.key }
+                                : n,
+                            ),
+                          )
+                        }
+                        className={`cursor-pointer rounded px-1.5 py-0.5 font-semibold ${
+                          (notice.bullet ?? '●') === bOpt.key
+                            ? 'bg-slate-700 text-white'
+                            : 'text-slate-600 hover:bg-slate-100'
+                        }`}
+                        title="行頭記号"
+                      >
+                        {bOpt.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <label className="ml-1 flex cursor-pointer items-center gap-1 text-[11px] text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={notice.continueNextWeek}
+                      onChange={(e) =>
+                        updateNotices(
+                          notices.map((n) =>
+                            n.id === notice.id
+                              ? { ...n, continueNextWeek: e.target.checked }
+                              : n,
+                          ),
+                        )
+                      }
+                      className="accent-indigo-600"
+                    />
+                    次週も継続
+                  </label>
+                </div>
+
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={idx === 0}
+                    onClick={() => moveNotice(idx, -1)}
+                    className="cursor-pointer rounded p-1 text-slate-500 hover:bg-slate-200 disabled:opacity-30"
+                    title="上へ移動"
+                  >
+                    <ArrowUp className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={idx === notices.length - 1}
+                    onClick={() => moveNotice(idx, 1)}
+                    className="cursor-pointer rounded p-1 text-slate-500 hover:bg-slate-200 disabled:opacity-30"
+                    title="下へ移動"
+                  >
+                    <ArrowDown className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateNotices(notices.filter((n) => n.id !== notice.id))
+                    }
+                    className="cursor-pointer rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                    title="削除"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-[1fr_9rem] gap-2">
+                <PlainInput
+                  value={notice.title}
+                  onChange={(v) =>
+                    updateNotices(
+                      notices.map((n) =>
+                        n.id === notice.id ? { ...n, title: v } : n,
+                      ),
+                    )
+                  }
+                  placeholder="見出し（空欄も可）"
+                />
+                <div className="flex gap-1">
+                  <PlainInput
+                    value={notice.tag}
+                    onChange={(v) =>
+                      updateNotices(
+                        notices.map((n) =>
+                          n.id === notice.id ? { ...n, tag: v } : n,
+                        ),
+                      )
+                    }
+                    placeholder="【委員会】"
+                  />
+                  <select
+                    aria-label="担当委員会タグ選択"
+                    value={TAG_PRESETS.includes(notice.tag) ? notice.tag : ''}
+                    onChange={(e) =>
+                      updateNotices(
+                        notices.map((n) =>
+                          n.id === notice.id
+                            ? { ...n, tag: e.target.value }
+                            : n,
+                        ),
+                      )
+                    }
+                    className="w-6 shrink-0 cursor-pointer rounded border border-slate-300 bg-white text-xs text-slate-600"
+                    title="定型タグから選択"
+                  >
+                    {TAG_PRESETS.map((t) => (
+                      <option key={t || 'none'} value={t}>
+                        {t || '（なし）'}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="mt-2">
+                <PlainTextarea
+                  rows={3}
+                  value={notice.body}
+                  onChange={(v) =>
+                    updateNotices(
+                      notices.map((n) =>
+                        n.id === notice.id ? { ...n, body: v } : n,
+                      ),
+                    )
+                  }
+                  placeholder="本文（ペースト時は自動で書式が除去されます）"
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function MeetingListSection({
+  title,
+  items,
+  onChange,
+  headerActions,
+  topBanner,
+}: {
+  title: string
+  items: MeetingItem[]
+  onChange: (next: MeetingItem[]) => void
+  headerActions?: React.ReactNode
+  topBanner?: React.ReactNode
+}) {
+  const addItem = () => {
+    onChange([
+      ...items,
+      {
+        id: `m-${Date.now()}`,
+        dateText: '',
+        sameAsAbove: items.length > 0,
+        title: '',
+        time: '',
+      },
+    ])
+  }
+
+  const move = (idx: number, delta: -1 | 1) => {
+    const target = idx + delta
+    if (target < 0 || target >= items.length) return
+    const copy = [...items]
+    const [removed] = copy.splice(idx, 1)
+    copy.splice(target, 0, removed)
+    onChange(copy)
+  }
+
+  return (
+    <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-bold text-slate-800">{title}</h3>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {headerActions}
+          <button
+            type="button"
+            onClick={addItem}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            行追加
+          </button>
+        </div>
+      </div>
+
+      {topBanner}
+
+      <div className="space-y-1.5">
+        {items.map((item, idx) => (
+          <div
+            key={item.id}
+            className="grid grid-cols-[6.6rem_2.6rem_1fr_5.8rem_auto] items-center gap-1.5"
+          >
+            <PlainInput
+              value={item.sameAsAbove ? '' : item.dateText}
+              disabled={item.sameAsAbove}
+              onChange={(v) =>
+                onChange(
+                  items.map((m) =>
+                    m.id === item.id ? { ...m, dateText: v } : m,
+                  ),
+                )
+              }
+              placeholder={item.sameAsAbove ? '〃' : '12月06日(日)'}
+              className={item.sameAsAbove ? 'bg-slate-100 text-center' : ''}
+            />
+            <label className="flex cursor-pointer items-center justify-center gap-0.5 text-[11px] text-slate-600">
+              <input
+                type="checkbox"
+                checked={item.sameAsAbove}
+                onChange={(e) =>
+                  onChange(
+                    items.map((m) =>
+                      m.id === item.id
+                        ? { ...m, sameAsAbove: e.target.checked }
+                        : m,
+                    ),
+                  )
+                }
+                className="accent-indigo-600"
+              />
+              〃
+            </label>
+            <PlainInput
+              value={item.title}
+              onChange={(v) =>
+                onChange(
+                  items.map((m) =>
+                    m.id === item.id ? { ...m, title: v } : m,
+                  ),
+                )
+              }
+              placeholder="集会名・内容"
+            />
+            <PlainInput
+              value={item.time}
+              onChange={(v) =>
+                onChange(
+                  items.map((m) =>
+                    m.id === item.id ? { ...m, time: v } : m,
+                  ),
+                )
+              }
+              placeholder="時刻"
+            />
+            <div className="flex items-center">
+              <button
+                type="button"
+                disabled={idx === 0}
+                onClick={() => move(idx, -1)}
+                className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-30"
+              >
+                <ArrowUp className="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                disabled={idx === items.length - 1}
+                onClick={() => move(idx, 1)}
+                className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-30"
+              >
+                <ArrowDown className="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onChange(items.filter((m) => m.id !== item.id))}
+                className="cursor-pointer rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+              >
+                <Trash2 className="h-3 w-3" />
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}

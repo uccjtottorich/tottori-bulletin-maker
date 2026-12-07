@@ -1,0 +1,354 @@
+import type { AnniversaryEntry, BulletinDocument } from '../../types/bulletin'
+import {
+  DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM,
+  DEFAULT_OFFERING_LONG_LABEL_SCALE_X,
+  getBlockContainerStyle,
+  isLongOfferingLabel,
+  splitOfferingLabel,
+} from '../../utils/autoFit'
+import {
+  calcFullwidthCharUnits,
+  layoutOfferingWithCumulative,
+  OFFERING_NAMES_MAX_FULLWIDTH_CHARS,
+} from '../../utils/textSanitize'
+import { NoticeList } from './Page2Preview'
+
+interface Page3PreviewProps {
+  doc: BulletinDocument
+}
+
+function SectionBadge({ title }: { title: string }) {
+  return (
+    <div className="text-center">
+      <h2 className="bulletin-section-badge bulletin-bold m-0">{title}</h2>
+    </div>
+  )
+}
+
+function AnniversaryGroup({
+  label,
+  entries,
+}: {
+  label: string
+  entries: AnniversaryEntry[]
+}) {
+  if (entries.length === 0) return null
+
+  return (
+    <div className="flex items-baseline">
+      <span className="w-[5.2em] shrink-0 whitespace-nowrap">{label}</span>
+      <div className="flex min-w-0 flex-1 flex-wrap gap-x-2">
+        {entries.map((e) => (
+          <span key={e.id} className="whitespace-nowrap">
+            （{e.day.length === 2 ? ` ${e.day}` : e.day}）{e.names}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function OfferingLabel({
+  label,
+  longScaleX,
+  longLetterSpacingEm,
+}: {
+  label: string
+  longScaleX: number
+  longLetterSpacingEm: number
+}) {
+  const isLong = isLongOfferingLabel(label)
+  if (!isLong) {
+    return (
+      <span className="block min-w-0 overflow-visible whitespace-nowrap">
+        {label}
+      </span>
+    )
+  }
+
+  const split = splitOfferingLabel(label)
+  const scale = longScaleX / 100
+
+  if (split) {
+    const innerLen = Array.from(split.inner).length
+    const scaledInnerWidthEm = Math.max(
+      1,
+      (innerLen + Math.max(0, innerLen - 1) * longLetterSpacingEm) * scale,
+    )
+    return (
+      <span className="block min-w-0 overflow-visible whitespace-nowrap">
+        <span>{split.open}</span>
+        <span
+          className="inline-block overflow-visible align-baseline whitespace-nowrap"
+          style={{ width: `${scaledInnerWidthEm}em` }}
+        >
+          <span
+            className="inline-block whitespace-nowrap"
+            style={{
+              transform: `scaleX(${scale})`,
+              transformOrigin: 'left center',
+              letterSpacing: `${longLetterSpacingEm}em`,
+            }}
+          >
+            {split.inner}
+          </span>
+        </span>
+        <span>{split.close}</span>
+      </span>
+    )
+  }
+
+  return (
+    <span className="block min-w-0 overflow-visible whitespace-nowrap">
+      <span
+        className="inline-block whitespace-nowrap"
+        style={{
+          transform: `scaleX(${scale})`,
+          transformOrigin: 'left center',
+          letterSpacing: `${longLetterSpacingEm}em`,
+        }}
+      >
+        {label}
+      </span>
+    </span>
+  )
+}
+
+function OfferingRow({
+  label,
+  value,
+  cumulative,
+  longScaleX,
+  longLetterSpacingEm,
+}: {
+  label: string
+  value: string
+  cumulative?: string
+  longScaleX: number
+  longLetterSpacingEm: number
+}) {
+  if (!value.trim() && !cumulative?.trim()) return null
+  const { nameLines, cumulativeText, cumulativeInlineOnLastLine } =
+    layoutOfferingWithCumulative(
+      value,
+      cumulative ?? '',
+      OFFERING_NAMES_MAX_FULLWIDTH_CHARS,
+    )
+
+  return (
+    <div className="grid grid-cols-[6em_minmax(0,1fr)] items-baseline">
+      <OfferingLabel
+        label={label}
+        longScaleX={longScaleX}
+        longLetterSpacingEm={longLetterSpacingEm}
+      />
+      <div className="min-w-0 w-full">
+        {nameLines.map((tokens, lineIdx) => {
+          const isLastWithInlineCum =
+            cumulativeInlineOnLastLine && lineIdx === nameLines.length - 1
+          return (
+            <div
+              key={lineIdx}
+              className={`flex flex-wrap items-baseline gap-x-[1em] ${
+                isLastWithInlineCum ? 'w-full' : 'max-w-[28em]'
+              }`}
+            >
+              {tokens.map((token, tokIdx) => (
+                <span
+                  key={tokIdx}
+                  className={
+                    calcFullwidthCharUnits(token) > 26
+                      ? 'min-w-0 break-words'
+                      : 'inline-block whitespace-nowrap'
+                  }
+                >
+                  {token}
+                </span>
+              ))}
+              {isLastWithInlineCum && (
+                <span className="ml-auto shrink-0 text-right tabular-nums whitespace-nowrap">
+                  {cumulativeText}
+                </span>
+              )}
+            </div>
+          )
+        })}
+        {cumulativeText && !cumulativeInlineOnLastLine && (
+          <div className="w-full text-right tabular-nums whitespace-nowrap">
+            {cumulativeText}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export function Page3Preview({ doc }: Page3PreviewProps) {
+  const { notices, page3 } = doc
+  const page2HasNotices = notices.some((n) => n.page === 2)
+  const page3Notices = notices.filter((n) => n.page === 3)
+  const { anniversaries, offerings, meetingReports } = page3
+
+  const hasAnyAnniversary =
+    anniversaries.birth.length > 0 ||
+    anniversaries.baptism.length > 0 ||
+    anniversaries.memorial.length > 0
+
+  const combineBirthAndBaptism =
+    offerings.birth.trim().length > 0 &&
+    offerings.baptism.trim().length > 0 &&
+    offerings.birth.trim().length + offerings.baptism.trim().length <= 24
+
+  const offeringLongScaleX =
+    page3.offeringLongLabelScaleX ?? DEFAULT_OFFERING_LONG_LABEL_SCALE_X
+  const offeringLongLsEm =
+    page3.offeringLongLabelLetterSpacingEm ??
+    DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM
+
+  return (
+    <div className="flex flex-col text-neutral-900">
+      {/* お知らせ（後半） */}
+      {page3Notices.length > 0 && (
+        <div style={getBlockContainerStyle('notices')}>
+          {!page2HasNotices && (
+            <div className="mb-1.5">
+              <SectionBadge title="【お 知 ら せ】" />
+            </div>
+          )}
+          <NoticeList notices={page3Notices} />
+        </div>
+      )}
+
+      {/* 今週の記念日 */}
+      {hasAnyAnniversary && (
+        <div
+          className={page3Notices.length > 0 ? 'bulletin-sec-gap' : ''}
+          style={getBlockContainerStyle('anniversaries')}
+        >
+          <SectionBadge title="【今週の記念日】" />
+          <div
+            className="bulletin-p-gap flex flex-col"
+            style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.42)' }}
+          >
+            <AnniversaryGroup label="（誕　生）" entries={anniversaries.birth} />
+            <AnniversaryGroup label="（受　洗）" entries={anniversaries.baptism} />
+            <AnniversaryGroup label="（就　眠）" entries={anniversaries.memorial} />
+          </div>
+        </div>
+      )}
+
+      {/* 献金報告 */}
+      <div
+        className="bulletin-sec-gap"
+        style={getBlockContainerStyle('offerings')}
+      >
+        <SectionBadge title="【献 金 報 告】" />
+        <div
+          className="bulletin-p-gap flex flex-col"
+          style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.38)' }}
+        >
+          <div className="flex flex-wrap gap-x-5 tabular-nums">
+            <span>礼拝 {offerings.worshipAmount}</span>
+            <span>月定 {offerings.monthlyAmount}</span>
+          </div>
+
+          {combineBirthAndBaptism ? (
+            <div className="grid grid-cols-[6em_minmax(0,1fr)] items-baseline">
+              <OfferingLabel
+                label="（誕　生）"
+                longScaleX={offeringLongScaleX}
+                longLetterSpacingEm={offeringLongLsEm}
+              />
+              <div className="min-w-0 max-w-[28em] flex flex-wrap items-baseline gap-x-[2em]">
+                <span className="inline-block whitespace-nowrap">
+                  {offerings.birth}
+                </span>
+                <span className="inline-block whitespace-nowrap">
+                  （受　洗）{offerings.baptism}
+                </span>
+              </div>
+            </div>
+          ) : (
+            <>
+              <OfferingRow
+                label="（誕　生）"
+                value={offerings.birth}
+                longScaleX={offeringLongScaleX}
+                longLetterSpacingEm={offeringLongLsEm}
+              />
+              <OfferingRow
+                label="（受　洗）"
+                value={offerings.baptism}
+                longScaleX={offeringLongScaleX}
+                longLetterSpacingEm={offeringLongLsEm}
+              />
+            </>
+          )}
+
+          <OfferingRow
+            label="（結　婚）"
+            value={offerings.marriage}
+            longScaleX={offeringLongScaleX}
+            longLetterSpacingEm={offeringLongLsEm}
+          />
+          <OfferingRow
+            label="（就　眠）"
+            value={offerings.memorial}
+            longScaleX={offeringLongScaleX}
+            longLetterSpacingEm={offeringLongLsEm}
+          />
+          <OfferingRow
+            label="（感　謝）"
+            value={offerings.thanksgiving}
+            longScaleX={offeringLongScaleX}
+            longLetterSpacingEm={offeringLongLsEm}
+          />
+          <OfferingRow
+            label="（指　定）"
+            value={offerings.designated}
+            longScaleX={offeringLongScaleX}
+            longLetterSpacingEm={offeringLongLsEm}
+          />
+          <OfferingRow
+            label={`（${offerings.specialLabel || '特別'}）`}
+            value={offerings.specialNames}
+            cumulative={offerings.specialCumulative}
+            longScaleX={offeringLongScaleX}
+            longLetterSpacingEm={offeringLongLsEm}
+          />
+        </div>
+      </div>
+
+      {/* 集会報告 */}
+      <div
+        className="bulletin-sec-gap"
+        style={getBlockContainerStyle('meetingReports')}
+      >
+        <SectionBadge title="【集 会 報 告】" />
+        <div
+          className="bulletin-p-gap flex flex-col"
+          style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.42)' }}
+        >
+          {meetingReports.map((rep) => (
+            <div
+              key={rep.id}
+              className="grid grid-cols-[6.6em_1fr_3.6em] items-baseline gap-x-1.5"
+            >
+              <div className="tabular-nums whitespace-nowrap">
+                {rep.sameAsAbove ? (
+                  <span className="inline-block w-full text-center">〃</span>
+                ) : (
+                  rep.dateText
+                )}
+              </div>
+              <div className="min-w-0">{rep.title}</div>
+              <div className="text-right tabular-nums whitespace-nowrap">
+                {rep.count}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}

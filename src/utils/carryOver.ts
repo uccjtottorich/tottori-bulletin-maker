@@ -1,0 +1,338 @@
+import type {
+  BulletinDocument,
+  MeetingItem,
+  MeetingReportItem,
+} from '../types/bulletin'
+import { formatJapaneseDate, formatWorshipNumerals } from './textSanitize'
+
+export function addDaysIso(isoDate: string, days: number): string {
+  const match = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (!match) return isoDate
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const utc = Date.UTC(year, month - 1, day + days)
+  const d = new Date(utc)
+  const y = d.getUTCFullYear()
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0')
+  const dd = String(d.getUTCDate()).padStart(2, '0')
+  return `${y}-${m}-${dd}`
+}
+
+export function formatMonthDay(isoDate: string): string {
+  const match = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (!match) return isoDate
+  const month = Number(match[2])
+  const day = Number(match[3])
+  return `${month}月${day}日`
+}
+
+export function formatMonthDayWithWeekday(isoDate: string): string {
+  const match = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (!match) return isoDate
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const weekdays = ['日', '月', '火', '水', '木', '金', '土']
+  const w = weekdays[new Date(Date.UTC(year, month - 1, day)).getUTCDay()]
+  return `${month}月${String(day).padStart(2, '0')}日(${w})`
+}
+
+function formatHymnFromNumber(
+  rawToken: string,
+  fallbackText: string,
+  role: 'opening' | 'sermon' | 'response' | 'sending',
+): string {
+  const clean = rawToken.trim()
+  if (!clean) return fallbackText
+  if (role === 'opening' && clean === '83') {
+    return '讃83(1)「聖なるかな」'
+  }
+  if (role === 'sending' && clean === '91') {
+    return '讃91「神の恵みゆたかに受け」'
+  }
+  if (/^讃/.test(clean)) return clean
+  return `讃${clean}`
+}
+
+function parseHymnList(
+  hymnsRaw: string,
+  current: {
+    openingHymn: string
+    sermonHymn: string
+    responseHymn: string
+    sendingHymn: string
+  },
+): {
+  openingHymn: string
+  sermonHymn: string
+  responseHymn: string
+  sendingHymn: string
+} {
+  // Normalize fullwidth digits/hyphens before splitting
+  const normalized = hymnsRaw
+    .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/[ー−―‐]/g, '-')
+    .trim()
+
+  const parts = normalized
+    .split(/[-、,\s　]+/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+
+  if (parts.length === 4) {
+    return {
+      openingHymn: formatHymnFromNumber(
+        parts[0],
+        current.openingHymn,
+        'opening',
+      ),
+      sermonHymn: formatHymnFromNumber(parts[1], current.sermonHymn, 'sermon'),
+      responseHymn: formatHymnFromNumber(
+        parts[2],
+        current.responseHymn,
+        'response',
+      ),
+      sendingHymn: formatHymnFromNumber(
+        parts[3],
+        current.sendingHymn,
+        'sending',
+      ),
+    }
+  }
+  if (parts.length === 3) {
+    return {
+      openingHymn: formatHymnFromNumber(
+        parts[0],
+        current.openingHymn,
+        'opening',
+      ),
+      sermonHymn: formatHymnFromNumber(parts[1], current.sermonHymn, 'sermon'),
+      responseHymn: formatHymnFromNumber(
+        parts[2],
+        current.responseHymn,
+        'response',
+      ),
+      sendingHymn: current.sendingHymn,
+    }
+  }
+  if (parts.length === 2) {
+    return {
+      openingHymn: current.openingHymn,
+      sermonHymn: formatHymnFromNumber(parts[0], current.sermonHymn, 'sermon'),
+      responseHymn: formatHymnFromNumber(
+        parts[1],
+        current.responseHymn,
+        'response',
+      ),
+      sendingHymn: current.sendingHymn,
+    }
+  }
+
+  return current
+}
+
+function buildMeetingReportTemplates(
+  prevMeetings: MeetingItem[],
+  prevSundayIso: string,
+): MeetingReportItem[] {
+  const ts = Date.now()
+  const sundayLabel = formatMonthDayWithWeekday(prevSundayIso)
+
+  const mapped: MeetingReportItem[] = prevMeetings.map((m, idx) => ({
+    id: `mr-co-${ts}-${idx}`,
+    dateText: m.dateText,
+    sameAsAbove: m.sameAsAbove,
+    title: m.title,
+    count: '',
+  }))
+
+  const hasWorship = mapped.some((m) => m.title.includes('主日礼拝'))
+  if (!hasWorship) {
+    const firstNonSameIdx = mapped.findIndex((m) => !m.sameAsAbove)
+    const worshipRow: MeetingReportItem = {
+      id: `mr-co-${ts}-worship`,
+      dateText: sundayLabel,
+      sameAsAbove: firstNonSameIdx !== -1 && mapped[0]?.dateText === sundayLabel,
+      title: '主日礼拝',
+      count: '',
+    }
+    if (mapped.length > 0 && mapped[0].dateText === sundayLabel) {
+      mapped.splice(1, 0, { ...worshipRow, sameAsAbove: true })
+    } else {
+      mapped.unshift({ ...worshipRow, sameAsAbove: false })
+    }
+  }
+
+  return mapped
+}
+
+export interface CarryOverSummary {
+  currentIssue: number
+  nextIssue: number
+  currentDateLabel: string
+  nextDateLabel: string
+  promotedServiceTitle: string
+  promotedSermonTitle: string
+  promotedPreacher: string
+  movedMeetingsCount: number
+  generatedReportTemplatesCount: number
+  continuedNoticesCount: number
+  removedNoticesCount: number
+}
+
+export function getCarryOverSummary(doc: BulletinDocument): CarryOverSummary {
+  const nextDate = addDaysIso(doc.date, 7)
+  const continued = doc.notices.filter((n) => n.continueNextWeek).length
+  return {
+    currentIssue: doc.issueNumber,
+    nextIssue: doc.issueNumber + 1,
+    currentDateLabel: formatJapaneseDate(doc.date),
+    nextDateLabel: formatJapaneseDate(nextDate),
+    promotedServiceTitle:
+      doc.page4.nextWeek.serviceTitle.replace(/予告$/, '').trim() ||
+      doc.page1.serviceTitle,
+    promotedSermonTitle: doc.page4.nextWeek.sermonTitle,
+    promotedPreacher: doc.page4.nextWeek.preacher,
+    movedMeetingsCount: doc.page2.nextWeekMeetings.length,
+    generatedReportTemplatesCount: doc.page2.thisWeekMeetings.length + 1,
+    continuedNoticesCount: continued,
+    removedNoticesCount: doc.notices.length - continued,
+  }
+}
+
+export function carryOverToNextWeek(doc: BulletinDocument): BulletinDocument {
+  const nextDate = addDaysIso(doc.date, 7)
+  const followingDate = addDaysIso(nextDate, 7)
+  const ts = Date.now()
+  const { nextWeek } = doc.page4
+
+  const promotedServiceTitle =
+    nextWeek.serviceTitle.replace(/予告$/, '').trim() || doc.page1.serviceTitle
+
+  const parsedHymns = parseHymnList(nextWeek.hymns, {
+    openingHymn: doc.page1.openingHymn,
+    sermonHymn: doc.page1.sermonHymn,
+    responseHymn: doc.page1.responseHymn,
+    sendingHymn: doc.page1.sendingHymn,
+  })
+
+  const promotedThisWeekMeetings: MeetingItem[] =
+    doc.page2.nextWeekMeetings.length > 0
+      ? doc.page2.nextWeekMeetings.map((m, idx) => ({
+          ...m,
+          id: `tw-co-${ts}-${idx}`,
+        }))
+      : doc.page2.thisWeekMeetings.map((m, idx) => ({
+          ...m,
+          id: `tw-co-${ts}-${idx}`,
+        }))
+
+  const generatedReports = buildMeetingReportTemplates(
+    doc.page2.thisWeekMeetings,
+    doc.date,
+  )
+
+  const continuedNotices = doc.notices
+    .filter((n) => n.continueNextWeek)
+    .map((n, idx) => ({
+      ...n,
+      id: `notice-co-${ts}-${idx}`,
+    }))
+
+  return {
+    ...doc,
+    issueNumber: doc.issueNumber + 1,
+    date: nextDate,
+    page1: {
+      ...doc.page1,
+      startTime: nextWeek.startTime.trim() || doc.page1.startTime,
+      serviceTitle: formatWorshipNumerals(promotedServiceTitle),
+      callToWorship:
+        nextWeek.callToWorship.trim() || doc.page1.callToWorship,
+      openingHymn: parsedHymns.openingHymn,
+      responsivePsalm:
+        nextWeek.responsivePsalm.trim() || doc.page1.responsivePsalm,
+      sermonHymn: parsedHymns.sermonHymn,
+      sermonTitle: nextWeek.sermonTitle,
+      responseHymn: parsedHymns.responseHymn,
+      sendingHymn: parsedHymns.sendingHymn,
+      specialToggles: {
+        anthem: { ...doc.page1.specialToggles.anthem, enabled: false },
+        communion: { ...doc.page1.specialToggles.communion, enabled: false },
+        birthdayBlessing: {
+          ...doc.page1.specialToggles.birthdayBlessing,
+          enabled: false,
+        },
+        elderBlessing: {
+          ...doc.page1.specialToggles.elderBlessing,
+          enabled: false,
+        },
+        childBlessing: {
+          ...doc.page1.specialToggles.childBlessing,
+          enabled: false,
+        },
+        bereavedIntro: {
+          ...doc.page1.specialToggles.bereavedIntro,
+          enabled: false,
+        },
+      },
+      customItems: [],
+      preacher: nextWeek.preacher,
+      presider: nextWeek.presider,
+      organist: nextWeek.organist,
+      communionServers: '',
+      duties: nextWeek.duties,
+    },
+    page2: {
+      thisWeekMeetings: promotedThisWeekMeetings,
+      nextWeekMeetings: [],
+      personalNews: '',
+      reports: '',
+    },
+    notices: continuedNotices,
+    page3: {
+      offeringLongLabelScaleX: doc.page3.offeringLongLabelScaleX,
+      offeringLongLabelLetterSpacingEm:
+        doc.page3.offeringLongLabelLetterSpacingEm,
+      anniversaries: {
+        birth: [],
+        baptism: [],
+        memorial: [],
+      },
+      offerings: {
+        worshipAmount: '',
+        monthlyAmount: '',
+        birth: '',
+        baptism: '',
+        marriage: '',
+        memorial: '',
+        thanksgiving: '',
+        designated: '',
+        specialLabel: doc.page3.offerings.specialLabel,
+        specialNames: '',
+        specialCumulative: '',
+      },
+      meetingReports: generatedReports,
+    },
+    page4: {
+      ...doc.page4,
+      nextWeek: {
+        dateLabel: formatMonthDay(followingDate),
+        serviceTitle: '',
+        startTime: '10:30',
+        sermonTitle: '',
+        scripture: '',
+        callToWorship: '',
+        hymns: '',
+        responsivePsalm: '',
+        preacher: '',
+        presider: '',
+        organist: '',
+        duties: '',
+      },
+      sermonMemoHeading: '≪説教メモ≫',
+      sermonMemoBody: '',
+    },
+  }
+}

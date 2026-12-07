@@ -1,0 +1,117 @@
+import React, { useRef } from 'react'
+import { sanitizePlainText } from '../utils/textSanitize'
+
+type BaseInputProps = Omit<
+  React.InputHTMLAttributes<HTMLInputElement>,
+  'value' | 'onChange'
+> & {
+  value: string
+  onChange: (value: string) => void
+}
+
+/**
+ * Single-line text input that strictly strips HTML/rich-text on paste
+ * and removes zero-width or control characters.
+ */
+export function PlainInput({
+  value,
+  onChange,
+  onPaste,
+  className = '',
+  ...rest
+}: BaseInputProps) {
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    e.preventDefault()
+    const raw = e.clipboardData.getData('text/plain')
+    const clean = sanitizePlainText(raw, false)
+    const el = inputRef.current
+    if (!el) {
+      onChange(value + clean)
+      return
+    }
+    const start = el.selectionStart ?? value.length
+    const end = el.selectionEnd ?? value.length
+    const next = value.slice(0, start) + clean + value.slice(end)
+    onChange(next)
+
+    const nextCaret = start + clean.length
+    requestAnimationFrame(() => {
+      if (inputRef.current) {
+        inputRef.current.setSelectionRange(nextCaret, nextCaret)
+      }
+    })
+    onPaste?.(e)
+  }
+
+  return (
+    <input
+      ref={inputRef}
+      type="text"
+      value={value}
+      onChange={(e) => onChange(sanitizePlainText(e.target.value, false))}
+      onPaste={handlePaste}
+      className={`w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 shadow-2xs transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none ${className}`}
+      {...rest}
+    />
+  )
+}
+
+type BaseTextareaProps = Omit<
+  React.TextareaHTMLAttributes<HTMLTextAreaElement>,
+  'value' | 'onChange'
+> & {
+  value: string
+  onChange: (value: string) => void
+}
+
+/**
+ * Multi-line textarea that strips rich formatting on paste so pasted text
+ * from Word/Web/LINE never brings stray fonts or styles.
+ */
+export function PlainTextarea({
+  value,
+  onChange,
+  onPaste,
+  className = '',
+  rows = 3,
+  ...rest
+}: BaseTextareaProps) {
+  const areaRef = useRef<HTMLTextAreaElement>(null)
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    e.preventDefault()
+    const raw = e.clipboardData.getData('text/plain')
+    const clean = sanitizePlainText(raw, true)
+    const el = areaRef.current
+    if (!el) {
+      onChange(value + clean)
+      return
+    }
+    const start = el.selectionStart ?? value.length
+    const end = el.selectionEnd ?? value.length
+    const next = value.slice(0, start) + clean + value.slice(end)
+    onChange(next)
+
+    const nextCaret = start + clean.length
+    requestAnimationFrame(() => {
+      if (areaRef.current) {
+        areaRef.current.setSelectionRange(nextCaret, nextCaret)
+      }
+    })
+    onPaste?.(e)
+  }
+
+  return (
+    <textarea
+      ref={areaRef}
+      rows={rows}
+      value={value}
+      onChange={(e) => onChange(sanitizePlainText(e.target.value, true))}
+      onPaste={handlePaste}
+      className={`w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm leading-relaxed text-slate-900 shadow-2xs transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none ${className}`}
+      {...rest}
+    />
+  )
+}

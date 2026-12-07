@@ -1,0 +1,471 @@
+import { ArrowDown, ArrowLeft, ArrowUp, Plus, Trash2 } from 'lucide-react'
+import type {
+  AnniversaryEntry,
+  BulletinDocument,
+  MeetingReportItem,
+  OfferingData,
+} from '../../types/bulletin'
+import { PlainInput, PlainTextarea } from '../PlainInputs'
+
+interface Page3EditorProps {
+  doc: BulletinDocument
+  onUpdateDoc: (updater: (prev: BulletinDocument) => BulletinDocument) => void
+  onJumpToPage2Notices: () => void
+}
+
+export function Page3Editor({
+  doc,
+  onUpdateDoc,
+  onJumpToPage2Notices,
+}: Page3EditorProps) {
+  const { page3, notices } = doc
+  const page3Notices = notices.filter((n) => n.page === 3)
+
+  const updateAnniversaries = (
+    category: 'birth' | 'baptism' | 'memorial',
+    next: AnniversaryEntry[],
+  ) => {
+    onUpdateDoc((prev) => ({
+      ...prev,
+      page3: {
+        ...prev.page3,
+        anniversaries: {
+          ...prev.page3.anniversaries,
+          [category]: next,
+        },
+      },
+    }))
+  }
+
+  const updateOffering = <K extends keyof OfferingData>(
+    key: K,
+    value: OfferingData[K],
+  ) => {
+    onUpdateDoc((prev) => ({
+      ...prev,
+      page3: {
+        ...prev.page3,
+        offerings: { ...prev.page3.offerings, [key]: value },
+      },
+    }))
+  }
+
+  const updateReports = (next: MeetingReportItem[]) => {
+    onUpdateDoc((prev) => ({
+      ...prev,
+      page3: { ...prev.page3, meetingReports: next },
+    }))
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* 3面配置のお知らせサマリ＋クイック編集 */}
+      <section className="rounded-lg border border-amber-200 bg-amber-50/40 p-3.5 shadow-2xs">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-slate-800">
+            【お知らせ（後半・3面配置）】({page3Notices.length}件)
+          </h3>
+          <button
+            type="button"
+            onClick={onJumpToPage2Notices}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <ArrowLeft className="h-3 w-3" />
+            全お知らせ一覧へ
+          </button>
+        </div>
+
+        {page3Notices.length === 0 ? (
+          <p className="text-xs text-slate-500">
+            3面に配置されたお知らせはありません（2面編集画面から3面へ移動できます）。
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {page3Notices.map((notice) => (
+              <div
+                key={notice.id}
+                className="rounded-md border border-amber-200 bg-white p-2.5"
+              >
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-800">
+                    {notice.title || '（無題のお知らせ）'}{' '}
+                    <span className="font-normal text-slate-500">
+                      {notice.tag}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateDoc((prev) => ({
+                        ...prev,
+                        notices: prev.notices.map((n) =>
+                          n.id === notice.id ? { ...n, page: 2 } : n,
+                        ),
+                      }))
+                    }
+                    className="cursor-pointer rounded border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
+                  >
+                    2面へ移動
+                  </button>
+                </div>
+                <PlainTextarea
+                  rows={2}
+                  value={notice.body}
+                  onChange={(v) =>
+                    onUpdateDoc((prev) => ({
+                      ...prev,
+                      notices: prev.notices.map((n) =>
+                        n.id === notice.id ? { ...n, body: v } : n,
+                      ),
+                    }))
+                  }
+                />
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* 今週の記念日 */}
+      <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
+        <div className="mb-3">
+          <h3 className="text-sm font-bold text-slate-800">【今週の記念日】</h3>
+          <p className="text-[11px] text-slate-500">
+            該当者が0件の区分はプレビュー・印刷時に自動で非表示になります
+          </p>
+        </div>
+
+        <div className="space-y-4">
+          <AnniversaryEditorGroup
+            label="誕生"
+            entries={page3.anniversaries.birth}
+            onChange={(next) => updateAnniversaries('birth', next)}
+          />
+          <AnniversaryEditorGroup
+            label="受洗"
+            entries={page3.anniversaries.baptism}
+            onChange={(next) => updateAnniversaries('baptism', next)}
+          />
+          <AnniversaryEditorGroup
+            label="就眠"
+            entries={page3.anniversaries.memorial}
+            onChange={(next) => updateAnniversaries('memorial', next)}
+          />
+        </div>
+      </section>
+
+      {/* 献金報告 */}
+      <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
+        <h3 className="mb-3 text-sm font-bold text-slate-800">【献金報告】</h3>
+        <div className="space-y-2.5">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-600">
+                礼拝献金
+              </label>
+              <PlainInput
+                value={page3.offerings.worshipAmount}
+                onChange={(v) => updateOffering('worshipAmount', v)}
+                placeholder="例: 20,000円"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-600">
+                月定献金
+              </label>
+              <PlainInput
+                value={page3.offerings.monthlyAmount}
+                onChange={(v) => updateOffering('monthlyAmount', v)}
+                placeholder="例: 100,000円"
+              />
+            </div>
+          </div>
+
+          <OfferingInputRow
+            label="（誕　生）"
+            value={page3.offerings.birth}
+            onChange={(v) => updateOffering('birth', v)}
+          />
+          <OfferingInputRow
+            label="（受　洗）"
+            value={page3.offerings.baptism}
+            onChange={(v) => updateOffering('baptism', v)}
+          />
+          <OfferingInputRow
+            label="（結　婚）"
+            value={page3.offerings.marriage}
+            onChange={(v) => updateOffering('marriage', v)}
+          />
+          <OfferingInputRow
+            label="（就　眠）"
+            value={page3.offerings.memorial}
+            onChange={(v) => updateOffering('memorial', v)}
+          />
+          <OfferingInputRow
+            label="（感　謝）"
+            value={page3.offerings.thanksgiving}
+            onChange={(v) => updateOffering('thanksgiving', v)}
+          />
+          <OfferingInputRow
+            label="（指　定）"
+            value={page3.offerings.designated}
+            onChange={(v) => updateOffering('designated', v)}
+          />
+
+          <div className="rounded-md border border-slate-200 bg-slate-50 p-2.5">
+            <div className="mb-2 grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                  特別献金名（イースター/総員/クリスマス等）
+                </label>
+                <PlainInput
+                  value={page3.offerings.specialLabel}
+                  onChange={(v) => updateOffering('specialLabel', v)}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                  累計額
+                </label>
+                <PlainInput
+                  value={page3.offerings.specialCumulative}
+                  onChange={(v) => updateOffering('specialCumulative', v)}
+                  placeholder="例: 120,000円"
+                />
+              </div>
+            </div>
+            <label className="mb-1 block text-[11px] font-medium text-slate-600">
+              特別献金者氏名
+            </label>
+            <PlainTextarea
+              rows={2}
+              value={page3.offerings.specialNames}
+              onChange={(v) => updateOffering('specialNames', v)}
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* 集会報告 */}
+      <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
+        <div className="mb-2.5 flex items-center justify-between">
+          <h3 className="text-sm font-bold text-slate-800">【集会報告】</h3>
+          <button
+            type="button"
+            onClick={() =>
+              updateReports([
+                ...page3.meetingReports,
+                {
+                  id: `mr-${Date.now()}`,
+                  dateText: '',
+                  sameAsAbove: page3.meetingReports.length > 0,
+                  title: '',
+                  count: '',
+                },
+              ])
+            }
+            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            行追加
+          </button>
+        </div>
+
+        <div className="space-y-1.5">
+          {page3.meetingReports.map((rep, idx) => {
+            const move = (delta: -1 | 1) => {
+              const target = idx + delta
+              if (target < 0 || target >= page3.meetingReports.length) return
+              const copy = [...page3.meetingReports]
+              const [removed] = copy.splice(idx, 1)
+              copy.splice(target, 0, removed)
+              updateReports(copy)
+            }
+
+            return (
+              <div
+                key={rep.id}
+                className="grid grid-cols-[6.6rem_2.6rem_1fr_4.5rem_auto] items-center gap-1.5"
+              >
+                <PlainInput
+                  value={rep.sameAsAbove ? '' : rep.dateText}
+                  disabled={rep.sameAsAbove}
+                  onChange={(v) =>
+                    updateReports(
+                      page3.meetingReports.map((r) =>
+                        r.id === rep.id ? { ...r, dateText: v } : r,
+                      ),
+                    )
+                  }
+                  placeholder={rep.sameAsAbove ? '〃' : '11月29日(日)'}
+                  className={rep.sameAsAbove ? 'bg-slate-100 text-center' : ''}
+                />
+                <label className="flex cursor-pointer items-center justify-center gap-0.5 text-[11px] text-slate-600">
+                  <input
+                    type="checkbox"
+                    checked={rep.sameAsAbove}
+                    onChange={(e) =>
+                      updateReports(
+                        page3.meetingReports.map((r) =>
+                          r.id === rep.id
+                            ? { ...r, sameAsAbove: e.target.checked }
+                            : r,
+                        ),
+                      )
+                    }
+                    className="accent-indigo-600"
+                  />
+                  〃
+                </label>
+                <PlainInput
+                  value={rep.title}
+                  onChange={(v) =>
+                    updateReports(
+                      page3.meetingReports.map((r) =>
+                        r.id === rep.id ? { ...r, title: v } : r,
+                      ),
+                    )
+                  }
+                  placeholder="集会名・内訳"
+                />
+                <PlainInput
+                  value={rep.count}
+                  onChange={(v) =>
+                    updateReports(
+                      page3.meetingReports.map((r) =>
+                        r.id === rep.id ? { ...r, count: v } : r,
+                      ),
+                    )
+                  }
+                  placeholder="10名"
+                  className="text-right"
+                />
+                <div className="flex items-center">
+                  <button
+                    type="button"
+                    disabled={idx === 0}
+                    onClick={() => move(-1)}
+                    className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-30"
+                  >
+                    <ArrowUp className="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={idx === page3.meetingReports.length - 1}
+                    onClick={() => move(1)}
+                    className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-30"
+                  >
+                    <ArrowDown className="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateReports(
+                        page3.meetingReports.filter((r) => r.id !== rep.id),
+                      )
+                    }
+                    className="cursor-pointer rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function AnniversaryEditorGroup({
+  label,
+  entries,
+  onChange,
+}: {
+  label: string
+  entries: AnniversaryEntry[]
+  onChange: (next: AnniversaryEntry[]) => void
+}) {
+  return (
+    <div className="rounded-md border border-slate-200 bg-slate-50/70 p-2.5">
+      <div className="mb-2 flex items-center justify-between">
+        <span className="text-xs font-bold text-slate-700">（{label}）</span>
+        <button
+          type="button"
+          onClick={() =>
+            onChange([
+              ...entries,
+              { id: `ann-${Date.now()}`, day: '', names: '' },
+            ])
+          }
+          className="inline-flex cursor-pointer items-center gap-1 rounded border border-indigo-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-50"
+        >
+          <Plus className="h-3 w-3" />
+          追加
+        </button>
+      </div>
+      {entries.length === 0 ? (
+        <p className="text-[11px] text-slate-400">該当者なし（非表示）</p>
+      ) : (
+        <div className="space-y-1.5">
+          {entries.map((entry) => (
+            <div
+              key={entry.id}
+              className="grid grid-cols-[4.5rem_1fr_auto] items-center gap-1.5"
+            >
+              <PlainInput
+                value={entry.day}
+                onChange={(v) =>
+                  onChange(
+                    entries.map((e) =>
+                      e.id === entry.id ? { ...e, day: v } : e,
+                    ),
+                  )
+                }
+                placeholder="10日"
+              />
+              <PlainInput
+                value={entry.names}
+                onChange={(v) =>
+                  onChange(
+                    entries.map((e) =>
+                      e.id === entry.id ? { ...e, names: v } : e,
+                    ),
+                  )
+                }
+                placeholder="氏名（全角スペース区切り）"
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  onChange(entries.filter((e) => e.id !== entry.id))
+                }
+                className="cursor-pointer rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function OfferingInputRow({
+  label,
+  value,
+  onChange,
+}: {
+  label: string
+  value: string
+  onChange: (v: string) => void
+}) {
+  return (
+    <div className="grid grid-cols-[5.5rem_1fr] items-center gap-2">
+      <span className="text-xs font-medium text-slate-600">{label}</span>
+      <PlainInput value={value} onChange={onChange} placeholder="氏名（空欄で非表示）" />
+    </div>
+  )
+}

@@ -1,0 +1,123 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+  }
+}
+
+/* Base physical A5 sheet for both screen preview and print output */
+.a5-page {
+  width: 148.5mm;
+  height: 210mm;
+  padding: 6.5mm 7.5mm 5.5mm 7.5mm;
+  box-sizing: border-box;
+  background-color: #ffffff;
+  color: #111111;
+  font-family: var(--bulletin-font, "UD デジタル 教科書体 N-R", "UD Digi Kyokasho N-R", sans-serif);
+  font-weight: 400;
+  font-size: var(--page-font-size, 11pt);
+  line-height: var(--page-line-height, 1.32);
+  position: relative;
+  overflow: hidden;
+  font-feature-settings: "palt" 0;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.a5-page * {
+  font-family: inherit;
+}
+
+/* Use native UD Digi Kyokasho N-B face for headings/bold without faux-bold thickening */
+.a5-page[data-separate-bold="true"] .font-bold,
+.a5-page[data-separate-bold="true"] .bulletin-bold,
+.a5-page[data-separate-bold="true"] h2,
+.a5-page[data-separate-bold="true"] strong {
+  font-family: var(--bulletin-font-bold, "UD デジタル 教科書体 N-B", "UD Digi Kyokasho N-B", sans-serif);
+  font-weight: 400;
+  font-synthesis: none;
+}
+
+/* Dedicated brush-script font exclusively for the main "週報" title */
+.a5-page .bulletin-title-gyosho {
+  font-family: "HGP行書体", "HGP Gyoshotai", "HG行書体", "HG Gyoshotai", "DFGyoSho-W7", "YuMincho", "Hiragino Mincho ProN", serif !important;
+  font-weight: 400;
+  font-synthesis: none;
+}
+
+.bulletin-section-badge {
+  display: inline-block;
+  background-color: #d9d9d9;
+  border: 0.8px solid #333333;
+  padding: 1pt 11pt;
+  font-size: 1.02em;
+  line-height: 1.28;
+  letter-spacing: 0.08em;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.bulletin-sec-gap {
+  margin-top: var(--page-sec-gap, 6pt);
+}
+
+.bulletin-p-gap {
+  margin-top: var(--page-p-gap, 2.5pt);
+}
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 0;
+  }
+
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-sheet {
+    width: 297mm;
+    height: 210mm;
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: flex-start;
+    overflow: hidden;
+    page-break-after: always;
+    break-after: page;
+    background: #ffffff;
+  }
+
+  .print-sheet:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .a5-page {
+    box-shadow: none !important;
+    outline: none !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

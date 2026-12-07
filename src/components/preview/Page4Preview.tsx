@@ -1,0 +1,197 @@
+import type { BulletinDocument } from '../../types/bulletin'
+import { getBlockContainerStyle } from '../../utils/autoFit'
+import { formatWorshipNumerals } from '../../utils/textSanitize'
+import { JustifiedLabel } from './Page1Preview'
+
+interface Page4PreviewProps {
+  doc: BulletinDocument
+}
+
+export function Page4Preview({ doc }: Page4PreviewProps) {
+  const { page4 } = doc
+  const {
+    nextWeek,
+    sermonMemoHeading,
+    sermonMemoBody,
+    forWorship,
+    forFaithLife,
+    regularMeetings,
+    regularMeetingsPosition = 'bottom',
+    regularMeetingsLabelStyle = 'stacked',
+  } = page4
+
+  const memoParagraphs = sermonMemoBody
+    .split('\n')
+    .map((p) => p.trimEnd())
+    .filter((p) => p.length > 0)
+
+  const regularBox = (
+    <div
+      className="rounded-none border border-neutral-800 px-2.5 py-1.5"
+      style={getBlockContainerStyle('regularMeetings')}
+    >
+      <div className="flex items-center gap-2.5">
+        <div className="bulletin-bold flex shrink-0 flex-col items-center justify-center rounded-none border border-dashed border-neutral-700 px-1.5 py-1 text-[0.95em] leading-[1.18]">
+          {regularMeetingsLabelStyle === 'vertical' ? (
+            <span
+              style={{ writingMode: 'vertical-rl', textOrientation: 'upright' }}
+              className="tracking-[0.12em]"
+            >
+              定例集会
+            </span>
+          ) : (
+            <>
+              <span>定例</span>
+              <span>集会</span>
+            </>
+          )}
+        </div>
+        <div className="flex flex-1 flex-col gap-0.5">
+          {regularMeetings.map((rm) => (
+            <div
+              key={rm.id}
+              className="grid grid-cols-[1fr_5.5em_4.5em] items-baseline gap-x-2"
+            >
+              <span className="whitespace-nowrap">● {rm.name}</span>
+              <span className="whitespace-nowrap">{rm.day}</span>
+              <span className="text-right tabular-nums whitespace-nowrap">
+                {rm.time}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+
+  return (
+    <div className="flex flex-col text-neutral-900">
+      {/* 定例集会ボックス（上部配置オプション時） */}
+      {regularMeetingsPosition === 'top' && (
+        <div className="mb-[var(--page-sec-gap,6pt)]">{regularBox}</div>
+      )}
+
+      {/* 1. 次週礼拝予告ボックス（角丸の実線枠） */}
+      <div
+        className="rounded-[10px] border border-neutral-800 bg-white px-3 py-2"
+        style={getBlockContainerStyle('nextWeek')}
+      >
+        <div className="bulletin-bold flex items-baseline justify-between gap-2">
+          <span>
+            &lt; 次週 {formatWorshipNumerals(nextWeek.dateLabel)}　
+            {formatWorshipNumerals(nextWeek.serviceTitle)} &gt;
+          </span>
+          <span className="shrink-0">
+            {formatWorshipNumerals(nextWeek.startTime)}開始
+          </span>
+        </div>
+
+        <div
+          className="mt-1 flex flex-col"
+          style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.36)' }}
+        >
+          <div className="flex items-baseline gap-[1em]">
+            <JustifiedLabel text="説教題" className="w-[3.4em] shrink-0" />
+            <span className="min-w-0 flex-1">
+              {formatWorshipNumerals(nextWeek.sermonTitle)}
+            </span>
+          </div>
+          <div className="flex items-baseline gap-[1em]">
+            <JustifiedLabel text="聖書" className="w-[3.4em] shrink-0" />
+            <span className="min-w-0 flex-1">
+              {formatWorshipNumerals(nextWeek.scripture)}
+            </span>
+          </div>
+          <div className="flex items-baseline gap-[1em]">
+            <JustifiedLabel text="招詞" className="w-[3.4em] shrink-0" />
+            <span className="min-w-0 flex-1">
+              {formatWorshipNumerals(nextWeek.callToWorship)}
+            </span>
+          </div>
+          <div className="flex items-baseline gap-[1em]">
+            <JustifiedLabel text="讃美歌" className="w-[3.4em] shrink-0" />
+            <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-[2em] gap-y-0.5">
+              <span>{formatWorshipNumerals(nextWeek.hymns)}</span>
+              <span className="inline-flex items-baseline gap-[1em]">
+                <span>交読詩編</span>
+                <span>{formatWorshipNumerals(nextWeek.responsivePsalm)}</span>
+              </span>
+            </div>
+          </div>
+          <div className="flex items-baseline gap-[1em]">
+            <JustifiedLabel text="説教" className="w-[3.4em] shrink-0" />
+            <span className="min-w-0 flex-1">{nextWeek.preacher}</span>
+          </div>
+          <div className="flex items-baseline gap-[1em]">
+            <JustifiedLabel text="司式者" className="w-[3.4em] shrink-0" />
+            <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-[2em] gap-y-0.5">
+              <span>{nextWeek.presider}</span>
+              <span className="inline-flex items-baseline gap-[1em]">
+                <span>奏楽者</span>
+                <span>{nextWeek.organist}</span>
+              </span>
+            </div>
+          </div>
+          <div className="flex items-baseline gap-[1em]">
+            <JustifiedLabel text="当番" className="w-[3.4em] shrink-0" />
+            <span className="min-w-0 flex-1">{nextWeek.duties}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* 2. 説教メモボックス（角丸の破線枠） */}
+      <div
+        className="bulletin-sec-gap rounded-[10px] border border-dashed border-neutral-700 px-3 py-2"
+        style={getBlockContainerStyle('sermonMemo')}
+      >
+        <div className="bulletin-bold">{sermonMemoHeading}</div>
+        <div
+          className="mt-1 flex flex-col"
+          style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.42)' }}
+        >
+          {memoParagraphs.map((para, i) => (
+            <p key={i} className="m-0 text-justify">
+              {para}
+            </p>
+          ))}
+        </div>
+      </div>
+
+      {/* 3. 礼拝のために・信仰生活のためにボックス（角丸の実線枠） */}
+      <div
+        className="bulletin-sec-gap rounded-[10px] border border-neutral-800 px-3 py-2"
+        style={getBlockContainerStyle('worshipGuide')}
+      >
+        <div className="text-[0.94em]">
+          <div className="bulletin-bold">【礼拝のために】</div>
+          <div
+            className="mt-0.5 flex flex-col"
+            style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.34)' }}
+          >
+            {forWorship
+              .filter((line) => line.trim())
+              .map((line, i) => (
+                <div key={i} className="flex items-start">
+                  <span className="w-[1em] shrink-0">・</span>
+                  <p className="m-0 min-w-0 flex-1 text-justify">{line}</p>
+                </div>
+              ))}
+          </div>
+
+          <div className="bulletin-bold mt-1.5">【信仰生活のために】</div>
+          {forFaithLife.trim() && (
+            <div className="mt-0.5 flex items-start">
+              <span className="w-[1em] shrink-0">・</span>
+              <p className="m-0 min-w-0 flex-1 text-justify">{forFaithLife}</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 4. 下部 定例集会ボックス（角丸なしの細実線枠） */}
+      {regularMeetingsPosition === 'bottom' && (
+        <div className="bulletin-sec-gap">{regularBox}</div>
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,228 @@
+/**
+ * Strips rich-text artifacts, invisible characters, and normalizes line endings
+ * so pasted text never brings foreign formatting or unexpected control glyphs.
+ */
+export function sanitizePlainText(raw: string, multiline: boolean): string {
+  let cleaned = raw
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/\u00A0/g, ' ')
+    .replace(/\r\n?/g, '\n')
+
+  if (!multiline) {
+    cleaned = cleaned.replace(/\n+/g, ' ')
+  }
+
+  // Strip ASCII control chars except newline (\x0A) and tab (\x09)
+  cleaned = cleaned.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+
+  return cleaned
+}
+
+/**
+ * Normalizes punctuation/digits if needed for tidy bulletin text.
+ */
+export function formatJapaneseDate(isoDate: string): string {
+  const match = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (!match) return isoDate
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  return `${year}年${month}月${day}日`
+}
+
+const toFullwidthDigits = (s: string) =>
+  s.replace(/[0-9]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0xfee0))
+
+const toHalfwidthDigits = (s: string) =>
+  s.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+
+/**
+ * Formats numbers in Order of Worship and Next-Week Preview:
+ * - Converts general digits (0-9) and time/chapter colons (:) to fullwidth.
+ * - Keeps page numbers after "p." / "pp." (e.g. p.1474, p.21) halfwidth.
+ */
+export function formatWorshipNumerals(text: string): string {
+  if (!text) return text
+  return text.replace(
+    /([pPｐＰ]{1,2}[.．]\s*[0-9０-９]+)|([0-9０-９]+):([0-9０-９]+)|([0-9]+)/g,
+    (
+      match,
+      pageRef: string | undefined,
+      leftNum: string | undefined,
+      rightNum: string | undefined,
+      plainDigits: string | undefined,
+    ) => {
+      if (pageRef) {
+        return toHalfwidthDigits(
+          pageRef.replace(/[ｐＰ]/g, 'p').replace(/．/g, '.'),
+        )
+      }
+      if (leftNum !== undefined && rightNum !== undefined) {
+        return `${toFullwidthDigits(leftNum)}：${toFullwidthDigits(rightNum)}`
+      }
+      if (plainDigits !== undefined) {
+        return toFullwidthDigits(plainDigits)
+      }
+      return match
+    },
+  )
+}
+
+export const OFFERING_NAMES_MAX_FULLWIDTH_CHARS = 28
+
+export function calcFullwidthCharUnits(text: string): number {
+  let units = 0
+  for (const ch of text) {
+    const code = ch.codePointAt(0) ?? 0
+    const isHalf = code <= 0x007f || (code >= 0xff61 && code <= 0xff9f)
+    units += isHalf ? 0.5 : 1.0
+  }
+  return units
+}
+
+function containsParen(s: string): boolean {
+  return /[（()）]/.test(s)
+}
+
+/**
+ * 献金報告の献金者名テキストを、括弧内の空白で分断せず、
+ * 姓・名間に全角空白を含む日本語氏名（例：「中村　良子・健・優」「青木　太郎」）を
+ * 1つの原子トークンとしてまとめた配列に分割する。
+ */
+export function tokenizeOfferingEntries(raw: string): string[] {
+  const trimmed = raw.trim()
+  if (!trimmed) return []
+
+  const rawTokens: string[] = []
+  let buf = ''
+  let depth = 0
+  let i = 0
+  while (i < trimmed.length) {
+    const ch = trimmed[i]
+    if (ch === '（' || ch === '(') {
+      depth += 1
+      buf += ch
+      i += 1
+      continue
+    }
+    if (ch === '）' || ch === ')') {
+      depth = Math.max(0, depth - 1)
+      buf += ch
+      i += 1
+      continue
+    }
+
+    if (depth === 0) {
+      if (ch === '\u3000') {
+        if (buf.trim()) rawTokens.push(buf.trim())
+        buf = ''
+        while (i < trimmed.length && trimmed[i] === '\u3000') i += 1
+        continue
+      }
+      if (ch === ' ' && trimmed[i + 1] === ' ') {
+        if (buf.trim()) rawTokens.push(buf.trim())
+        buf = ''
+        while (i < trimmed.length && trimmed[i] === ' ') i += 1
+        continue
+      }
+    }
+
+    buf += ch
+    i += 1
+  }
+  if (buf.trim()) rawTokens.push(buf.trim())
+
+  const merged: string[] = []
+  for (let idx = 0; idx < rawTokens.length; idx++) {
+    const cur = rawTokens[idx]
+    const next = rawTokens[idx + 1]
+    if (
+      next &&
+      !containsParen(cur) &&
+      !containsParen(next) &&
+      Array.from(cur).length <= 2 &&
+      (Array.from(next).length <= 2 || next.includes('・'))
+    ) {
+      merged.push(`${cur}　${next}`)
+      idx += 1
+    } else {
+      merged.push(cur)
+    }
+  }
+  return merged
+}
+
+/**
+ * 献金者名エリアを全角28文字相当を上限として氏名・項目単位で折り返した行配列を返す。
+ */
+export function wrapOfferingEntries(
+  raw: string,
+  maxUnits = OFFERING_NAMES_MAX_FULLWIDTH_CHARS,
+): string[][] {
+  const lines = raw.split('\n')
+  const result: string[][] = []
+
+  for (const line of lines) {
+    const tokens = tokenizeOfferingEntries(line)
+    if (tokens.length === 0) continue
+
+    let currentLine: string[] = []
+    let currentUnits = 0
+
+    for (const token of tokens) {
+      const tokenUnits = calcFullwidthCharUnits(token)
+      const addedUnits = currentLine.length === 0 ? tokenUnits : 1 + tokenUnits
+      if (currentLine.length > 0 && currentUnits + addedUnits > maxUnits) {
+        result.push(currentLine)
+        currentLine = [token]
+        currentUnits = tokenUnits
+      } else {
+        currentLine.push(token)
+        currentUnits += addedUnits
+      }
+    }
+
+    if (currentLine.length > 0) {
+      result.push(currentLine)
+    }
+  }
+
+  return result
+}
+
+export interface OfferingValueLayout {
+  nameLines: string[][]
+  cumulativeText: string
+  cumulativeInlineOnLastLine: boolean
+}
+
+/**
+ * 献金者名（全角28文字上限折り返し）と末尾の累計表示の配置を計算する。
+ * 最終行の献金者名＋全角1文字分余白＋累計表示が上限（28文字相当）以内なら同行右端に配置し、
+ * 超える場合は最終行として独立して右寄せ表示する。
+ */
+export function layoutOfferingWithCumulative(
+  namesRaw: string,
+  cumulativeRaw: string,
+  maxUnits = OFFERING_NAMES_MAX_FULLWIDTH_CHARS,
+): OfferingValueLayout {
+  const nameLines = wrapOfferingEntries(namesRaw, maxUnits)
+  const trimmedCum = cumulativeRaw.trim()
+  const cumulativeText = trimmedCum ? `（累計：${trimmedCum}）` : ''
+
+  let cumulativeInlineOnLastLine = false
+  if (nameLines.length > 0 && cumulativeText) {
+    const lastLine = nameLines[nameLines.length - 1]
+    const lastLineUnits =
+      lastLine.reduce((sum, tok) => sum + calcFullwidthCharUnits(tok), 0) +
+      Math.max(0, lastLine.length - 1)
+    const cumUnits = calcFullwidthCharUnits(cumulativeText)
+    cumulativeInlineOnLastLine = lastLineUnits + 1 + cumUnits <= maxUnits
+  }
+
+  return {
+    nameLines,
+    cumulativeText,
+    cumulativeInlineOnLastLine,
+  }
+}

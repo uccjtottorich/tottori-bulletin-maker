@@ -1,0 +1,132 @@
+import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import { AlertTriangle } from 'lucide-react'
+import type {
+  PageDensitySettings,
+  PageKey,
+  PageMeasurement,
+} from '../../types/bulletin'
+import { getBlockStyleVars, measurePageElements } from '../../utils/autoFit'
+import type { FontOption } from '../../utils/fonts'
+
+export interface PageDOMRefs {
+  pageEl: HTMLDivElement
+  contentBoxEl: HTMLDivElement
+  contentFlowEl: HTMLDivElement
+}
+
+interface A5PageFrameProps {
+  pageKey: PageKey
+  density: PageDensitySettings
+  fontOption: FontOption
+  measurement?: PageMeasurement
+  isPrint?: boolean
+  onRegisterRefs?: (pageKey: PageKey, refs: PageDOMRefs | null) => void
+  onMeasure?: (pageKey: PageKey, measurement: PageMeasurement) => void
+  children: React.ReactNode
+}
+
+export function A5PageFrame({
+  pageKey,
+  density,
+  fontOption,
+  measurement,
+  isPrint = false,
+  onRegisterRefs,
+  onMeasure,
+  children,
+}: A5PageFrameProps) {
+  const pageRef = useRef<HTMLDivElement>(null)
+  const contentBoxRef = useRef<HTMLDivElement>(null)
+  const contentFlowRef = useRef<HTMLDivElement>(null)
+
+  const runMeasure = useCallback(() => {
+    if (isPrint || !onMeasure) return
+    const box = contentBoxRef.current
+    const flow = contentFlowRef.current
+    if (!box || !flow) return
+    onMeasure(pageKey, measurePageElements(box, flow))
+  }, [isPrint, onMeasure, pageKey])
+
+  useEffect(() => {
+    if (isPrint || !onRegisterRefs) return
+    const pageEl = pageRef.current
+    const contentBoxEl = contentBoxRef.current
+    const contentFlowEl = contentFlowRef.current
+    if (pageEl && contentBoxEl && contentFlowEl) {
+      onRegisterRefs(pageKey, { pageEl, contentBoxEl, contentFlowEl })
+    }
+    return () => {
+      onRegisterRefs(pageKey, null)
+    }
+  }, [isPrint, onRegisterRefs, pageKey])
+
+  useLayoutEffect(() => {
+    runMeasure()
+  })
+
+  useEffect(() => {
+    if (isPrint) return
+    const flow = contentFlowRef.current
+    const box = contentBoxRef.current
+    if (!flow || !box) return
+
+    const ro = new ResizeObserver(() => {
+      runMeasure()
+    })
+    ro.observe(flow)
+    ro.observe(box)
+
+    let active = true
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        if (active) runMeasure()
+      })
+    }
+
+    return () => {
+      active = false
+      ro.disconnect()
+    }
+  }, [isPrint, runMeasure])
+
+  const style = {
+    '--bulletin-font': fontOption.cssFamily,
+    '--bulletin-font-bold': fontOption.cssBoldFamily,
+    '--page-font-size': `${density.fontSizePt}pt`,
+    '--page-line-height': `${density.lineHeight}`,
+    '--page-p-gap': `${density.paragraphSpacingPt}pt`,
+    '--page-sec-gap': `${density.sectionSpacingPt}pt`,
+    ...getBlockStyleVars(pageKey, density),
+  } as React.CSSProperties
+
+  const isOverflow = !isPrint && Boolean(measurement?.isOverflowing)
+
+  return (
+    <div
+      ref={pageRef}
+      className={`a5-page ${isOverflow ? 'ring-2 ring-red-500' : ''}`}
+      style={style}
+      data-page={pageKey}
+      data-separate-bold={fontOption.useSeparateBoldFace ? 'true' : 'false'}
+    >
+      <div
+        ref={contentBoxRef}
+        className="h-full w-full overflow-hidden"
+      >
+        <div ref={contentFlowRef} className="flex flex-col">
+          {children}
+        </div>
+      </div>
+
+      {isOverflow && measurement && (
+        <div className="no-print pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center gap-1.5 border-t-2 border-red-500 bg-red-600/95 px-2 py-1 text-[10pt] font-bold text-white shadow-md">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+          <span>
+            ページ溢れ（{Math.round(measurement.occupancy * 100)}% / 超過{' '}
+            {Math.round(measurement.overflowPx)}px）— 自動調整または調整が必要です
+          </span>
+        </div>
+      )}
+    </div>
+  )
+}
