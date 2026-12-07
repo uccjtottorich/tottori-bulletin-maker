@@ -4,7 +4,11 @@ import type {
   CustomItemPosition,
   LeaderLineStyle,
 } from '../../types/bulletin'
-import { getBlockContainerStyle } from '../../utils/autoFit'
+import {
+  DEFAULT_SERVICE_TITLE_STYLE,
+  getBlockContainerStyle,
+  getServiceTitleInlineStyle,
+} from '../../utils/autoFit'
 import {
   formatJapaneseDate,
   formatWorshipNumerals,
@@ -354,8 +358,15 @@ export function Page1Preview({ doc }: Page1PreviewProps) {
             </span>
           </div>
 
-          <div className="bulletin-p-gap pl-[1.5em] text-[0.98em] tracking-[0.04em]">
-            {formatWorshipNumerals(page1.serviceTitle)}
+          <div className="bulletin-p-gap pl-[1.5em] text-[0.98em]">
+            <span
+              style={getServiceTitleInlineStyle(
+                page1.serviceTitleStyle ?? DEFAULT_SERVICE_TITLE_STYLE,
+                0.04,
+              )}
+            >
+              {formatWorshipNumerals(page1.serviceTitle)}
+            </span>
           </div>
 
           {/* Left-aligned Order of Worship rows; 5+ char labels scale horizontally within the 4-char width */}

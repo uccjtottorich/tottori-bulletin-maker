@@ -45,6 +45,70 @@ export const OFFERING_LONG_LABEL_BOUNDS = {
   letterSpacingEm: { min: -0.15, max: 0.05, step: 0.01 },
 } as const
 
+export const DEFAULT_SERVICE_TITLE_STYLE = {
+  scaleX: 100,
+  letterSpacingEm: 0,
+  fontSizeOffsetPt: 0,
+} as const
+
+export const SERVICE_TITLE_STYLE_BOUNDS = {
+  scaleX: { min: 60, max: 105, step: 1 },
+  letterSpacingEm: { min: -0.1, max: 0.15, step: 0.01 },
+  fontSizeOffsetPt: { min: -3.0, max: 2.0, step: 0.5 },
+} as const
+
+export function cloneDefaultServiceTitleStyle(): {
+  scaleX: number
+  letterSpacingEm: number
+  fontSizeOffsetPt: number
+} {
+  return { ...DEFAULT_SERVICE_TITLE_STYLE }
+}
+
+export function isServiceTitleStyleModified(style: {
+  scaleX: number
+  letterSpacingEm: number
+  fontSizeOffsetPt: number
+}): boolean {
+  return (
+    style.scaleX !== DEFAULT_SERVICE_TITLE_STYLE.scaleX ||
+    Math.abs(style.letterSpacingEm - DEFAULT_SERVICE_TITLE_STYLE.letterSpacingEm) >
+      1e-6 ||
+    Math.abs(
+      style.fontSizeOffsetPt - DEFAULT_SERVICE_TITLE_STYLE.fontSizeOffsetPt,
+    ) > 1e-6
+  )
+}
+
+export function getServiceTitleInlineStyle(
+  style: { scaleX: number; letterSpacingEm: number; fontSizeOffsetPt: number },
+  baseLetterSpacingEm = 0,
+): {
+  display: 'inline-block'
+  whiteSpace: 'nowrap'
+  transformOrigin: string
+  transform?: string
+  letterSpacing?: string
+  fontSize?: string
+} {
+  const scaleRatio = style.scaleX / 100
+  const totalLetterSpacing = baseLetterSpacingEm + style.letterSpacingEm
+  return {
+    display: 'inline-block',
+    whiteSpace: 'nowrap',
+    transformOrigin: 'left center',
+    ...(Math.abs(scaleRatio - 1) > 1e-6
+      ? { transform: `scaleX(${scaleRatio.toFixed(4)})` }
+      : {}),
+    ...(Math.abs(style.letterSpacingEm) > 1e-6 || Math.abs(baseLetterSpacingEm) > 1e-6
+      ? { letterSpacing: `${totalLetterSpacing.toFixed(3)}em` }
+      : {}),
+    ...(Math.abs(style.fontSizeOffsetPt) > 1e-6
+      ? { fontSize: `calc(1em + ${style.fontSizeOffsetPt}pt)` }
+      : {}),
+  }
+}
+
 export function splitOfferingLabel(
   fullLabel: string,
 ): { open: string; inner: string; close: string } | null {

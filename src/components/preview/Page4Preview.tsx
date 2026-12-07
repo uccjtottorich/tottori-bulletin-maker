@@ -1,6 +1,13 @@
 import type { BulletinDocument } from '../../types/bulletin'
-import { getBlockContainerStyle } from '../../utils/autoFit'
-import { formatWorshipNumerals } from '../../utils/textSanitize'
+import {
+  DEFAULT_SERVICE_TITLE_STYLE,
+  getBlockContainerStyle,
+  getServiceTitleInlineStyle,
+} from '../../utils/autoFit'
+import {
+  formatNextWeekHeading,
+  formatWorshipNumerals,
+} from '../../utils/textSanitize'
 import { JustifiedLabel } from './Page1Preview'
 
 interface Page4PreviewProps {
@@ -77,9 +84,19 @@ export function Page4Preview({ doc }: Page4PreviewProps) {
         style={getBlockContainerStyle('nextWeek')}
       >
         <div className="bulletin-bold flex items-baseline justify-between gap-2">
-          <span>
-            &lt; 次週 {formatWorshipNumerals(nextWeek.dateLabel)}　
-            {formatWorshipNumerals(nextWeek.serviceTitle)} &gt;
+          <span className="min-w-0 flex-1">
+            <span
+              style={getServiceTitleInlineStyle(
+                page4.serviceTitleStyle ?? DEFAULT_SERVICE_TITLE_STYLE,
+              )}
+            >
+              &lt; 次週{' '}
+              {formatNextWeekHeading(
+                nextWeek.dateLabel,
+                nextWeek.serviceTitle,
+              )}{' '}
+              &gt;
+            </span>
           </span>
           <span className="shrink-0">
             {formatWorshipNumerals(nextWeek.startTime)}開始

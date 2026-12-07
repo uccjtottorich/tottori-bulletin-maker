@@ -73,9 +73,16 @@ export interface CustomWorshipItem {
   stand: boolean
 }
 
+export interface ServiceTitleStyle {
+  scaleX: number
+  letterSpacingEm: number
+  fontSizeOffsetPt: number
+}
+
 export interface Page1Data {
   startTime: string
   serviceTitle: string
+  serviceTitleStyle: ServiceTitleStyle
   leaderLineStyle: LeaderLineStyle
   longLabelScaleX: number
   longLabelLetterSpacingEm: number
@@ -212,6 +219,7 @@ export interface RegularMeeting {
 
 export interface Page4Data {
   nextWeek: NextWeekPreviewData
+  serviceTitleStyle: ServiceTitleStyle
   sermonMemoHeading: string
   sermonMemoBody: string
   forWorship: string[]

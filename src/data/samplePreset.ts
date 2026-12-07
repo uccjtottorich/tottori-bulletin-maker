@@ -1,6 +1,7 @@
 import type { BulletinDocument } from '../types/bulletin'
 import {
   cloneDefaultDensity,
+  cloneDefaultServiceTitleStyle,
   DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM,
   DEFAULT_OFFERING_LONG_LABEL_SCALE_X,
 } from '../utils/autoFit'
@@ -30,6 +31,7 @@ export function createSamplePreset(): BulletinDocument {
     page1: {
       startTime: '10:30',
       serviceTitle: '降誕前節第3主日礼拝',
+      serviceTitleStyle: cloneDefaultServiceTitleStyle(),
       leaderLineStyle: 'none',
       longLabelScaleX: 92,
       longLabelLetterSpacingEm: -0.02,
@@ -459,6 +461,7 @@ export function createSamplePreset(): BulletinDocument {
       ],
       regularMeetingsPosition: 'bottom',
       regularMeetingsLabelStyle: 'stacked',
+      serviceTitleStyle: cloneDefaultServiceTitleStyle(),
     },
   }
 }

@@ -208,7 +208,10 @@ export function carryOverToNextWeek(doc: BulletinDocument): BulletinDocument {
   const { nextWeek } = doc.page4
 
   const promotedServiceTitle =
-    nextWeek.serviceTitle.replace(/予告$/, '').trim() || doc.page1.serviceTitle
+    nextWeek.serviceTitle
+      .replace(/^[\s\u3000]+|[\s\u3000]+$/g, '')
+      .replace(/予告$/, '')
+      .replace(/^[\s\u3000]+|[\s\u3000]+$/g, '') || doc.page1.serviceTitle
 
   const parsedHymns = parseHymnList(nextWeek.hymns, {
     openingHymn: doc.page1.openingHymn,
@@ -246,6 +249,7 @@ export function carryOverToNextWeek(doc: BulletinDocument): BulletinDocument {
     date: nextDate,
     page1: {
       ...doc.page1,
+      serviceTitleStyle: { ...doc.page1.serviceTitleStyle },
       startTime: nextWeek.startTime.trim() || doc.page1.startTime,
       serviceTitle: formatWorshipNumerals(promotedServiceTitle),
       callToWorship:
@@ -318,6 +322,7 @@ export function carryOverToNextWeek(doc: BulletinDocument): BulletinDocument {
     },
     page4: {
       ...doc.page4,
+      serviceTitleStyle: { ...doc.page4.serviceTitleStyle },
       nextWeek: {
         dateLabel: formatMonthDay(followingDate),
         serviceTitle: '',

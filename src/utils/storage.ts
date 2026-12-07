@@ -60,6 +60,20 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
     page1: {
       ...base.page1,
       ...(raw.page1 ?? {}),
+      serviceTitleStyle: {
+        scaleX:
+          typeof raw.page1?.serviceTitleStyle?.scaleX === 'number'
+            ? raw.page1.serviceTitleStyle.scaleX
+            : base.page1.serviceTitleStyle.scaleX,
+        letterSpacingEm:
+          typeof raw.page1?.serviceTitleStyle?.letterSpacingEm === 'number'
+            ? raw.page1.serviceTitleStyle.letterSpacingEm
+            : base.page1.serviceTitleStyle.letterSpacingEm,
+        fontSizeOffsetPt:
+          typeof raw.page1?.serviceTitleStyle?.fontSizeOffsetPt === 'number'
+            ? raw.page1.serviceTitleStyle.fontSizeOffsetPt
+            : base.page1.serviceTitleStyle.fontSizeOffsetPt,
+      },
       leaderLineStyle:
         raw.page1?.leaderLineStyle === 'dotted' ||
         raw.page1?.leaderLineStyle === 'solid' ||
@@ -124,6 +138,20 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
     page4: {
       ...base.page4,
       ...(raw.page4 ?? {}),
+      serviceTitleStyle: {
+        scaleX:
+          typeof raw.page4?.serviceTitleStyle?.scaleX === 'number'
+            ? raw.page4.serviceTitleStyle.scaleX
+            : base.page4.serviceTitleStyle.scaleX,
+        letterSpacingEm:
+          typeof raw.page4?.serviceTitleStyle?.letterSpacingEm === 'number'
+            ? raw.page4.serviceTitleStyle.letterSpacingEm
+            : base.page4.serviceTitleStyle.letterSpacingEm,
+        fontSizeOffsetPt:
+          typeof raw.page4?.serviceTitleStyle?.fontSizeOffsetPt === 'number'
+            ? raw.page4.serviceTitleStyle.fontSizeOffsetPt
+            : base.page4.serviceTitleStyle.fontSizeOffsetPt,
+      },
       nextWeek: {
         ...base.page4.nextWeek,
         ...(raw.page4?.nextWeek ?? {}),

@@ -565,6 +565,28 @@ export function App() {
                         }))
                     : undefined
                 }
+                serviceTitleStyle={
+                  activePage === 'page1'
+                    ? doc.page1.serviceTitleStyle
+                    : activePage === 'page4'
+                      ? doc.page4.serviceTitleStyle
+                      : undefined
+                }
+                onServiceTitleStyleChange={
+                  activePage === 'page1'
+                    ? (next) =>
+                        setDoc((prev) => ({
+                          ...prev,
+                          page1: { ...prev.page1, serviceTitleStyle: next },
+                        }))
+                    : activePage === 'page4'
+                      ? (next) =>
+                          setDoc((prev) => ({
+                            ...prev,
+                            page4: { ...prev.page4, serviceTitleStyle: next },
+                          }))
+                      : undefined
+                }
               />
 
               {activePage === 'page1' && (

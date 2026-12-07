@@ -68,6 +68,25 @@ export function formatWorshipNumerals(text: string): string {
   )
 }
 
+/**
+ * 4面「次週礼拝予告」見出し向けに、日付と礼拝・節気名の間を全角スペース1つで正規化して連結する。
+ * 前後の半角・全角スペースによる二重空白を防ぎ、日付・礼拝名いずれかが空のときは余分な空白を付けない。
+ */
+export function formatNextWeekHeading(
+  dateLabel: string,
+  serviceTitle: string,
+): string {
+  const cleanDate = formatWorshipNumerals(
+    dateLabel.replace(/^[\s\u3000]+|[\s\u3000]+$/g, ''),
+  )
+  const cleanTitle = formatWorshipNumerals(
+    serviceTitle.replace(/^[\s\u3000]+|[\s\u3000]+$/g, ''),
+  )
+  if (!cleanDate) return cleanTitle
+  if (!cleanTitle) return cleanDate
+  return `${cleanDate}\u3000${cleanTitle}`
+}
+
 export const OFFERING_NAMES_MAX_FULLWIDTH_CHARS = 28
 
 export function calcFullwidthCharUnits(text: string): number {

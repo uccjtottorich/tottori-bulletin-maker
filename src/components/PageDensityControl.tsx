@@ -13,10 +13,12 @@ import type {
   PageDensitySettings,
   PageKey,
   PageMeasurement,
+  ServiceTitleStyle,
 } from '../types/bulletin'
 import {
   BLOCK_OVERRIDE_BOUNDS,
   cloneDefaultDensity,
+  cloneDefaultServiceTitleStyle,
   DEFAULT_LONG_LABEL_LETTER_SPACING_EM,
   DEFAULT_LONG_LABEL_SCALE_X,
   DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM,
@@ -24,9 +26,11 @@ import {
   DENSITY_BOUNDS,
   getEffectiveBlockLayout,
   isBlockOverrideModified,
+  isServiceTitleStyleModified,
   LONG_LABEL_BOUNDS,
   OFFERING_LONG_LABEL_BOUNDS,
   PAGE_BLOCK_SPECS,
+  SERVICE_TITLE_STYLE_BOUNDS,
   ZERO_BLOCK_OFFSETS,
 } from '../utils/autoFit'
 
@@ -51,6 +55,8 @@ interface PageDensityControlProps {
     offeringLongLabelScaleX?: number
     offeringLongLabelLetterSpacingEm?: number
   }) => void
+  serviceTitleStyle?: ServiceTitleStyle
+  onServiceTitleStyleChange?: (next: ServiceTitleStyle) => void
 }
 
 const PX_PER_MM = 96 / 25.4
@@ -76,6 +82,8 @@ export function PageDensityControl({
   offeringLongLabelScaleX,
   offeringLongLabelLetterSpacingEm,
   onOfferingLongLabelChange,
+  serviceTitleStyle,
+  onServiceTitleStyleChange,
 }: PageDensityControlProps) {
   const [blocksOpen, setBlocksOpen] = useState(true)
   const [selectedBlockKey, setSelectedBlockKey] = useState<string>('')
@@ -170,6 +178,12 @@ export function PageDensityControl({
         offeringLongLabelLetterSpacingEm:
           DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM,
       })
+    }
+    if (
+      (pageKey === 'page1' || pageKey === 'page4') &&
+      onServiceTitleStyleChange
+    ) {
+      onServiceTitleStyleChange(cloneDefaultServiceTitleStyle())
     }
   }
 
@@ -503,6 +517,23 @@ export function PageDensityControl({
               </div>
             </div>
           )}
+          {serviceTitleStyle && onServiceTitleStyleChange && (
+            <ServiceTitleStyleCard
+              title="主日・節気名の調整（礼拝式順下）"
+              style={serviceTitleStyle}
+              onChange={onServiceTitleStyleChange}
+            />
+          )}
+        </div>
+      )}
+      {/* 4面専用：次週主日・節気名（日付・礼拝名）の横幅・字間・文字サイズ調整 */}
+      {pageKey === 'page4' && serviceTitleStyle && onServiceTitleStyleChange && (
+        <div className="mt-2.5 border-t border-slate-200 pt-2.5">
+          <ServiceTitleStyleCard
+            title="次週主日・節気名の調整（日付・礼拝名）"
+            style={serviceTitleStyle}
+            onChange={onServiceTitleStyleChange}
+          />
         </div>
       )}
       {/* 3面専用：献金報告の長めラベル（（クリスマス）等）の横幅・字間調整 */}
@@ -558,6 +589,72 @@ export function PageDensityControl({
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+function ServiceTitleStyleCard({
+  title,
+  style,
+  onChange,
+}: {
+  title: string
+  style: ServiceTitleStyle
+  onChange: (next: ServiceTitleStyle) => void
+}) {
+  const modified = isServiceTitleStyleModified(style)
+  const letterDisplay =
+    Math.abs(style.letterSpacingEm) < 1e-6
+      ? '0.00 em'
+      : `${style.letterSpacingEm > 0 ? '+' : ''}${style.letterSpacingEm.toFixed(2)} em`
+  const fontOffsetDisplay =
+    Math.abs(style.fontSizeOffsetPt) < 1e-6
+      ? '±0 pt'
+      : formatSigned(style.fontSizeOffsetPt, 1, ' pt')
+
+  return (
+    <div className="rounded-md border border-slate-200 bg-white p-2.5">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="text-[11px] font-semibold text-slate-700">{title}</span>
+        <button
+          type="button"
+          disabled={!modified}
+          onClick={() => onChange(cloneDefaultServiceTitleStyle())}
+          className="inline-flex cursor-pointer items-center gap-0.5 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100 disabled:cursor-default disabled:opacity-35"
+        >
+          <RotateCcw className="h-2.5 w-2.5" />
+          リセット
+        </button>
+      </div>
+      <div className="grid grid-cols-3 gap-x-3 gap-y-2">
+        <SliderRow
+          label="横幅（水平倍率）"
+          value={style.scaleX}
+          display={`${style.scaleX}%`}
+          min={SERVICE_TITLE_STYLE_BOUNDS.scaleX.min}
+          max={SERVICE_TITLE_STYLE_BOUNDS.scaleX.max}
+          step={SERVICE_TITLE_STYLE_BOUNDS.scaleX.step}
+          onChange={(v) => onChange({ ...style, scaleX: v })}
+        />
+        <SliderRow
+          label="字間"
+          value={style.letterSpacingEm}
+          display={letterDisplay}
+          min={SERVICE_TITLE_STYLE_BOUNDS.letterSpacingEm.min}
+          max={SERVICE_TITLE_STYLE_BOUNDS.letterSpacingEm.max}
+          step={SERVICE_TITLE_STYLE_BOUNDS.letterSpacingEm.step}
+          onChange={(v) => onChange({ ...style, letterSpacingEm: v })}
+        />
+        <SliderRow
+          label="文字サイズ（基準差）"
+          value={style.fontSizeOffsetPt}
+          display={fontOffsetDisplay}
+          min={SERVICE_TITLE_STYLE_BOUNDS.fontSizeOffsetPt.min}
+          max={SERVICE_TITLE_STYLE_BOUNDS.fontSizeOffsetPt.max}
+          step={SERVICE_TITLE_STYLE_BOUNDS.fontSizeOffsetPt.step}
+          onChange={(v) => onChange({ ...style, fontSizeOffsetPt: v })}
+        />
+      </div>
     </div>
   )
 }
