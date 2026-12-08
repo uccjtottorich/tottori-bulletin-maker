@@ -413,8 +413,11 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
           {...selectProps('p1-order', '礼拝式順')}
         >
           {renderBadge('礼拝式順')}
-          <div className="flex items-baseline justify-between pl-[4.2em]">
-            <span className="bulletin-bold text-[1.24em] tracking-[0.26em]">
+          <div className="flex items-baseline justify-between pl-[4.8em] text-left">
+            <span
+              className="bulletin-bold tracking-[0.26em]"
+              style={{ fontSize: 'calc(1em * 15 / 11)' }}
+            >
               礼拝式順
             </span>
             <span className="text-[0.98em] whitespace-nowrap">
@@ -422,7 +425,7 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
             </span>
           </div>
 
-          <div className="bulletin-p-gap pl-[1.5em] text-[0.98em]">
+          <div className="bulletin-p-gap pl-[4.8em] text-left">
             <span
               style={getServiceTitleInlineStyle(
                 page1.serviceTitleStyle ?? DEFAULT_SERVICE_TITLE_STYLE,
