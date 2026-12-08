@@ -422,8 +422,11 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
       {/* Bottom Standing Note */}
       {page1.bottomNote.trim() && (
         <div
-          className={`bulletin-p-gap px-0.5 whitespace-pre-wrap ${interactive ? 'preview-interactive-block' : ''}`}
-          style={getBlockContainerStyle('ministersAndNote')}
+          className={`px-0.5 whitespace-pre-wrap ${interactive ? 'preview-interactive-block' : ''}`}
+          style={{
+            ...getBlockContainerStyle('ministersAndNote'),
+            marginTop: '5pt',
+          }}
           title={interactive ? 'クリックして「下部注記」を編集' : undefined}
           onClick={
             onSelectSection
