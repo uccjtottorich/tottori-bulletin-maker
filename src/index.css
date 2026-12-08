@@ -51,19 +51,25 @@
 }
 
 .bulletin-section-badge {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  min-width: 0;
   background-color: #d9d9d9;
   border: 0.8px solid #333333;
-  padding: 1pt 11pt;
+  padding: 2.4pt 4mm 1.6pt calc(4mm + 0.08em);
   font-size: 1.02em;
-  line-height: 1.28;
+  line-height: 1.1;
   letter-spacing: 0.08em;
+  white-space: nowrap;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
 
 .bulletin-section-badge-wrap {
-  text-align: center;
+  display: flex;
+  justify-content: center;
   padding-bottom: 0.13em;
 }
 
