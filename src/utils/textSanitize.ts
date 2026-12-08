@@ -269,6 +269,69 @@ function containsParen(s: string): boolean {
 }
 
 /**
+ * 3面「【今週の記念日】」の氏名一覧文字列を個人単位のトークン配列に分割する。
+ * 括弧内の空白で分断せず、全角スペース（\u3000）・タブ・改行・2連続以上の半角スペースで区切る。
+ * 姓・名間の単一半角スペース（例：「光田 大希」）は1つの個人名として保持する。
+ */
+export function tokenizeAnniversaryNames(raw: string): string[] {
+  const trimmed = raw.trim()
+  if (!trimmed) return []
+
+  const tokens: string[] = []
+  let buf = ''
+  let depth = 0
+  let i = 0
+
+  while (i < trimmed.length) {
+    const ch = trimmed[i]
+    if (ch === '（' || ch === '(') {
+      depth += 1
+      buf += ch
+      i += 1
+      continue
+    }
+    if (ch === '）' || ch === ')') {
+      depth = Math.max(0, depth - 1)
+      buf += ch
+      i += 1
+      continue
+    }
+
+    if (depth === 0) {
+      if (ch === '\u3000') {
+        if (buf.trim()) tokens.push(buf.trim())
+        buf = ''
+        while (i < trimmed.length && trimmed[i] === '\u3000') i += 1
+        continue
+      }
+      if (ch === '\t' || ch === '\n' || ch === '\r') {
+        if (buf.trim()) tokens.push(buf.trim())
+        buf = ''
+        while (
+          i < trimmed.length &&
+          (trimmed[i] === '\t' || trimmed[i] === '\n' || trimmed[i] === '\r')
+        ) {
+          i += 1
+        }
+        continue
+      }
+      if (ch === ' ' && trimmed[i + 1] === ' ') {
+        if (buf.trim()) tokens.push(buf.trim())
+        buf = ''
+        while (i < trimmed.length && trimmed[i] === ' ') i += 1
+        continue
+      }
+    }
+
+    buf += ch
+    i += 1
+  }
+
+  if (buf.trim()) tokens.push(buf.trim())
+  return tokens
+}
+
+/**
  * 献金報告の献金者名テキストを、括弧内の空白で分断せず、
  * 姓・名間に全角空白を含む日本語氏名（例：「中村　良子・健・優」「青木　太郎」）を
  * 1つの原子トークンとしてまとめた配列に分割する。

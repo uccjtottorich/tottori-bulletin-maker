@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import type {
   AnniversaryEntry,
   BulletinDocument,
@@ -20,6 +21,8 @@ import {
   formatOfferingAmount,
   layoutOfferingWithCumulative,
   OFFERING_NAMES_MAX_FULLWIDTH_CHARS,
+  tokenizeAnniversaryNames,
+  tokenizeOfferingEntries,
 } from '../../utils/textSanitize'
 import { NoticeList, SectionBadge } from './Page2Preview'
 
@@ -40,12 +43,45 @@ function AnniversaryGroup({
   return (
     <div className="flex items-baseline">
       <span className="w-[5.2em] shrink-0 whitespace-nowrap">{label}</span>
-      <div className="flex min-w-0 flex-1 flex-wrap gap-x-2">
-        {entries.map((e) => (
-          <span key={e.id} className="whitespace-nowrap">
-            （{formatAnniversaryDay(e.day)}）{e.names}
-          </span>
-        ))}
+      <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-[1em]">
+        {entries.map((e) => {
+          const dayPrefix = `（${formatAnniversaryDay(e.day)}）`
+          const names = tokenizeAnniversaryNames(e.names)
+          if (names.length === 0) {
+            return (
+              <span key={e.id} className="inline-block whitespace-nowrap">
+                {dayPrefix}
+              </span>
+            )
+          }
+
+          const firstToken = `${dayPrefix}${names[0]}`
+          return (
+            <Fragment key={e.id}>
+              <span
+                className={
+                  calcFullwidthCharUnits(firstToken) > 24
+                    ? 'min-w-0 break-words'
+                    : 'inline-block whitespace-nowrap'
+                }
+              >
+                {firstToken}
+              </span>
+              {names.slice(1).map((name, idx) => (
+                <span
+                  key={`${e.id}-${idx + 1}`}
+                  className={
+                    calcFullwidthCharUnits(name) > 24
+                      ? 'min-w-0 break-words'
+                      : 'inline-block whitespace-nowrap'
+                  }
+                >
+                  {name}
+                </span>
+              ))}
+            </Fragment>
+          )
+        })}
       </div>
     </div>
   )
@@ -160,7 +196,7 @@ function OfferingRow({
                 <span
                   key={tokIdx}
                   className={
-                    calcFullwidthCharUnits(token) > 26
+                    calcFullwidthCharUnits(token) > 22
                       ? 'min-w-0 break-words'
                       : 'inline-block whitespace-nowrap'
                   }
@@ -211,7 +247,11 @@ export function Page3Preview({ doc, onSelectSection }: Page3PreviewProps) {
   const combineBirthAndBaptism =
     offerings.birth.trim().length > 0 &&
     offerings.baptism.trim().length > 0 &&
-    offerings.birth.trim().length + offerings.baptism.trim().length <= 24
+    !offerings.birth.includes('\n') &&
+    !offerings.baptism.includes('\n') &&
+    calcFullwidthCharUnits(offerings.birth.trim()) +
+      calcFullwidthCharUnits(offerings.baptism.trim()) <=
+      20
 
   const offeringLongScaleX =
     page3.offeringLongLabelScaleX ?? DEFAULT_OFFERING_LONG_LABEL_SCALE_X
@@ -298,21 +338,61 @@ export function Page3Preview({ doc, onSelectSection }: Page3PreviewProps) {
           </div>
 
           {combineBirthAndBaptism ? (
-            <div className="grid grid-cols-[6em_minmax(0,1fr)] items-baseline">
-              <OfferingLabel
-                label="（誕　生）"
-                longScaleX={offeringLongScaleX}
-                longLetterSpacingEm={offeringLongLsEm}
-              />
-              <div className="min-w-0 max-w-[28em] flex flex-wrap items-baseline gap-x-[2em]">
-                <span className="inline-block whitespace-nowrap">
-                  {offerings.birth}
-                </span>
-                <span className="inline-block whitespace-nowrap">
-                  （受　洗）{offerings.baptism}
-                </span>
-              </div>
-            </div>
+            (() => {
+              const birthTokens = tokenizeOfferingEntries(offerings.birth)
+              const baptismTokens = tokenizeOfferingEntries(offerings.baptism)
+              const firstBaptismToken = baptismTokens[0]
+                ? `（受　洗）${baptismTokens[0]}`
+                : '（受　洗）'
+              return (
+                <div className="grid grid-cols-[6em_minmax(0,1fr)] items-baseline">
+                  <OfferingLabel
+                    label="（誕　生）"
+                    longScaleX={offeringLongScaleX}
+                    longLetterSpacingEm={offeringLongLsEm}
+                  />
+                  <div className="flex min-w-0 max-w-[28em] flex-wrap items-baseline gap-x-[2em]">
+                    <div className="flex min-w-0 flex-wrap items-baseline gap-x-[1em]">
+                      {birthTokens.map((tok, idx) => (
+                        <span
+                          key={idx}
+                          className={
+                            calcFullwidthCharUnits(tok) > 22
+                              ? 'min-w-0 break-words'
+                              : 'inline-block whitespace-nowrap'
+                          }
+                        >
+                          {tok}
+                        </span>
+                      ))}
+                    </div>
+                    <div className="flex min-w-0 flex-wrap items-baseline gap-x-[1em]">
+                      <span
+                        className={
+                          calcFullwidthCharUnits(firstBaptismToken) > 22
+                            ? 'min-w-0 break-words'
+                            : 'inline-block whitespace-nowrap'
+                        }
+                      >
+                        {firstBaptismToken}
+                      </span>
+                      {baptismTokens.slice(1).map((tok, idx) => (
+                        <span
+                          key={idx + 1}
+                          className={
+                            calcFullwidthCharUnits(tok) > 22
+                              ? 'min-w-0 break-words'
+                              : 'inline-block whitespace-nowrap'
+                          }
+                        >
+                          {tok}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )
+            })()
           ) : (
             <>
               <OfferingRow
