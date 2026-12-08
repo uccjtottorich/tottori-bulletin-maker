@@ -40,45 +40,38 @@ function AnniversaryGroup({
 }) {
   if (entries.length === 0) return null
 
+  const tokens: Array<{ key: string; text: string }> = []
+  for (const e of entries) {
+    const dayPrefix = `（${formatAnniversaryDay(e.day)}）`
+    const names = tokenizeAnniversaryNames(e.names)
+    if (names.length === 0) {
+      tokens.push({ key: e.id, text: dayPrefix })
+      continue
+    }
+    tokens.push({ key: `${e.id}-0`, text: `${dayPrefix}${names[0]}` })
+    for (let idx = 1; idx < names.length; idx += 1) {
+      tokens.push({ key: `${e.id}-${idx}`, text: names[idx] })
+    }
+  }
+
   return (
     <div className="flex items-baseline">
       <span className="w-[5.2em] shrink-0 whitespace-nowrap">{label}</span>
-      <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-[1em]">
-        {entries.map((e) => {
-          const dayPrefix = `（${formatAnniversaryDay(e.day)}）`
-          const names = tokenizeAnniversaryNames(e.names)
-          if (names.length === 0) {
-            return (
-              <span key={e.id} className="inline-block whitespace-nowrap">
-                {dayPrefix}
-              </span>
-            )
-          }
-
-          const firstToken = `${dayPrefix}${names[0]}`
+      <div className="mr-[-1em] min-w-0 flex-1 pl-[1em] indent-[-1em]">
+        {tokens.map((token, idx) => {
+          const isLong = calcFullwidthCharUnits(token.text) > 24
           return (
-            <Fragment key={e.id}>
+            <Fragment key={token.key}>
+              {idx > 0 && <wbr />}
               <span
                 className={
-                  calcFullwidthCharUnits(firstToken) > 24
-                    ? 'min-w-0 break-words'
-                    : 'inline-block whitespace-nowrap'
+                  isLong
+                    ? 'inline-block max-w-full pr-[1em] indent-0 break-words align-baseline'
+                    : 'mr-[1em] inline-block indent-0 whitespace-nowrap align-baseline'
                 }
               >
-                {firstToken}
+                {token.text}
               </span>
-              {names.slice(1).map((name, idx) => (
-                <span
-                  key={`${e.id}-${idx + 1}`}
-                  className={
-                    calcFullwidthCharUnits(name) > 24
-                      ? 'min-w-0 break-words'
-                      : 'inline-block whitespace-nowrap'
-                  }
-                >
-                  {name}
-                </span>
-              ))}
             </Fragment>
           )
         })}
