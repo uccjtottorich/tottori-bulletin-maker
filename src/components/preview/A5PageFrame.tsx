@@ -43,7 +43,7 @@ export function A5PageFrame({
     if (isPrint || !onMeasure) return
     const box = contentBoxRef.current
     const flow = contentFlowRef.current
-    if (!box || !flow) return
+    if (!box || !flow || box.clientHeight <= 0) return
     onMeasure(pageKey, measurePageElements(box, flow))
   }, [isPrint, onMeasure, pageKey])
 

@@ -1,4 +1,9 @@
-import type { AnniversaryEntry, BulletinDocument } from '../../types/bulletin'
+import type {
+  AnniversaryEntry,
+  BulletinDocument,
+  EditorSectionId,
+  PageKey,
+} from '../../types/bulletin'
 import {
   DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM,
   DEFAULT_OFFERING_LONG_LABEL_SCALE_X,
@@ -19,6 +24,7 @@ import { NoticeList, SectionBadge } from './Page2Preview'
 
 interface Page3PreviewProps {
   doc: BulletinDocument
+  onSelectSection?: (page: PageKey, sectionId: EditorSectionId) => void
 }
 
 function AnniversaryGroup({
@@ -179,11 +185,19 @@ function OfferingRow({
   )
 }
 
-export function Page3Preview({ doc }: Page3PreviewProps) {
+export function Page3Preview({ doc, onSelectSection }: Page3PreviewProps) {
   const { notices, page3 } = doc
   const page2HasNotices = notices.some((n) => n.page === 2)
   const page3Notices = notices.filter((n) => n.page === 3)
   const { anniversaries, offerings, meetingReports } = page3
+  const interactive = Boolean(onSelectSection)
+
+  const renderBadge = (label: string) =>
+    interactive ? (
+      <span className="preview-block-badge" aria-hidden="true">
+        {label}
+      </span>
+    ) : null
 
   const hasAnyAnniversary =
     anniversaries.birth.length > 0 ||
@@ -208,7 +222,20 @@ export function Page3Preview({ doc }: Page3PreviewProps) {
     <div className="flex flex-col text-neutral-900">
       {/* お知らせ（後半） */}
       {page3Notices.length > 0 && (
-        <div style={getBlockContainerStyle('notices')}>
+        <div
+          className={interactive ? 'preview-interactive-block' : undefined}
+          style={getBlockContainerStyle('notices')}
+          title={interactive ? 'クリックして「お知らせ（後半）」を編集' : undefined}
+          onClick={
+            onSelectSection
+              ? (e) => {
+                  e.stopPropagation()
+                  onSelectSection('page3', 'p3-notices')
+                }
+              : undefined
+          }
+        >
+          {renderBadge('お知らせ（後半）')}
           {!page2HasNotices && <SectionBadge title="【お 知 ら せ】" />}
           <div className={!page2HasNotices ? 'bulletin-p-gap' : undefined}>
             <NoticeList notices={page3Notices} />
@@ -219,9 +246,19 @@ export function Page3Preview({ doc }: Page3PreviewProps) {
       {/* 今週の記念日 */}
       {hasAnyAnniversary && (
         <div
-          className={hasBeforeAnniversaries ? 'bulletin-chapter-gap' : ''}
+          className={`${hasBeforeAnniversaries ? 'bulletin-chapter-gap' : ''} ${interactive ? 'preview-interactive-block' : ''}`}
           style={getBlockContainerStyle('anniversaries')}
+          title={interactive ? 'クリックして「今週の記念日」を編集' : undefined}
+          onClick={
+            onSelectSection
+              ? (e) => {
+                  e.stopPropagation()
+                  onSelectSection('page3', 'p3-anniversaries')
+                }
+              : undefined
+          }
         >
+          {renderBadge('今週の記念日')}
           <SectionBadge title="【今週の記念日】" />
           <div
             className="bulletin-p-gap flex flex-col"
@@ -236,9 +273,19 @@ export function Page3Preview({ doc }: Page3PreviewProps) {
 
       {/* 献金報告 */}
       <div
-        className={hasBeforeOfferings ? 'bulletin-chapter-gap' : ''}
+        className={`${hasBeforeOfferings ? 'bulletin-chapter-gap' : ''} ${interactive ? 'preview-interactive-block' : ''}`}
         style={getBlockContainerStyle('offerings')}
+        title={interactive ? 'クリックして「献金報告」を編集' : undefined}
+        onClick={
+          onSelectSection
+            ? (e) => {
+                e.stopPropagation()
+                onSelectSection('page3', 'p3-offerings')
+              }
+            : undefined
+        }
       >
+        {renderBadge('献金報告')}
         <SectionBadge title="【献 金 報 告】" />
         <div
           className="bulletin-p-gap flex flex-col"
@@ -321,9 +368,19 @@ export function Page3Preview({ doc }: Page3PreviewProps) {
 
       {/* 集会報告 */}
       <div
-        className="bulletin-chapter-gap"
+        className={`bulletin-chapter-gap ${interactive ? 'preview-interactive-block' : ''}`}
         style={getBlockContainerStyle('meetingReports')}
+        title={interactive ? 'クリックして「集会報告」を編集' : undefined}
+        onClick={
+          onSelectSection
+            ? (e) => {
+                e.stopPropagation()
+                onSelectSection('page3', 'p3-meeting-reports')
+              }
+            : undefined
+        }
       >
+        {renderBadge('集会報告')}
         <SectionBadge title="【集 会 報 告】" />
         <div
           className="bulletin-p-gap flex flex-col"

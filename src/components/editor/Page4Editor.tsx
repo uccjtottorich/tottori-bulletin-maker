@@ -1,22 +1,57 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import type {
   BulletinDocument,
+  EditorSectionId,
   NextWeekPreviewData,
+  PageDensitySettings,
   RegularMeeting,
 } from '../../types/bulletin'
-import { PlainInput, PlainTextarea } from '../PlainInputs'
+import {
+  DEFAULT_SERVICE_TITLE_STYLE,
+  isBlockOverrideModified,
+  isServiceTitleStyleModified,
+} from '../../utils/autoFit'
 import { formatWorshipNumerals } from '../../utils/textSanitize'
+import { PlainInput, PlainTextarea } from '../PlainInputs'
+import {
+  BlockOffsetsEditor,
+  CardTuningToggleButton,
+  CollapsibleTuningDrawer,
+  ServiceTitleStyleEditor,
+} from './CardTuningPanel'
 
 interface Page4EditorProps {
   doc: BulletinDocument
   onUpdateDoc: (updater: (prev: BulletinDocument) => BulletinDocument) => void
+  onChangeDensity: (next: PageDensitySettings) => void
+  highlightedSection?: EditorSectionId | null
+  expandRequest?: { sectionId: EditorSectionId; seq: number } | null
 }
 
-export function Page4Editor({ doc, onUpdateDoc }: Page4EditorProps) {
+export function Page4Editor({
+  doc,
+  onUpdateDoc,
+  onChangeDensity,
+  highlightedSection,
+  expandRequest,
+}: Page4EditorProps) {
   const [guidanceOpen, setGuidanceOpen] = useState(false)
   const [regularOpen, setRegularOpen] = useState(false)
+
+  const [nextWeekTuningOpen, setNextWeekTuningOpen] = useState(false)
+  const [memoTuningOpen, setMemoTuningOpen] = useState(false)
+  const [guidanceTuningOpen, setGuidanceTuningOpen] = useState(false)
+  const [regularTuningOpen, setRegularTuningOpen] = useState(false)
+
+  useEffect(() => {
+    if (!expandRequest) return
+    if (expandRequest.sectionId === 'p4-worship-guide') setGuidanceOpen(true)
+    if (expandRequest.sectionId === 'p4-regular-meetings') setRegularOpen(true)
+  }, [expandRequest])
+
   const { page4 } = doc
+  const density = doc.density.page4
 
   const updateNextWeek = <K extends keyof NextWeekPreviewData>(
     key: K,
@@ -46,55 +81,98 @@ export function Page4Editor({ doc, onUpdateDoc }: Page4EditorProps) {
     }))
   }
 
+  const nextWeekTitleStyle =
+    page4.serviceTitleStyle ?? DEFAULT_SERVICE_TITLE_STYLE
+  const isNextWeekModified =
+    isBlockOverrideModified(density.blockOverrides?.nextWeek) ||
+    isServiceTitleStyleModified(nextWeekTitleStyle)
+
+  const highlightClass = (id: EditorSectionId) =>
+    highlightedSection === id ? 'editor-section-highlight' : ''
+
   return (
     <div className="space-y-4">
       {/* 次週礼拝予告 */}
-      <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
+      <section
+        id="editor-section-p4-next-week"
+        data-editor-section="p4-next-week"
+        className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${highlightClass('p4-next-week')}`}
+      >
         <div className="mb-3 flex items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-slate-800">
             &lt; 次週礼拝予告 &gt;
           </h3>
-          <button
-            type="button"
-            onClick={() =>
-              onUpdateDoc((prev) => ({
-                ...prev,
-                page4: {
-                  ...prev.page4,
-                  nextWeek: {
-                    ...prev.page4.nextWeek,
-                    dateLabel: formatWorshipNumerals(
-                      prev.page4.nextWeek.dateLabel,
-                    ),
-                    serviceTitle: formatWorshipNumerals(
-                      prev.page4.nextWeek.serviceTitle,
-                    ),
-                    startTime: formatWorshipNumerals(
-                      prev.page4.nextWeek.startTime,
-                    ),
-                    sermonTitle: formatWorshipNumerals(
-                      prev.page4.nextWeek.sermonTitle,
-                    ),
-                    scripture: formatWorshipNumerals(
-                      prev.page4.nextWeek.scripture,
-                    ),
-                    callToWorship: formatWorshipNumerals(
-                      prev.page4.nextWeek.callToWorship,
-                    ),
-                    hymns: formatWorshipNumerals(prev.page4.nextWeek.hymns),
-                    responsivePsalm: formatWorshipNumerals(
-                      prev.page4.nextWeek.responsivePsalm,
-                    ),
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() =>
+                onUpdateDoc((prev) => ({
+                  ...prev,
+                  page4: {
+                    ...prev.page4,
+                    nextWeek: {
+                      ...prev.page4.nextWeek,
+                      dateLabel: formatWorshipNumerals(
+                        prev.page4.nextWeek.dateLabel,
+                      ),
+                      serviceTitle: formatWorshipNumerals(
+                        prev.page4.nextWeek.serviceTitle,
+                      ),
+                      startTime: formatWorshipNumerals(
+                        prev.page4.nextWeek.startTime,
+                      ),
+                      sermonTitle: formatWorshipNumerals(
+                        prev.page4.nextWeek.sermonTitle,
+                      ),
+                      scripture: formatWorshipNumerals(
+                        prev.page4.nextWeek.scripture,
+                      ),
+                      callToWorship: formatWorshipNumerals(
+                        prev.page4.nextWeek.callToWorship,
+                      ),
+                      hymns: formatWorshipNumerals(prev.page4.nextWeek.hymns),
+                      responsivePsalm: formatWorshipNumerals(
+                        prev.page4.nextWeek.responsivePsalm,
+                      ),
+                    },
                   },
-                },
-              }))
-            }
-            title="数字を全角（p.XX のみ半角）に整形"
-            className="cursor-pointer rounded-md border border-slate-300 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100"
-          >
-            数字表記を整える
-          </button>
+                }))
+              }
+              title="数字を全角（p.XX のみ半角）に整形"
+              className="cursor-pointer rounded-md border border-slate-300 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100"
+            >
+              数字表記を整える
+            </button>
+            <CardTuningToggleButton
+              open={nextWeekTuningOpen}
+              onToggle={() => setNextWeekTuningOpen((v) => !v)}
+              isModified={isNextWeekModified}
+              label="次週礼拝予告の間隔・節気名の横幅を微調整"
+            />
+          </div>
         </div>
+
+        <CollapsibleTuningDrawer open={nextWeekTuningOpen}>
+          <div className="mb-3 space-y-2">
+            <BlockOffsetsEditor
+              title="次週礼拝予告の調整（基準値からの差）"
+              density={density}
+              blockKey="nextWeek"
+              onChangeDensity={onChangeDensity}
+            />
+            <ServiceTitleStyleEditor
+              title="次週主日・節気名の調整（日付・礼拝名）"
+              style={nextWeekTitleStyle}
+              onChange={(next) =>
+                onUpdateDoc((prev) => ({
+                  ...prev,
+                  page4: { ...prev.page4, serviceTitleStyle: next },
+                }))
+              }
+            />
+          </div>
+        </CollapsibleTuningDrawer>
+
         <div className="space-y-2.5">
           <div className="grid grid-cols-[6.5rem_1fr_5.5rem] gap-2">
             <div>
@@ -206,33 +284,58 @@ export function Page4Editor({ doc, onUpdateDoc }: Page4EditorProps) {
       </section>
 
       {/* 説教メモ / 説教者プロフィール */}
-      <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
+      <section
+        id="editor-section-p4-sermon-memo"
+        data-editor-section="p4-sermon-memo"
+        className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${highlightClass('p4-sermon-memo')}`}
+      >
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-slate-800">
             説教メモ・プロフィール
           </h3>
-          <div className="flex gap-1">
-            {['≪説教メモ≫', '≪説教者プロフィール≫'].map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                onClick={() =>
-                  onUpdateDoc((prev) => ({
-                    ...prev,
-                    page4: { ...prev.page4, sermonMemoHeading: preset },
-                  }))
-                }
-                className={`cursor-pointer rounded px-2 py-0.5 text-[11px] font-semibold transition ${
-                  page4.sermonMemoHeading === preset
-                    ? 'bg-indigo-600 text-white'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
-              >
-                {preset}
-              </button>
-            ))}
+          <div className="flex items-center gap-1.5">
+            <div className="flex gap-1">
+              {['≪説教メモ≫', '≪説教者プロフィール≫'].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() =>
+                    onUpdateDoc((prev) => ({
+                      ...prev,
+                      page4: { ...prev.page4, sermonMemoHeading: preset },
+                    }))
+                  }
+                  className={`cursor-pointer rounded px-2 py-0.5 text-[11px] font-semibold transition ${
+                    page4.sermonMemoHeading === preset
+                      ? 'bg-indigo-600 text-white'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+            <CardTuningToggleButton
+              open={memoTuningOpen}
+              onToggle={() => setMemoTuningOpen((v) => !v)}
+              isModified={isBlockOverrideModified(
+                density.blockOverrides?.sermonMemo,
+              )}
+              label="説教メモの文字サイズ・行間・間隔を微調整"
+            />
           </div>
         </div>
+
+        <CollapsibleTuningDrawer open={memoTuningOpen}>
+          <div className="mb-2.5">
+            <BlockOffsetsEditor
+              title="説教メモの調整（基準値からの差）"
+              density={density}
+              blockKey="sermonMemo"
+              onChangeDensity={onChangeDensity}
+            />
+          </div>
+        </CollapsibleTuningDrawer>
 
         <div className="mb-2">
           <label className="mb-1 block text-[11px] font-medium text-slate-600">
@@ -279,19 +382,46 @@ export function Page4Editor({ doc, onUpdateDoc }: Page4EditorProps) {
       </section>
 
       {/* 礼拝のために・信仰生活のために（折りたたみ） */}
-      <section className="rounded-lg border border-slate-200 bg-white shadow-2xs">
-        <button
-          type="button"
-          onClick={() => setGuidanceOpen((v) => !v)}
-          className="flex w-full cursor-pointer items-center justify-between px-3.5 py-2.5 text-left text-xs font-bold text-slate-700 hover:bg-slate-50"
-        >
-          <span>【礼拝のために】・【信仰生活のために】（固定案内文）</span>
-          {guidanceOpen ? (
-            <ChevronDown className="h-4 w-4" />
-          ) : (
-            <ChevronRight className="h-4 w-4" />
-          )}
-        </button>
+      <section
+        id="editor-section-p4-worship-guide"
+        data-editor-section="p4-worship-guide"
+        className={`rounded-lg border border-slate-200 bg-white shadow-2xs ${highlightClass('p4-worship-guide')}`}
+      >
+        <div className="flex items-center justify-between gap-2 px-3.5 py-2">
+          <button
+            type="button"
+            onClick={() => setGuidanceOpen((v) => !v)}
+            className="flex flex-1 cursor-pointer items-center gap-1.5 py-0.5 text-left text-xs font-bold text-slate-700 hover:text-indigo-700"
+          >
+            {guidanceOpen ? (
+              <ChevronDown className="h-4 w-4 shrink-0" />
+            ) : (
+              <ChevronRight className="h-4 w-4 shrink-0" />
+            )}
+            <span>【礼拝のために】・【信仰生活のために】（固定案内文）</span>
+          </button>
+          <CardTuningToggleButton
+            open={guidanceTuningOpen}
+            onToggle={() => setGuidanceTuningOpen((v) => !v)}
+            isModified={isBlockOverrideModified(
+              density.blockOverrides?.worshipGuide,
+            )}
+            label="礼拝・信仰案内の文字サイズ・行間・間隔を微調整"
+            compact
+          />
+        </div>
+        {guidanceTuningOpen && (
+          <div className="border-t border-slate-200 px-3.5 pb-3">
+            <CollapsibleTuningDrawer open={guidanceTuningOpen}>
+              <BlockOffsetsEditor
+                title="礼拝・信仰案内の調整（基準値からの差）"
+                density={density}
+                blockKey="worshipGuide"
+                onChangeDensity={onChangeDensity}
+              />
+            </CollapsibleTuningDrawer>
+          </div>
+        )}
         {guidanceOpen && (
           <div className="space-y-3 border-t border-slate-200 p-3.5">
             <div>
@@ -376,19 +506,46 @@ export function Page4Editor({ doc, onUpdateDoc }: Page4EditorProps) {
       </section>
 
       {/* 定例集会（折りたたみ） */}
-      <section className="rounded-lg border border-slate-200 bg-white shadow-2xs">
-        <button
-          type="button"
-          onClick={() => setRegularOpen((v) => !v)}
-          className="flex w-full cursor-pointer items-center justify-between px-3.5 py-2.5 text-left text-xs font-bold text-slate-700 hover:bg-slate-50"
-        >
-          <span>定例集会ボックス（下部固定枠）</span>
-          {regularOpen ? (
-            <ChevronDown className="h-4 w-4" />
-          ) : (
-            <ChevronRight className="h-4 w-4" />
-          )}
-        </button>
+      <section
+        id="editor-section-p4-regular-meetings"
+        data-editor-section="p4-regular-meetings"
+        className={`rounded-lg border border-slate-200 bg-white shadow-2xs ${highlightClass('p4-regular-meetings')}`}
+      >
+        <div className="flex items-center justify-between gap-2 px-3.5 py-2">
+          <button
+            type="button"
+            onClick={() => setRegularOpen((v) => !v)}
+            className="flex flex-1 cursor-pointer items-center gap-1.5 py-0.5 text-left text-xs font-bold text-slate-700 hover:text-indigo-700"
+          >
+            {regularOpen ? (
+              <ChevronDown className="h-4 w-4 shrink-0" />
+            ) : (
+              <ChevronRight className="h-4 w-4 shrink-0" />
+            )}
+            <span>定例集会ボックス（下部固定枠）</span>
+          </button>
+          <CardTuningToggleButton
+            open={regularTuningOpen}
+            onToggle={() => setRegularTuningOpen((v) => !v)}
+            isModified={isBlockOverrideModified(
+              density.blockOverrides?.regularMeetings,
+            )}
+            label="定例集会ボックスの文字サイズ・行間・間隔を微調整"
+            compact
+          />
+        </div>
+        {regularTuningOpen && (
+          <div className="border-t border-slate-200 px-3.5 pb-3">
+            <CollapsibleTuningDrawer open={regularTuningOpen}>
+              <BlockOffsetsEditor
+                title="定例集会ボックスの調整（基準値からの差）"
+                density={density}
+                blockKey="regularMeetings"
+                onChangeDensity={onChangeDensity}
+              />
+            </CollapsibleTuningDrawer>
+          </div>
+        )}
         {regularOpen && (
           <div className="space-y-3 border-t border-slate-200 p-3.5">
             <div className="grid grid-cols-2 gap-2.5">

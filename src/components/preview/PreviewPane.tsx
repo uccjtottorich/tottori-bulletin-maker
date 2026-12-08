@@ -3,12 +3,14 @@ import {
   AlertTriangle,
   BookOpen,
   Columns2,
+  FileText,
   ListOrdered,
   Sparkles,
   ZoomIn,
 } from 'lucide-react'
 import type {
   BulletinDocument,
+  EditorSectionId,
   PageKey,
   PageMeasurement,
   PreviewMode,
@@ -35,8 +37,10 @@ interface PreviewPaneProps {
   doc: BulletinDocument
   activePage: PageKey
   previewMode: PreviewMode
+  tabScrollSeq: number
   onPreviewModeChange: (mode: PreviewMode) => void
   onSelectPage: (page: PageKey) => void
+  onSelectSection: (page: PageKey, sectionId: EditorSectionId) => void
   measurements: Partial<Record<PageKey, PageMeasurement>>
   onRegisterRefs: (pageKey: PageKey, refs: PageDOMRefs | null) => void
   onMeasure: (pageKey: PageKey, measurement: PageMeasurement) => void
@@ -47,14 +51,20 @@ export function PreviewPane({
   doc,
   activePage,
   previewMode,
+  tabScrollSeq,
   onPreviewModeChange,
   onSelectPage,
+  onSelectSection,
   measurements,
   onRegisterRefs,
   onMeasure,
   onAutoFit,
 }: PreviewPaneProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const pageAnchorRefs = useRef<Partial<Record<PageKey, HTMLDivElement | null>>>({})
+  const sheet1Ref = useRef<HTMLDivElement | null>(null)
+  const sheet2Ref = useRef<HTMLDivElement | null>(null)
+
   const [containerWidth, setContainerWidth] = useState(720)
   const [zoomSetting, setZoomSetting] = useState<'auto' | number>('auto')
 
@@ -70,10 +80,27 @@ export function PreviewPane({
     return () => ro.disconnect()
   }, [])
 
+  // Sync scroll position when left page tabs are clicked in sequential or imposition mode
+  useEffect(() => {
+    if (tabScrollSeq === 0) return
+    if (previewMode === 'sequential') {
+      const target = pageAnchorRefs.current[activePage]
+      target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    } else if (previewMode === 'imposition') {
+      const sheetTarget =
+        activePage === 'page1' || activePage === 'page4'
+          ? sheet1Ref.current
+          : sheet2Ref.current
+      sheetTarget?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [activePage, previewMode, tabScrollSeq])
+
   const autoScale =
     previewMode === 'imposition'
-      ? Math.min(0.92, Math.max(0.42, (containerWidth - 64) / (A5_W_PX * 2 + 12)))
-      : Math.min(1.0, Math.max(0.55, (containerWidth - 64) / A5_W_PX))
+      ? Math.min(0.95, Math.max(0.25, (containerWidth - 40) / (A5_W_PX * 2 + 4)))
+      : previewMode === 'single'
+        ? Math.min(1.08, Math.max(0.45, (containerWidth - 48) / A5_W_PX))
+        : Math.min(1.0, Math.max(0.45, (containerWidth - 48) / A5_W_PX))
 
   const scale = zoomSetting === 'auto' ? autoScale : zoomSetting
   const fontOption = getFontOption(doc.fontFamily)
@@ -81,23 +108,27 @@ export function PreviewPane({
   const renderPageContent = (pageKey: PageKey) => {
     switch (pageKey) {
       case 'page1':
-        return <Page1Preview doc={doc} />
+        return <Page1Preview doc={doc} onSelectSection={onSelectSection} />
       case 'page2':
-        return <Page2Preview doc={doc} />
+        return <Page2Preview doc={doc} onSelectSection={onSelectSection} />
       case 'page3':
-        return <Page3Preview doc={doc} />
+        return <Page3Preview doc={doc} onSelectSection={onSelectSection} />
       case 'page4':
-        return <Page4Preview doc={doc} />
+        return <Page4Preview doc={doc} onSelectSection={onSelectSection} />
     }
   }
 
-  const renderSingleA5 = (pageKey: PageKey) => (
+  const renderSingleA5 = (pageKey: PageKey, highlightRing = false) => (
     <div
       style={{
         width: `${A5_W_PX * scale}px`,
         height: `${A5_H_PX * scale}px`,
       }}
-      className="relative shrink-0 overflow-hidden bg-white shadow-md ring-1 ring-slate-300"
+      className={`relative shrink-0 overflow-hidden bg-white shadow-md transition-shadow ${
+        highlightRing
+          ? 'ring-2 ring-indigo-500/80'
+          : 'ring-1 ring-slate-300'
+      }`}
     >
       <div
         style={{
@@ -108,6 +139,7 @@ export function PreviewPane({
         }}
       >
         <A5PageFrame
+          key={pageKey}
           pageKey={pageKey}
           density={doc.density[pageKey]}
           fontOption={fontOption}
@@ -175,12 +207,13 @@ export function PreviewPane({
     title: string,
     leftKey: PageKey,
     rightKey: PageKey,
+    sheetRef: React.RefObject<HTMLDivElement | null>,
   ) => {
     const leftM = measurements[leftKey]
     const rightM = measurements[rightKey]
 
     return (
-      <div className="flex flex-col items-center">
+      <div ref={sheetRef} className="flex flex-col items-center scroll-mt-4">
         <div className="mb-2 flex w-full max-w-full flex-wrap items-center justify-between gap-2 px-1 text-xs">
           <div className="flex items-center gap-2 font-bold text-slate-700">
             <BookOpen className="h-3.5 w-3.5 text-indigo-600" />
@@ -225,14 +258,14 @@ export function PreviewPane({
         </div>
 
         <div className="relative flex bg-white shadow-lg ring-1 ring-slate-300">
-          {renderSingleA5(leftKey)}
+          {renderSingleA5(leftKey, activePage === leftKey)}
           {/* Center fold line indicator */}
           <div className="pointer-events-none relative z-10 w-0 border-l border-dashed border-indigo-400/80">
             <span className="absolute top-2 -left-3 rounded bg-indigo-50/90 px-1 text-[9px] font-semibold text-indigo-600 ring-1 ring-indigo-200">
               折線
             </span>
           </div>
-          {renderSingleA5(rightKey)}
+          {renderSingleA5(rightKey, activePage === rightKey)}
         </div>
 
         {(leftM?.isOverflowing || rightM?.isOverflowing) && (
@@ -248,9 +281,29 @@ export function PreviewPane({
     <div className="flex h-full flex-col bg-slate-200/80">
       {/* Preview Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-300 bg-white px-3 py-2">
-        <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-0.5">
+        <div
+          role="tablist"
+          aria-label="プレビュー表示モード"
+          className="flex items-center gap-1 rounded-lg bg-slate-100 p-0.5"
+        >
           <button
             type="button"
+            role="tab"
+            aria-selected={previewMode === 'single'}
+            onClick={() => onPreviewModeChange('single')}
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+              previewMode === 'single'
+                ? 'bg-white text-indigo-700 shadow-2xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <FileText className="h-3.5 w-3.5" />
+            1ページ
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={previewMode === 'sequential'}
             onClick={() => onPreviewModeChange('sequential')}
             className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
               previewMode === 'sequential'
@@ -259,10 +312,12 @@ export function PreviewPane({
             }`}
           >
             <ListOrdered className="h-3.5 w-3.5" />
-            ページ順 (1→2→3→4)
+            全体スクロール
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={previewMode === 'imposition'}
             onClick={() => onPreviewModeChange('imposition')}
             className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
               previewMode === 'imposition'
@@ -271,14 +326,18 @@ export function PreviewPane({
             }`}
           >
             <Columns2 className="h-3.5 w-3.5" />
-            印刷面付け ([4|1], [2|3])
+            2ページ見開き
           </button>
         </div>
 
         <div className="flex items-center gap-2">
+          <span className="hidden text-[11px] text-slate-500 xl:inline">
+            ブロックをクリックで左側の編集欄へジャンプ
+          </span>
           <div className="flex items-center gap-1 text-xs text-slate-600">
             <ZoomIn className="h-3.5 w-3.5" />
             <select
+              aria-label="プレビュー拡大率"
               value={zoomSetting === 'auto' ? 'auto' : String(zoomSetting)}
               onChange={(e) => {
                 const v = e.target.value
@@ -302,18 +361,33 @@ export function PreviewPane({
       {/* Scrollable Preview Canvas */}
       <div
         ref={containerRef}
-        className="flex-1 overflow-y-auto px-4 py-5"
+        className={`flex-1 overflow-y-auto px-4 py-5 ${
+          zoomSetting === 'auto' ? 'overflow-x-hidden' : 'overflow-x-auto'
+        }`}
       >
-        {previewMode === 'sequential' ? (
+        {previewMode === 'single' ? (
+          <div className="mx-auto flex flex-col items-center">
+            <div
+              style={{ width: `${A5_W_PX * scale}px` }}
+              className="flex flex-col"
+            >
+              {renderPageToolbar(activePage)}
+              {renderSingleA5(activePage)}
+            </div>
+          </div>
+        ) : previewMode === 'sequential' ? (
           <div className="mx-auto flex flex-col items-center gap-6">
             {(['page1', 'page2', 'page3', 'page4'] as PageKey[]).map((pk) => (
               <div
                 key={pk}
+                ref={(el) => {
+                  pageAnchorRefs.current[pk] = el
+                }}
                 style={{ width: `${A5_W_PX * scale}px` }}
-                className="flex flex-col"
+                className="flex scroll-mt-4 flex-col"
               >
                 {renderPageToolbar(pk)}
-                {renderSingleA5(pk)}
+                {renderSingleA5(pk, activePage === pk)}
               </div>
             ))}
           </div>
@@ -323,11 +397,13 @@ export function PreviewPane({
               '1枚目（表面・外側）：左＝4面（裏表紙） ／ 右＝1面（表紙）',
               'page4',
               'page1',
+              sheet1Ref,
             )}
             {renderImpositionSheet(
               '2枚目（裏面・内側）：左＝2面（中面左） ／ 右＝3面（中面右）',
               'page2',
               'page3',
+              sheet2Ref,
             )}
           </div>
         )}

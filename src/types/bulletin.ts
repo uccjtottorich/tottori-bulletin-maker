@@ -6,7 +6,27 @@ export type LeaderLineStyle = 'none' | 'dotted' | 'solid'
 
 export type NoticeBullet = '●' | '○' | 'none'
 
-export type PreviewMode = 'sequential' | 'imposition'
+export type PreviewMode = 'single' | 'sequential' | 'imposition'
+
+export type EditorSectionId =
+  | 'p1-issue'
+  | 'p1-church-header'
+  | 'p1-order'
+  | 'p1-ministers'
+  | 'p1-note'
+  | 'p2-this-week'
+  | 'p2-next-week'
+  | 'p2-personal-news'
+  | 'p2-reports'
+  | 'p2-notices'
+  | 'p3-notices'
+  | 'p3-anniversaries'
+  | 'p3-offerings'
+  | 'p3-meeting-reports'
+  | 'p4-next-week'
+  | 'p4-sermon-memo'
+  | 'p4-worship-guide'
+  | 'p4-regular-meetings'
 
 export interface BlockLayoutOffsets {
   fontSizeOffsetPt: number

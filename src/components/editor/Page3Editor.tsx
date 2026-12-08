@@ -1,25 +1,50 @@
+import { useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import type {
   AnniversaryEntry,
   BulletinDocument,
+  EditorSectionId,
   MeetingReportItem,
   OfferingData,
+  PageDensitySettings,
   SpecialOfferingEntry,
 } from '../../types/bulletin'
+import {
+  DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM,
+  DEFAULT_OFFERING_LONG_LABEL_SCALE_X,
+  isBlockOverrideModified,
+  OFFERING_LONG_LABEL_BOUNDS,
+} from '../../utils/autoFit'
 import { PlainInput, PlainTextarea } from '../PlainInputs'
+import {
+  BlockOffsetsEditor,
+  CardTuningToggleButton,
+  CollapsibleTuningDrawer,
+  LongLabelStyleEditor,
+} from './CardTuningPanel'
 
 interface Page3EditorProps {
   doc: BulletinDocument
   onUpdateDoc: (updater: (prev: BulletinDocument) => BulletinDocument) => void
+  onChangeDensity: (next: PageDensitySettings) => void
   onJumpToPage2Notices: () => void
+  highlightedSection?: EditorSectionId | null
 }
 
 export function Page3Editor({
   doc,
   onUpdateDoc,
+  onChangeDensity,
   onJumpToPage2Notices,
+  highlightedSection,
 }: Page3EditorProps) {
+  const [noticesTuningOpen, setNoticesTuningOpen] = useState(false)
+  const [anniversariesTuningOpen, setAnniversariesTuningOpen] = useState(false)
+  const [offeringsTuningOpen, setOfferingsTuningOpen] = useState(false)
+  const [reportsTuningOpen, setReportsTuningOpen] = useState(false)
+
   const { page3, notices } = doc
+  const density = doc.density.page3
   const page3Notices = notices.filter((n) => n.page === 3)
 
   const updateAnniversaries = (
@@ -100,23 +125,65 @@ export function Page3Editor({
     }))
   }
 
+  const offeringLongScaleX =
+    page3.offeringLongLabelScaleX ?? DEFAULT_OFFERING_LONG_LABEL_SCALE_X
+  const offeringLongLetterSpacingEm =
+    page3.offeringLongLabelLetterSpacingEm ??
+    DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM
+
+  const isOfferingsModified =
+    isBlockOverrideModified(density.blockOverrides?.offerings) ||
+    offeringLongScaleX !== DEFAULT_OFFERING_LONG_LABEL_SCALE_X ||
+    Math.abs(
+      offeringLongLetterSpacingEm -
+        DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM,
+    ) > 1e-6
+
+  const highlightClass = (id: EditorSectionId) =>
+    highlightedSection === id ? 'editor-section-highlight' : ''
+
   return (
     <div className="space-y-4">
       {/* 3面配置のお知らせサマリ＋クイック編集 */}
-      <section className="rounded-lg border border-amber-200 bg-amber-50/40 p-3.5 shadow-2xs">
+      <section
+        id="editor-section-p3-notices"
+        data-editor-section="p3-notices"
+        className={`rounded-lg border border-amber-200 bg-amber-50/40 p-3.5 shadow-2xs ${highlightClass('p3-notices')}`}
+      >
         <div className="mb-2 flex items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-slate-800">
             【お知らせ（後半・3面配置）】({page3Notices.length}件)
           </h3>
-          <button
-            type="button"
-            onClick={onJumpToPage2Notices}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-          >
-            <ArrowLeft className="h-3 w-3" />
-            全お知らせ一覧へ
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onJumpToPage2Notices}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <ArrowLeft className="h-3 w-3" />
+              全お知らせ一覧へ
+            </button>
+            <CardTuningToggleButton
+              open={noticesTuningOpen}
+              onToggle={() => setNoticesTuningOpen((v) => !v)}
+              isModified={isBlockOverrideModified(
+                density.blockOverrides?.notices,
+              )}
+              label="3面お知らせの文字サイズ・行間・間隔を微調整"
+            />
+          </div>
         </div>
+
+        <CollapsibleTuningDrawer open={noticesTuningOpen}>
+          <div className="mb-2.5">
+            <BlockOffsetsEditor
+              title="3面お知らせの調整（基準値からの差）"
+              density={density}
+              blockKey="notices"
+              onChangeDensity={onChangeDensity}
+            />
+          </div>
+        </CollapsibleTuningDrawer>
 
         {page3Notices.length === 0 ? (
           <p className="text-xs text-slate-500">
@@ -170,13 +237,38 @@ export function Page3Editor({
       </section>
 
       {/* 今週の記念日 */}
-      <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
-        <div className="mb-3">
-          <h3 className="text-sm font-bold text-slate-800">【今週の記念日】</h3>
-          <p className="text-[11px] text-slate-500">
-            該当者が0件の区分はプレビュー・印刷時に自動で非表示になります
-          </p>
+      <section
+        id="editor-section-p3-anniversaries"
+        data-editor-section="p3-anniversaries"
+        className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${highlightClass('p3-anniversaries')}`}
+      >
+        <div className="mb-3 flex items-start justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-slate-800">【今週の記念日】</h3>
+            <p className="text-[11px] text-slate-500">
+              該当者が0件の区分はプレビュー・印刷時に自動で非表示になります
+            </p>
+          </div>
+          <CardTuningToggleButton
+            open={anniversariesTuningOpen}
+            onToggle={() => setAnniversariesTuningOpen((v) => !v)}
+            isModified={isBlockOverrideModified(
+              density.blockOverrides?.anniversaries,
+            )}
+            label="今週の記念日の文字サイズ・行間・間隔を微調整"
+          />
         </div>
+
+        <CollapsibleTuningDrawer open={anniversariesTuningOpen}>
+          <div className="mb-3">
+            <BlockOffsetsEditor
+              title="今週の記念日の調整（基準値からの差）"
+              density={density}
+              blockKey="anniversaries"
+              onChangeDensity={onChangeDensity}
+            />
+          </div>
+        </CollapsibleTuningDrawer>
 
         <div className="space-y-4">
           <AnniversaryEditorGroup
@@ -198,8 +290,59 @@ export function Page3Editor({
       </section>
 
       {/* 献金報告 */}
-      <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
-        <h3 className="mb-3 text-sm font-bold text-slate-800">【献金報告】</h3>
+      <section
+        id="editor-section-p3-offerings"
+        data-editor-section="p3-offerings"
+        className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${highlightClass('p3-offerings')}`}
+      >
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-slate-800">【献金報告】</h3>
+          <CardTuningToggleButton
+            open={offeringsTuningOpen}
+            onToggle={() => setOfferingsTuningOpen((v) => !v)}
+            isModified={isOfferingsModified}
+            label="献金報告の間隔・長めラベル幅を微調整"
+          />
+        </div>
+
+        <CollapsibleTuningDrawer open={offeringsTuningOpen}>
+          <div className="mb-3 space-y-2">
+            <BlockOffsetsEditor
+              title="献金報告の調整（基準値からの差）"
+              density={density}
+              blockKey="offerings"
+              onChangeDensity={onChangeDensity}
+            />
+            <LongLabelStyleEditor
+              title="献金報告の長めラベル調整（（クリスマス）等）"
+              scaleX={offeringLongScaleX}
+              letterSpacingEm={offeringLongLetterSpacingEm}
+              defaultScaleX={DEFAULT_OFFERING_LONG_LABEL_SCALE_X}
+              defaultLetterSpacingEm={
+                DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM
+              }
+              bounds={OFFERING_LONG_LABEL_BOUNDS}
+              onChange={(patch) =>
+                onUpdateDoc((prev) => ({
+                  ...prev,
+                  page3: {
+                    ...prev.page3,
+                    ...(patch.scaleX !== undefined
+                      ? { offeringLongLabelScaleX: patch.scaleX }
+                      : {}),
+                    ...(patch.letterSpacingEm !== undefined
+                      ? {
+                          offeringLongLabelLetterSpacingEm:
+                            patch.letterSpacingEm,
+                        }
+                      : {}),
+                  },
+                }))
+              }
+            />
+          </div>
+        </CollapsibleTuningDrawer>
+
         <div className="space-y-2.5">
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -357,29 +500,54 @@ export function Page3Editor({
       </section>
 
       {/* 集会報告 */}
-      <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
-        <div className="mb-2.5 flex items-center justify-between">
+      <section
+        id="editor-section-p3-meeting-reports"
+        data-editor-section="p3-meeting-reports"
+        className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${highlightClass('p3-meeting-reports')}`}
+      >
+        <div className="mb-2.5 flex items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-slate-800">【集会報告】</h3>
-          <button
-            type="button"
-            onClick={() =>
-              updateReports([
-                ...page3.meetingReports,
-                {
-                  id: `mr-${Date.now()}`,
-                  dateText: '',
-                  sameAsAbove: page3.meetingReports.length > 0,
-                  title: '',
-                  count: '',
-                },
-              ])
-            }
-            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            行追加
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() =>
+                updateReports([
+                  ...page3.meetingReports,
+                  {
+                    id: `mr-${Date.now()}`,
+                    dateText: '',
+                    sameAsAbove: page3.meetingReports.length > 0,
+                    title: '',
+                    count: '',
+                  },
+                ])
+              }
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              行追加
+            </button>
+            <CardTuningToggleButton
+              open={reportsTuningOpen}
+              onToggle={() => setReportsTuningOpen((v) => !v)}
+              isModified={isBlockOverrideModified(
+                density.blockOverrides?.meetingReports,
+              )}
+              label="集会報告の文字サイズ・行間・間隔を微調整"
+            />
+          </div>
         </div>
+
+        <CollapsibleTuningDrawer open={reportsTuningOpen}>
+          <div className="mb-2.5">
+            <BlockOffsetsEditor
+              title="集会報告の調整（基準値からの差）"
+              density={density}
+              blockKey="meetingReports"
+              onChangeDensity={onChangeDensity}
+            />
+          </div>
+        </CollapsibleTuningDrawer>
 
         <div className="space-y-1.5">
           {page3.meetingReports.map((rep, idx) => {
