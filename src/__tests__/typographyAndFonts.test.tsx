@@ -173,11 +173,10 @@ describe('UD デジタル 教科書体 N-R / N-B 構成とプレビュー・印�
     expect(indexCss).toContain('.print-only .a5-page .bulletin-bold')
     expect(indexCss).toContain('.bulletin-title-gyosho')
     expect(indexCss).toContain('"HGP行書体"')
-    expect(indexCss).toContain('font-weight: 700;')
-    expect(indexCss).toContain('-webkit-text-stroke: 0.35px currentColor;')
-    expect(indexCss).toContain('paint-order: stroke fill;')
-    expect(indexCss).toContain('-webkit-text-stroke: 0.35px currentColor !important;')
-    expect(indexCss).toContain('paint-order: stroke fill !important;')
+    expect(indexCss).toContain('font-weight: 400;')
+    expect(indexCss).toContain('font-weight: 400 !important;')
+    expect(indexCss).toContain('font-synthesis: none;')
+    expect(indexCss).not.toContain('-webkit-text-stroke')
     expect(indexCss).toContain('.bulletin-order-heading-row')
     expect(indexCss).toContain(
       'padding-top: calc(1em * var(--block-lh-orderOfWorship, var(--page-line-height, 1.32)) * 0.92);',

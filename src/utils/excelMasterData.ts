@@ -10,6 +10,7 @@ import {
   formatMonthDayWithWeekday,
 } from './carryOver'
 import { formatMeetingTime } from './textSanitize'
+import { applySpecialFlagsToOrderItems } from './worshipOrder'
 
 export interface AnniversaryMasterRecord {
   category: 'birth' | 'baptism' | 'memorial'
@@ -774,6 +775,14 @@ export function applyMasterDataToBulletin(
               enabled: thisWeek.specials.anthem,
             },
           },
+          ...(Array.isArray(nextDoc.page1.orderItems)
+            ? {
+                orderItems: applySpecialFlagsToOrderItems(
+                  nextDoc.page1,
+                  thisWeek.specials,
+                ),
+              }
+            : {}),
         },
         page2: {
           ...nextDoc.page2,

@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react'
-import { ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  ChevronRight,
+  Plus,
+  X,
+} from 'lucide-react'
 import type {
   BulletinDocument,
   CustomDefaultsStore,
   CustomLayoutDefault,
-  CustomItemPosition,
-  CustomWorshipItem,
   EditorSectionId,
   LeaderLineStyle,
   LongLabelStyle,
@@ -14,7 +19,7 @@ import type {
   PageKey,
   ServiceTitleStyle,
   ServiceTitleStyleKey,
-  SpecialOrderToggles,
+  WorshipOrderItem,
 } from '../../types/bulletin'
 import {
   DEFAULT_SERVICE_TITLE_STYLE,
@@ -33,7 +38,18 @@ import {
   formatWorshipNumerals,
   normalizeCommunionDutyInput,
 } from '../../utils/textSanitize'
-import { getLongOrderLabelItems } from '../../utils/worshipOrder'
+import {
+  getEffectiveOrderItems,
+  getLongOrderLabelItems,
+  getOrderInsertOptionLabel,
+  hasCommunionOrderItem,
+  insertOrderItemAt,
+  isCommunionOrderItem,
+  moveOrderItem,
+  removeOrderItem,
+  SPECIAL_ORDER_PRESETS,
+  syncPage1FromOrderItems,
+} from '../../utils/worshipOrder'
 import { PlainInput, PlainTextarea } from '../PlainInputs'
 import {
   BlockOffsetsEditor,
@@ -65,26 +81,6 @@ interface Page1EditorProps {
   expandRequest?: { sectionId: EditorSectionId; seq: number } | null
 }
 
-const SPECIAL_TOGGLE_META: Array<{
-  key: keyof SpecialOrderToggles
-  label: string
-  hint: string
-}> = [
-  { key: 'anthem', label: '讃美奉唱', hint: '聖歌隊などの特別賛美' },
-  { key: 'communion', label: '聖餐式', hint: 'ON時に「配餐」「当番」欄も表示' },
-  { key: 'birthdayBlessing', label: '誕生者祝福', hint: '讃547「生まれるまえから」' },
-  { key: 'elderBlessing', label: '敬老祝福祈祷', hint: '敬老の日など' },
-  { key: 'childBlessing', label: '子ども祝福', hint: '子どもの日など' },
-  { key: 'bereavedIntro', label: '遺族紹介', hint: '召天者記念礼拝など' },
-]
-
-const POSITION_LABELS: Record<CustomItemPosition, string> = {
-  beforeSermon: '説教の前',
-  afterSermon: '祈祷の後（説教後）',
-  beforeOffering: '献金の前',
-  afterOffering: '感謝祈祷の後',
-}
-
 export function Page1Editor({
   doc,
   customDefaults,
@@ -105,6 +101,13 @@ export function Page1Editor({
   const [ministersTuningOpen, setMinistersTuningOpen] = useState(false)
   const [headerTuningOpen, setHeaderTuningOpen] = useState(false)
 
+  const [addFormOpen, setAddFormOpen] = useState(false)
+  const [insertIndex, setInsertIndex] = useState<number>(0)
+  const [draftLabel, setDraftLabel] = useState('')
+  const [draftContent, setDraftContent] = useState('')
+  const [draftLeader, setDraftLeader] = useState('')
+  const [draftStand, setDraftStand] = useState(false)
+
   useEffect(() => {
     if (!expandRequest) return
     if (expandRequest.sectionId === 'p1-church-header') setHeaderOpen(true)
@@ -113,6 +116,8 @@ export function Page1Editor({
 
   const { page1, churchHeader } = doc
   const density = doc.density.page1
+  const orderItems = getEffectiveOrderItems(page1)
+  const hasCommunion = hasCommunionOrderItem(page1)
 
   const updatePage1 = <K extends keyof Page1Data>(
     key: K,
@@ -124,59 +129,45 @@ export function Page1Editor({
     }))
   }
 
-  const updateSpecial = (
-    key: keyof SpecialOrderToggles,
-    patch: Partial<SpecialOrderToggles[keyof SpecialOrderToggles]>,
+  const updateOrderItems = (
+    updater: (prevItems: WorshipOrderItem[]) => WorshipOrderItem[],
+    extraPatch?: (prev: Page1Data) => Partial<Page1Data>,
   ) => {
-    onUpdateDoc((prev) => ({
-      ...prev,
-      page1: {
-        ...prev.page1,
-        specialToggles: {
-          ...prev.page1.specialToggles,
-          [key]: { ...prev.page1.specialToggles[key], ...patch },
-        },
-      },
-    }))
-  }
-
-  const addCustomItem = () => {
-    const newItem: CustomWorshipItem = {
-      id: `custom-${Date.now()}`,
-      position: 'beforeOffering',
-      label: '特別式順',
-      content: '',
-      leader: '一　同',
-      stand: false,
-    }
-    updatePage1('customItems', [...page1.customItems, newItem])
-  }
-
-  const updateCustomItem = (
-    id: string,
-    patch: Partial<CustomWorshipItem>,
-  ) => {
-    updatePage1(
-      'customItems',
-      page1.customItems.map((item) =>
-        item.id === id ? { ...item, ...patch } : item,
-      ),
-    )
-  }
-
-  const removeCustomItem = (id: string) => {
     onUpdateDoc((prev) => {
-      const nextOverrides = { ...(prev.page1.longLabelOverrides ?? {}) }
-      delete nextOverrides[`custom-${id}`]
+      const currentItems = getEffectiveOrderItems(prev.page1)
+      const nextItems = updater(currentItems)
+      const synced = syncPage1FromOrderItems(prev.page1, nextItems)
       return {
         ...prev,
-        page1: {
-          ...prev.page1,
-          customItems: prev.page1.customItems.filter((item) => item.id !== id),
-          longLabelOverrides: nextOverrides,
-        },
+        page1: extraPatch ? { ...synced, ...extraPatch(synced) } : synced,
       }
     })
+  }
+
+  const handleToggleAddForm = () => {
+    if (!addFormOpen) {
+      const respIdx = orderItems.findIndex((it) => it.id === 'response-hymn')
+      setInsertIndex(respIdx !== -1 ? respIdx + 1 : orderItems.length)
+      setAddFormOpen(true)
+    } else {
+      setAddFormOpen(false)
+    }
+  }
+
+  const handleAddOrderItem = () => {
+    const newItem: WorshipOrderItem = {
+      id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      label: draftLabel.trim() || '特別式順',
+      content: draftContent,
+      leader: draftLeader,
+      stand: draftStand,
+    }
+    updateOrderItems((items) => insertOrderItemAt(items, insertIndex, newItem))
+    setDraftLabel('')
+    setDraftContent('')
+    setDraftLeader('')
+    setDraftStand(false)
+    setAddFormOpen(false)
   }
 
   const serviceTitleStyle = page1.serviceTitleStyle ?? DEFAULT_SERVICE_TITLE_STYLE
@@ -394,261 +385,59 @@ export function Page1Editor({
         </CollapsibleTuningDrawer>
       </section>
 
-      {/* 特別項目トグル */}
-      <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
-        <div className="mb-2.5 flex items-center justify-between">
-          <h3 className="text-sm font-bold text-slate-800">
-            特別式順トグル（ON時のみ挿入）
-          </h3>
-          <button
-            type="button"
-            onClick={addCustomItem}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            臨時式順を追加
-          </button>
-        </div>
-
-        <div className="space-y-2">
-          {SPECIAL_TOGGLE_META.map(({ key, label, hint }) => {
-            const entry = page1.specialToggles[key]
-            return (
-              <div
-                key={key}
-                className={`rounded-md border p-2 transition ${
-                  entry.enabled
-                    ? 'border-indigo-300 bg-indigo-50/40'
-                    : 'border-slate-200 bg-slate-50/50'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <label className="flex cursor-pointer items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={entry.enabled}
-                      onChange={(e) =>
-                        updateSpecial(key, { enabled: e.target.checked })
-                      }
-                      className="h-4 w-4 rounded accent-indigo-600"
-                    />
-                    <span className="text-xs font-bold text-slate-800">
-                      {label}
-                    </span>
-                    <span className="text-[11px] text-slate-500">{hint}</span>
-                  </label>
-                  {entry.enabled && (
-                    <label className="flex cursor-pointer items-center gap-1 text-[11px] text-slate-600">
-                      <input
-                        type="checkbox"
-                        checked={entry.stand}
-                        onChange={(e) =>
-                          updateSpecial(key, { stand: e.target.checked })
-                        }
-                        className="accent-indigo-600"
-                      />
-                      ◎起立
-                    </label>
-                  )}
-                </div>
-
-                {entry.enabled && (
-                  <>
-                    <div className="mt-2 grid grid-cols-[1fr_5.5rem] gap-2">
-                      <PlainInput
-                        value={entry.content}
-                        onChange={(v) => updateSpecial(key, { content: v })}
-                        placeholder="讃美歌・内容"
-                      />
-                      <PlainInput
-                        value={entry.leader}
-                        onChange={(v) => updateSpecial(key, { leader: v })}
-                        placeholder="担当"
-                      />
-                    </div>
-                    {key === 'communion' && (
-                      <div className="mt-2">
-                        <label className="mb-1 block text-[11px] font-medium text-indigo-700">
-                          聖餐式 当番（讃美歌の下に表示・空欄で非表示）
-                        </label>
-                        <PlainInput
-                          value={page1.communionDuty}
-                          onChange={(v) => updatePage1('communionDuty', v)}
-                          onBlur={() => {
-                            const normalized = normalizeCommunionDutyInput(
-                              page1.communionDuty,
-                            )
-                            if (normalized !== page1.communionDuty) {
-                              updatePage1('communionDuty', normalized)
-                            }
-                          }}
-                          placeholder="例：鳥取太郎　鳥取太郎　鳥取太郎　鳥取太郎"
-                        />
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            )
-          })}
-        </div>
-
-        {page1.customItems.length > 0 && (
-          <div className="mt-3 space-y-2 border-t border-slate-200 pt-3">
-            <p className="text-xs font-semibold text-slate-600">
-              臨時式順（自由追加行）
-            </p>
-            {page1.customItems.map((item) => (
-              <div
-                key={item.id}
-                className="space-y-2 rounded-md border border-slate-200 bg-slate-50 p-2.5"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <select
-                    value={item.position}
-                    onChange={(e) =>
-                      updateCustomItem(item.id, {
-                        position: e.target.value as CustomItemPosition,
-                      })
-                    }
-                    className="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700"
-                  >
-                    {Object.entries(POSITION_LABELS).map(([k, text]) => (
-                      <option key={k} value={k}>
-                        挿入位置: {text}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="flex items-center gap-2">
-                    <label className="flex cursor-pointer items-center gap-1 text-xs text-slate-600">
-                      <input
-                        type="checkbox"
-                        checked={item.stand}
-                        onChange={(e) =>
-                          updateCustomItem(item.id, { stand: e.target.checked })
-                        }
-                        className="accent-indigo-600"
-                      />
-                      ◎起立
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => removeCustomItem(item.id)}
-                      className="cursor-pointer rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-                <div className="grid grid-cols-[7rem_1fr_5rem] gap-2">
-                  <PlainInput
-                    value={item.label}
-                    onChange={(v) => updateCustomItem(item.id, { label: v })}
-                    placeholder="項目名"
-                  />
-                  <PlainInput
-                    value={item.content}
-                    onChange={(v) => updateCustomItem(item.id, { content: v })}
-                    placeholder="内容（讃美歌など）"
-                  />
-                  <PlainInput
-                    value={item.leader}
-                    onChange={(v) => updateCustomItem(item.id, { leader: v })}
-                    placeholder="担当"
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
       {/* 礼拝式順項目 */}
       <section
         id="editor-section-p1-order"
         data-editor-section="p1-order"
         className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${highlightClass('p1-order')}`}
       >
-        <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-slate-800">礼拝式順</h3>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleToggleAddForm}
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition ${
+                addFormOpen
+                  ? 'border-indigo-500 bg-indigo-600 text-white'
+                  : 'border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
+              }`}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              式順を追加
+            </button>
             <button
               type="button"
               onClick={() =>
-                onUpdateDoc((prev) => ({
-                  ...prev,
-                  page1: {
-                    ...prev.page1,
-                    startTime: formatWorshipNumerals(prev.page1.startTime),
-                    serviceTitle: formatWorshipNumerals(
-                      prev.page1.serviceTitle,
-                    ),
-                    callToWorship: formatWorshipNumerals(
-                      prev.page1.callToWorship,
-                    ),
-                    openingHymn: formatWorshipNumerals(prev.page1.openingHymn),
-                    lordsPrayer: formatWorshipNumerals(prev.page1.lordsPrayer),
-                    responsivePsalm: formatWorshipNumerals(
-                      prev.page1.responsivePsalm,
-                    ),
-                    apostlesCreed: formatWorshipNumerals(
-                      prev.page1.apostlesCreed,
-                    ),
-                    scripture: formatWorshipNumerals(prev.page1.scripture),
-                    sermonHymn: formatWorshipNumerals(prev.page1.sermonHymn),
-                    sermonTitle: formatWorshipNumerals(prev.page1.sermonTitle),
-                    responseHymn: formatWorshipNumerals(
-                      prev.page1.responseHymn,
-                    ),
-                    offeringContent: formatWorshipNumerals(
-                      prev.page1.offeringContent,
-                    ),
-                    sendingHymn: formatWorshipNumerals(prev.page1.sendingHymn),
-                    specialToggles: {
-                      anthem: {
-                        ...prev.page1.specialToggles.anthem,
-                        content: formatWorshipNumerals(
-                          prev.page1.specialToggles.anthem.content,
-                        ),
-                      },
-                      communion: {
-                        ...prev.page1.specialToggles.communion,
-                        content: formatWorshipNumerals(
-                          prev.page1.specialToggles.communion.content,
-                        ),
-                      },
-                      birthdayBlessing: {
-                        ...prev.page1.specialToggles.birthdayBlessing,
-                        content: formatWorshipNumerals(
-                          prev.page1.specialToggles.birthdayBlessing.content,
-                        ),
-                      },
-                      elderBlessing: {
-                        ...prev.page1.specialToggles.elderBlessing,
-                        content: formatWorshipNumerals(
-                          prev.page1.specialToggles.elderBlessing.content,
-                        ),
-                      },
-                      childBlessing: {
-                        ...prev.page1.specialToggles.childBlessing,
-                        content: formatWorshipNumerals(
-                          prev.page1.specialToggles.childBlessing.content,
-                        ),
-                      },
-                      bereavedIntro: {
-                        ...prev.page1.specialToggles.bereavedIntro,
-                        content: formatWorshipNumerals(
-                          prev.page1.specialToggles.bereavedIntro.content,
-                        ),
-                      },
-                    },
-                    customItems: prev.page1.customItems.map((item) => ({
+                onUpdateDoc((prev) => {
+                  const formattedItems = getEffectiveOrderItems(prev.page1).map(
+                    (item) => ({
                       ...item,
                       label: formatWorshipNumerals(item.label),
                       content: formatWorshipNumerals(item.content),
-                    })),
-                  },
-                }))
+                      ...(item.subLine !== undefined
+                        ? { subLine: formatWorshipNumerals(item.subLine) }
+                        : {}),
+                    }),
+                  )
+                  const synced = syncPage1FromOrderItems(
+                    {
+                      ...prev.page1,
+                      startTime: formatWorshipNumerals(prev.page1.startTime),
+                      serviceTitle: formatWorshipNumerals(
+                        prev.page1.serviceTitle,
+                      ),
+                      communionDuty: formatWorshipNumerals(
+                        prev.page1.communionDuty ?? '',
+                      ),
+                    },
+                    formattedItems,
+                  )
+                  return {
+                    ...prev,
+                    page1: synced,
+                  }
+                })
               }
               title="数字・英字を全角（ｐ.XX のページ数字のみ半角）に整形"
               className="cursor-pointer rounded-md border border-slate-300 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100"
@@ -663,6 +452,119 @@ export function Page1Editor({
             />
           </div>
         </div>
+
+        {addFormOpen && (
+          <div className="mb-3 space-y-2.5 rounded-md border border-indigo-200 bg-indigo-50/50 p-3">
+            <div>
+              <p className="mb-1 text-[11px] font-semibold text-indigo-900">
+                クイック入力（特別式順プリセット）
+              </p>
+              <div className="flex flex-wrap gap-1">
+                {SPECIAL_ORDER_PRESETS.map((preset) => (
+                  <button
+                    key={preset.key}
+                    type="button"
+                    onClick={() => {
+                      setDraftLabel(preset.label)
+                      setDraftContent(preset.defaultContent)
+                      setDraftLeader(preset.defaultLeader)
+                      setDraftStand(preset.defaultStand)
+                    }}
+                    className="cursor-pointer rounded border border-indigo-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-100"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-700">
+                挿入位置
+              </label>
+              <select
+                aria-label="挿入位置"
+                value={Math.min(insertIndex, orderItems.length)}
+                onChange={(e) => setInsertIndex(Number(e.target.value))}
+                className="w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:outline-none"
+              >
+                <option value={0}>先頭に追加</option>
+                {orderItems.map((item, idx) => (
+                  <option key={item.id} value={idx + 1}>
+                    「{getOrderInsertOptionLabel(item, idx, orderItems)}」の直後
+                    {idx === orderItems.length - 1 ? '（末尾）' : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-[6.5rem_1fr_4.5rem] gap-2">
+              <div>
+                <label className="mb-0.5 block text-[10px] font-medium text-slate-600">
+                  式順名
+                </label>
+                <PlainInput
+                  aria-label="追加する式順名"
+                  value={draftLabel}
+                  onChange={setDraftLabel}
+                  placeholder="例: 聖餐式"
+                />
+              </div>
+              <div>
+                <label className="mb-0.5 block text-[10px] font-medium text-slate-600">
+                  内容・讃美歌等
+                </label>
+                <PlainInput
+                  aria-label="追加する内容・讃美歌等"
+                  value={draftContent}
+                  onChange={setDraftContent}
+                  placeholder="讃美歌や詳細（空欄可）"
+                />
+              </div>
+              <div>
+                <label className="mb-0.5 block text-[10px] font-medium text-slate-600">
+                  担当
+                </label>
+                <PlainInput
+                  aria-label="追加する担当"
+                  value={draftLeader}
+                  onChange={setDraftLeader}
+                  placeholder="一　同"
+                  className="text-center text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-0.5">
+              <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-700">
+                <input
+                  type="checkbox"
+                  aria-label="追加する項目の起立マーク◎"
+                  checked={draftStand}
+                  onChange={(e) => setDraftStand(e.target.checked)}
+                  className="accent-indigo-600"
+                />
+                ◎起立マークを付ける
+              </label>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setAddFormOpen(false)}
+                  className="cursor-pointer rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  キャンセル
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAddOrderItem}
+                  className="cursor-pointer rounded bg-indigo-600 px-3 py-1 text-xs font-semibold text-white hover:bg-indigo-700"
+                >
+                  追加する
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <CollapsibleTuningDrawer open={orderTuningOpen}>
           <div className="mb-3 space-y-2">
@@ -717,87 +619,151 @@ export function Page1Editor({
           </div>
         </CollapsibleTuningDrawer>
 
-        <div className="space-y-2.5">
-          <WorshipFieldRow
-            label="招詞"
-            value={page1.callToWorship}
-            onChange={(v) => updatePage1('callToWorship', v)}
-            leader={page1.callToWorshipLeader}
-            onLeaderChange={(v) => updatePage1('callToWorshipLeader', v)}
-          />
-          <WorshipFieldRow
-            label="讃美歌 (開会)"
-            value={page1.openingHymn}
-            onChange={(v) => updatePage1('openingHymn', v)}
-            leader={page1.openingHymnLeader}
-            onLeaderChange={(v) => updatePage1('openingHymnLeader', v)}
-            stand={page1.openingHymnStand}
-            onStandChange={(v) => updatePage1('openingHymnStand', v)}
-          />
-          <WorshipFieldRow
-            label="主の祈り"
-            value={page1.lordsPrayer}
-            onChange={(v) => updatePage1('lordsPrayer', v)}
-            leader={page1.lordsPrayerLeader}
-            onLeaderChange={(v) => updatePage1('lordsPrayerLeader', v)}
-            stand={page1.lordsPrayerStand}
-            onStandChange={(v) => updatePage1('lordsPrayerStand', v)}
-          />
-          <WorshipFieldRow
-            label="交読詩編"
-            value={page1.responsivePsalm}
-            onChange={(v) => updatePage1('responsivePsalm', v)}
-            leader={page1.responsivePsalmLeader}
-            onLeaderChange={(v) => updatePage1('responsivePsalmLeader', v)}
-          />
-          <WorshipFieldRow
-            label="使徒信条"
-            value={page1.apostlesCreed}
-            onChange={(v) => updatePage1('apostlesCreed', v)}
-            leader={page1.apostlesCreedLeader}
-            onLeaderChange={(v) => updatePage1('apostlesCreedLeader', v)}
-          />
-          <WorshipFieldRow
-            label="聖書"
-            value={page1.scripture}
-            onChange={(v) => updatePage1('scripture', v)}
-            leader={page1.scriptureLeader}
-            onLeaderChange={(v) => updatePage1('scriptureLeader', v)}
-          />
-          <WorshipFieldRow
-            label="讃美歌 (説教前)"
-            value={page1.sermonHymn}
-            onChange={(v) => updatePage1('sermonHymn', v)}
-            leader={page1.sermonHymnLeader}
-            onLeaderChange={(v) => updatePage1('sermonHymnLeader', v)}
-            stand={page1.sermonHymnStand}
-            onStandChange={(v) => updatePage1('sermonHymnStand', v)}
-          />
-          <WorshipFieldRow
-            label="説教題"
-            value={page1.sermonTitle}
-            onChange={(v) => updatePage1('sermonTitle', v)}
-            leader={page1.sermonLeader}
-            onLeaderChange={(v) => updatePage1('sermonLeader', v)}
-          />
-          <WorshipFieldRow
-            label="讃美歌 (応答)"
-            value={page1.responseHymn}
-            onChange={(v) => updatePage1('responseHymn', v)}
-            leader={page1.responseHymnLeader}
-            onLeaderChange={(v) => updatePage1('responseHymnLeader', v)}
-            stand={page1.responseHymnStand}
-            onStandChange={(v) => updatePage1('responseHymnStand', v)}
-          />
-          <WorshipFieldRow
-            label="派遣"
-            value={page1.sendingHymn}
-            onChange={(v) => updatePage1('sendingHymn', v)}
-            leader={page1.sendingHymnLeader}
-            onLeaderChange={(v) => updatePage1('sendingHymnLeader', v)}
-            stand={page1.sendingHymnStand}
-            onStandChange={(v) => updatePage1('sendingHymnStand', v)}
-          />
+        <div className="space-y-1.5">
+          {orderItems.map((item, idx) => (
+            <div key={item.id} className="space-y-1">
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  aria-pressed={item.stand}
+                  aria-label={`${item.label || '式順'}の起立マーク◎`}
+                  title="◎起立マークを切り替え"
+                  onClick={() =>
+                    updateOrderItems((items) =>
+                      items.map((it) =>
+                        it.id === item.id ? { ...it, stand: !it.stand } : it,
+                      ),
+                    )
+                  }
+                  className={`inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded border text-xs font-bold transition ${
+                    item.stand
+                      ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
+                      : 'border-slate-300 bg-white text-slate-400 hover:bg-slate-50 hover:text-slate-600'
+                  }`}
+                >
+                  ◎
+                </button>
+                <PlainInput
+                  aria-label={`式順名 ${idx + 1}`}
+                  value={item.label}
+                  onChange={(v) =>
+                    updateOrderItems((items) =>
+                      items.map((it) =>
+                        it.id === item.id ? { ...it, label: v } : it,
+                      ),
+                    )
+                  }
+                  className="w-[5.5rem] shrink-0 text-xs font-medium"
+                />
+                <PlainInput
+                  aria-label={`${item.label || '式順'}の内容`}
+                  value={item.content}
+                  onChange={(v) =>
+                    updateOrderItems((items) =>
+                      items.map((it) =>
+                        it.id === item.id ? { ...it, content: v } : it,
+                      ),
+                    )
+                  }
+                  placeholder="内容（空欄可）"
+                  className="min-w-0 flex-1"
+                />
+                <PlainInput
+                  aria-label={`${item.label || '式順'}の担当`}
+                  value={item.leader}
+                  onChange={(v) =>
+                    updateOrderItems((items) =>
+                      items.map((it) =>
+                        it.id === item.id ? { ...it, leader: v } : it,
+                      ),
+                    )
+                  }
+                  placeholder="担当"
+                  className="w-[3.8rem] shrink-0 text-center text-xs"
+                />
+                <div className="flex shrink-0 items-center gap-0.5">
+                  <button
+                    type="button"
+                    disabled={idx === 0}
+                    aria-label={`${item.label || '式順'}を上に移動`}
+                    title="上へ移動"
+                    onClick={() =>
+                      updateOrderItems((items) => moveOrderItem(items, idx, -1))
+                    }
+                    className="inline-flex h-7 w-6 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
+                  >
+                    <ArrowUp className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={idx === orderItems.length - 1}
+                    aria-label={`${item.label || '式順'}を下に移動`}
+                    title="下へ移動"
+                    onClick={() =>
+                      updateOrderItems((items) => moveOrderItem(items, idx, 1))
+                    }
+                    className="inline-flex h-7 w-6 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
+                  >
+                    <ArrowDown className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`${item.label || '式順'}を削除`}
+                    title="削除"
+                    onClick={() =>
+                      updateOrderItems(
+                        (items) => removeOrderItem(items, item.id),
+                        (prev) => {
+                          if (!prev.longLabelOverrides?.[item.id]) return {}
+                          const nextOverrides = { ...prev.longLabelOverrides }
+                          delete nextOverrides[item.id]
+                          return { longLabelOverrides: nextOverrides }
+                        },
+                      )
+                    }
+                    className="inline-flex h-7 w-6 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-400 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+              {isCommunionOrderItem(item) && (
+                <div className="ml-8 rounded border border-indigo-200 bg-indigo-50/40 p-2">
+                  <label className="mb-1 block text-[11px] font-medium text-indigo-700">
+                    聖餐式 当番（讃美歌の下に表示・空欄で非表示）
+                  </label>
+                  <PlainInput
+                    value={item.subLine ?? page1.communionDuty}
+                    onChange={(v) =>
+                      updateOrderItems(
+                        (items) =>
+                          items.map((it) =>
+                            it.id === item.id ? { ...it, subLine: v } : it,
+                          ),
+                        () => ({ communionDuty: v }),
+                      )
+                    }
+                    onBlur={() => {
+                      const currentVal = item.subLine ?? page1.communionDuty
+                      const normalized = normalizeCommunionDutyInput(currentVal)
+                      if (normalized !== currentVal) {
+                        updateOrderItems(
+                          (items) =>
+                            items.map((it) =>
+                              it.id === item.id
+                                ? { ...it, subLine: normalized }
+                                : it,
+                            ),
+                          () => ({ communionDuty: normalized }),
+                        )
+                      }
+                    }}
+                    placeholder="例：鳥取太郎　鳥取太郎　鳥取太郎　鳥取太郎"
+                  />
+                </div>
+              )}
+            </div>
+          ))}
         </div>
       </section>
 
@@ -852,10 +818,10 @@ export function Page1Editor({
             </div>
           </div>
 
-          {page1.specialToggles.communion.enabled && (
+          {hasCommunion && (
             <div>
               <label className="mb-1 block text-xs font-medium text-indigo-700">
-                配餐（聖餐式ON時表示）
+                配餐（聖餐式あり時表示）
               </label>
               <PlainInput
                 value={page1.communionServers}
@@ -1100,52 +1066,6 @@ export function Page1Editor({
           </div>
         )}
       </section>
-    </div>
-  )
-}
-
-function WorshipFieldRow({
-  label,
-  value,
-  onChange,
-  leader,
-  onLeaderChange,
-  stand,
-  onStandChange,
-}: {
-  label: string
-  value: string
-  onChange: (v: string) => void
-  leader: string
-  onLeaderChange: (v: string) => void
-  stand?: boolean
-  onStandChange?: (v: boolean) => void
-}) {
-  return (
-    <div className="grid grid-cols-[6.5rem_1fr_4.8rem] items-center gap-2">
-      <div className="flex items-center justify-between gap-1">
-        <span className="text-xs font-medium text-slate-700">{label}</span>
-        {onStandChange !== undefined && (
-          <label
-            title="◎起立マーク"
-            className="flex cursor-pointer items-center gap-0.5 text-[11px] text-slate-500"
-          >
-            <input
-              type="checkbox"
-              checked={Boolean(stand)}
-              onChange={(e) => onStandChange(e.target.checked)}
-              className="accent-indigo-600"
-            />
-            ◎
-          </label>
-        )}
-      </div>
-      <PlainInput value={value} onChange={onChange} />
-      <PlainInput
-        value={leader}
-        onChange={onLeaderChange}
-        className="text-center text-xs"
-      />
     </div>
   )
 }

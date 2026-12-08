@@ -94,6 +94,15 @@ export interface CustomWorshipItem {
   stand: boolean
 }
 
+export interface WorshipOrderItem {
+  id: string
+  label: string
+  content: string
+  leader: string
+  stand: boolean
+  subLine?: string
+}
+
 export interface ServiceTitleStyle {
   scaleX: number
   letterSpacingEm: number
@@ -152,6 +161,7 @@ export interface Page1Data {
   postludeLeader: string
   specialToggles: SpecialOrderToggles
   customItems: CustomWorshipItem[]
+  orderItems?: WorshipOrderItem[]
   preacher: string
   presider: string
   organist: string

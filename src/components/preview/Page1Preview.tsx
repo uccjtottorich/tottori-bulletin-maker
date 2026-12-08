@@ -18,7 +18,10 @@ import {
   formatIssueNumber,
   formatWorshipNumerals,
 } from '../../utils/textSanitize'
-import { buildOrderOfWorshipRows } from '../../utils/worshipOrder'
+import {
+  buildOrderOfWorshipRows,
+  hasCommunionOrderItem,
+} from '../../utils/worshipOrder'
 
 interface Page1PreviewProps {
   doc: BulletinDocument
@@ -86,8 +89,8 @@ function RoleCell({ role }: { role: string }) {
 
 export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
   const { churchHeader, page1, issueNumber, date } = doc
-  const { specialToggles } = page1
   const leaderStyle = page1.leaderLineStyle ?? 'none'
+  const showCommunionServers = hasCommunionOrderItem(page1)
   const interactive = Boolean(onSelectSection)
 
   const selectProps = (sectionId: EditorSectionId, label: string) =>
@@ -406,7 +409,7 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
             </span>
             <span>奏楽者：{page1.organist}</span>
           </div>
-          {specialToggles.communion.enabled && (
+          {showCommunionServers && (
             <div className="flex items-baseline">
               <JustifiedLabel text="配餐" className="w-[3.4em] shrink-0" />
               <span>：{page1.communionServers || '（未入力）'}</span>

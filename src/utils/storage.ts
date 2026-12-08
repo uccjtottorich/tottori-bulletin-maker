@@ -7,6 +7,8 @@ import type {
   Page1Data,
   PageKey,
   SpecialOfferingEntry,
+  SpecialOrderToggles,
+  WorshipOrderItem,
 } from '../types/bulletin'
 import {
   createFactorySamplePreset,
@@ -21,7 +23,12 @@ import {
   LONG_LABEL_BOUNDS,
   ZERO_BLOCK_OFFSETS,
 } from './autoFit'
-import { getLongOrderLabelItems } from './worshipOrder'
+import {
+  buildLegacyOrderItems,
+  getLongOrderLabelItems,
+  insertOrderItemAt,
+  syncPage1FromOrderItems,
+} from './worshipOrder'
 
 export const SESSION_DRAFT_STORAGE_KEY = 'tottori-bulletin-session:draft:v1'
 
@@ -95,10 +102,84 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
     longLabelScaleX: rawLegacyScaleX,
     longLabelLetterSpacingEm: rawLegacyLsEm,
     longLabelOverrides: rawLongLabelOverrides,
+    specialOrders: rawLegacySpecialOrders,
+    orderItems: rawOrderItems,
     ...restRawPage1
-  } = raw.page1 ?? {}
+  } = (raw.page1 ?? {}) as Partial<Page1Data> & {
+    specialOrders?: unknown
+  }
 
-  const draftPage1: Page1Data = {
+  const mergedSpecialToggles: SpecialOrderToggles = {
+    ...base.page1.specialToggles,
+    ...(raw.page1?.specialToggles ?? {}),
+  }
+
+  const legacySpecialOrderArrayItems: WorshipOrderItem[] = []
+  if (rawLegacySpecialOrders && !raw.page1?.specialToggles) {
+    if (Array.isArray(rawLegacySpecialOrders)) {
+      rawLegacySpecialOrders.forEach((entry, idx) => {
+        if (!entry || typeof entry !== 'object') return
+        const rec = entry as {
+          id?: unknown
+          label?: unknown
+          content?: unknown
+          leader?: unknown
+          stand?: unknown
+          enabled?: unknown
+        }
+        if (rec.enabled === false) return
+        const label = typeof rec.label === 'string' ? rec.label : ''
+        if (!label.trim()) return
+        legacySpecialOrderArrayItems.push({
+          id:
+            typeof rec.id === 'string' && rec.id
+              ? rec.id
+              : `special-legacy-${idx}`,
+          label,
+          content: typeof rec.content === 'string' ? rec.content : '',
+          leader: typeof rec.leader === 'string' ? rec.leader : '',
+          stand: Boolean(rec.stand),
+        })
+      })
+    } else if (typeof rawLegacySpecialOrders === 'object') {
+      const rec = rawLegacySpecialOrders as Record<string, unknown>
+      for (const key of Object.keys(
+        mergedSpecialToggles,
+      ) as Array<keyof SpecialOrderToggles>) {
+        const val = rec[key]
+        if (typeof val === 'boolean') {
+          mergedSpecialToggles[key] = {
+            ...mergedSpecialToggles[key],
+            enabled: val,
+          }
+        } else if (val && typeof val === 'object') {
+          const obj = val as {
+            enabled?: unknown
+            content?: unknown
+            leader?: unknown
+            stand?: unknown
+          }
+          mergedSpecialToggles[key] = {
+            enabled: Boolean(obj.enabled),
+            content:
+              typeof obj.content === 'string'
+                ? obj.content
+                : mergedSpecialToggles[key].content,
+            leader:
+              typeof obj.leader === 'string'
+                ? obj.leader
+                : mergedSpecialToggles[key].leader,
+            stand:
+              typeof obj.stand === 'boolean'
+                ? obj.stand
+                : mergedSpecialToggles[key].stand,
+          }
+        }
+      }
+    }
+  }
+
+  const baseDraftPage1: Page1Data = {
     ...base.page1,
     ...restRawPage1,
     serviceTitleStyle: mergeServiceTitleStyle(
@@ -116,10 +197,7 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
         ? raw.page1.leaderLineStyle
         : 'none',
     longLabelOverrides: {},
-    specialToggles: {
-      ...base.page1.specialToggles,
-      ...(raw.page1?.specialToggles ?? {}),
-    },
+    specialToggles: mergedSpecialToggles,
     customItems: Array.isArray(raw.page1?.customItems)
       ? raw.page1.customItems
       : base.page1.customItems,
@@ -127,6 +205,42 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
       typeof raw.page1?.communionDuty === 'string'
         ? raw.page1.communionDuty
         : '',
+  }
+
+  let draftPage1: Page1Data
+  if (Array.isArray(rawOrderItems)) {
+    const sanitizedOrderItems: WorshipOrderItem[] = rawOrderItems.map(
+      (item, idx) => {
+        const rec = (item ?? {}) as Partial<WorshipOrderItem>
+        return {
+          id:
+            typeof rec.id === 'string' && rec.id
+              ? rec.id
+              : `order-restored-${idx}`,
+          label: typeof rec.label === 'string' ? rec.label : '',
+          content: typeof rec.content === 'string' ? rec.content : '',
+          leader: typeof rec.leader === 'string' ? rec.leader : '',
+          stand: Boolean(rec.stand),
+          ...(typeof rec.subLine === 'string' ? { subLine: rec.subLine } : {}),
+        }
+      },
+    )
+    draftPage1 = syncPage1FromOrderItems(baseDraftPage1, sanitizedOrderItems)
+  } else {
+    let legacyItems = buildLegacyOrderItems(baseDraftPage1)
+    if (legacySpecialOrderArrayItems.length > 0) {
+      for (const item of legacySpecialOrderArrayItems) {
+        const offeringIdx = legacyItems.findIndex((it) => it.id === 'offering')
+        const insertAt = offeringIdx !== -1 ? offeringIdx : legacyItems.length
+        legacyItems = insertOrderItemAt(legacyItems, insertAt, item)
+      }
+      draftPage1 = syncPage1FromOrderItems(baseDraftPage1, legacyItems)
+    } else {
+      draftPage1 = {
+        ...baseDraftPage1,
+        orderItems: legacyItems,
+      }
+    }
   }
 
   const resolvedLongLabelOverrides: Record<string, LongLabelStyle> = {}

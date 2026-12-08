@@ -17,6 +17,7 @@ import {
   loadCustomDefaults,
 } from './customDefaults'
 import { formatJapaneseDate, formatWorshipNumerals } from './textSanitize'
+import { isCommunionOrderItem } from './worshipOrder'
 
 export function addDaysIso(isoDate: string, days: number): string {
   const match = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/)
@@ -382,6 +383,46 @@ export function carryOverToNextWeek(
         },
       },
       customItems: [],
+      orderItems: Array.isArray(doc.page1.orderItems)
+        ? doc.page1.orderItems
+            .filter(
+              (item) =>
+                !item.id.startsWith('special-') &&
+                !item.id.startsWith('custom-') &&
+                !isCommunionOrderItem(item),
+            )
+            .map((item) => {
+              switch (item.id) {
+                case 'call':
+                  return {
+                    ...item,
+                    content: nextWeek.callToWorship.trim() || item.content,
+                  }
+                case 'open-hymn':
+                  return { ...item, content: parsedHymns.openingHymn }
+                case 'psalm':
+                  return {
+                    ...item,
+                    content: nextWeek.responsivePsalm.trim() || item.content,
+                  }
+                case 'scripture':
+                  return {
+                    ...item,
+                    content: nextWeek.scripture.trim() || item.content,
+                  }
+                case 'sermon-hymn':
+                  return { ...item, content: parsedHymns.sermonHymn }
+                case 'sermon':
+                  return { ...item, content: nextWeek.sermonTitle }
+                case 'response-hymn':
+                  return { ...item, content: parsedHymns.responseHymn }
+                case 'sending':
+                  return { ...item, content: parsedHymns.sendingHymn }
+                default:
+                  return { ...item }
+              }
+            })
+        : undefined,
       preacher: nextWeek.preacher,
       presider: nextWeek.presider,
       organist: nextWeek.organist,
