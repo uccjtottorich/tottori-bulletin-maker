@@ -477,7 +477,10 @@ export function measurePageElements(
   contentFlowEl: HTMLElement,
 ): PageMeasurement {
   const availableHeight = contentBoxEl.clientHeight
-  const usedHeight = contentFlowEl.offsetHeight
+  const usedHeight = Math.max(
+    contentFlowEl.offsetHeight,
+    contentFlowEl.scrollHeight,
+  )
   const overflowPx = Math.max(0, usedHeight - availableHeight)
   const occupancy = availableHeight > 0 ? usedHeight / availableHeight : 0
 

@@ -600,11 +600,57 @@ export function Page1Editor({
                     responseHymn: formatWorshipNumerals(
                       prev.page1.responseHymn,
                     ),
+                    offeringContent: formatWorshipNumerals(
+                      prev.page1.offeringContent,
+                    ),
                     sendingHymn: formatWorshipNumerals(prev.page1.sendingHymn),
+                    specialToggles: {
+                      anthem: {
+                        ...prev.page1.specialToggles.anthem,
+                        content: formatWorshipNumerals(
+                          prev.page1.specialToggles.anthem.content,
+                        ),
+                      },
+                      communion: {
+                        ...prev.page1.specialToggles.communion,
+                        content: formatWorshipNumerals(
+                          prev.page1.specialToggles.communion.content,
+                        ),
+                      },
+                      birthdayBlessing: {
+                        ...prev.page1.specialToggles.birthdayBlessing,
+                        content: formatWorshipNumerals(
+                          prev.page1.specialToggles.birthdayBlessing.content,
+                        ),
+                      },
+                      elderBlessing: {
+                        ...prev.page1.specialToggles.elderBlessing,
+                        content: formatWorshipNumerals(
+                          prev.page1.specialToggles.elderBlessing.content,
+                        ),
+                      },
+                      childBlessing: {
+                        ...prev.page1.specialToggles.childBlessing,
+                        content: formatWorshipNumerals(
+                          prev.page1.specialToggles.childBlessing.content,
+                        ),
+                      },
+                      bereavedIntro: {
+                        ...prev.page1.specialToggles.bereavedIntro,
+                        content: formatWorshipNumerals(
+                          prev.page1.specialToggles.bereavedIntro.content,
+                        ),
+                      },
+                    },
+                    customItems: prev.page1.customItems.map((item) => ({
+                      ...item,
+                      label: formatWorshipNumerals(item.label),
+                      content: formatWorshipNumerals(item.content),
+                    })),
                   },
                 }))
               }
-              title="数字を全角（p.XX のみ半角）に整形"
+              title="数字・英字を全角（ｐ.XX のページ数字のみ半角）に整形"
               className="cursor-pointer rounded-md border border-slate-300 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100"
             >
               数字表記を整える

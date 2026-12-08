@@ -1,5 +1,5 @@
-import { render } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { cleanup, render, within } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
 import { Page1Preview } from '../components/preview/Page1Preview'
 import { Page2Preview } from '../components/preview/Page2Preview'
 import { Page3Preview } from '../components/preview/Page3Preview'
@@ -7,12 +7,24 @@ import { Page4Preview } from '../components/preview/Page4Preview'
 import { PrintSheets } from '../components/preview/PrintSheets'
 import { createFactorySamplePreset } from '../data/samplePreset'
 import {
+  computeAutoFit,
+  DEFAULT_DENSITY_BY_PAGE,
+  measurePageElements,
+} from '../utils/autoFit'
+import {
   BULLETIN_FONT_BOLD_STACK,
   BULLETIN_FONT_REGULAR_STACK,
   getFontOption,
 } from '../utils/fonts'
+import {
+  formatFullwidthJapaneseDate,
+  formatWorshipNumerals,
+} from '../utils/textSanitize'
 
 describe('UD デジタル 教科書体 N-R / N-B 構成とプレビュー・印刷タイポグラフィ', () => {
+  afterEach(() => {
+    cleanup()
+  })
   it('標準フォント設定が UD デジタル 教科書体 N-R / N-B（日本語・英語・PostScript名）を最優先とし、Klee One を含まない', () => {
     const def = getFontOption('ud-kyokasho')
     expect(def.useSeparateBoldFace).toBe(true)
@@ -49,7 +61,9 @@ describe('UD デジタル 教科書体 N-R / N-B 構成とプレビュー・印�
     const denomEl = p1.getByText('日本基督教団')
     const churchEl = p1.getByText('架空テスト教会')
     const orderTitleEl = p1.getByText('礼拝式順')
-    const bulletinTitleEl = p1.getByText('週報')
+    const bulletinTitleEl = p1.container.querySelector(
+      '.bulletin-title-gyosho',
+    ) as HTMLElement | null
 
     expect(denomEl.className).toContain('bulletin-bold')
     expect(denomEl.className).toContain('font-bold')
@@ -57,8 +71,11 @@ describe('UD デジタル 教科書体 N-R / N-B 構成とプレビュー・印�
     expect(churchEl.className).toContain('font-bold')
     expect(orderTitleEl.className).toContain('bulletin-bold')
     expect(orderTitleEl.className).toContain('font-bold')
-    expect(bulletinTitleEl.className).toContain('bulletin-title-gyosho')
-    expect(bulletinTitleEl.className).not.toContain('bulletin-bold')
+    expect(bulletinTitleEl).not.toBeNull()
+    expect(bulletinTitleEl?.textContent).toBe('週　　報')
+    expect(bulletinTitleEl?.className).toContain('bulletin-title-gyosho')
+    expect(bulletinTitleEl?.className).toContain('text-[2.65em]')
+    expect(bulletinTitleEl?.className).not.toContain('bulletin-bold')
 
     const p2 = render(<Page2Preview doc={doc} />)
     for (const heading of [
@@ -156,5 +173,134 @@ describe('UD デジタル 教科書体 N-R / N-B 構成とプレビュー・印�
     expect(indexCss).toContain('.print-only .a5-page .bulletin-bold')
     expect(indexCss).toContain('.bulletin-title-gyosho')
     expect(indexCss).toContain('"HGP行書体"')
+    expect(indexCss).toContain('font-weight: 700;')
+    expect(indexCss).toContain('-webkit-text-stroke: 0.35px currentColor;')
+    expect(indexCss).toContain('paint-order: stroke fill;')
+    expect(indexCss).toContain('-webkit-text-stroke: 0.35px currentColor !important;')
+    expect(indexCss).toContain('paint-order: stroke fill !important;')
+    expect(indexCss).toContain('.bulletin-order-heading-row')
+    expect(indexCss).toContain(
+      'padding-top: calc(1em * var(--block-lh-orderOfWorship, var(--page-line-height, 1.32)) * 0.92);',
+    )
+  })
+
+  it('1面右上の主日日付が全角数字で整形・描画される（画面・印刷双方）', () => {
+    expect(formatFullwidthJapaneseDate('2026-12-13')).toBe(
+      '２０２６年１２月１３日',
+    )
+    expect(formatFullwidthJapaneseDate('2026-04-05')).toBe(
+      '２０２６年４月５日',
+    )
+
+    const doc = createFactorySamplePreset()
+    doc.date = '2026-12-13'
+
+    const p1 = render(<Page1Preview doc={doc} />)
+    expect(
+      within(p1.container).getByText('２０２６年１２月１３日'),
+    ).toBeTruthy()
+
+    const printView = render(<PrintSheets doc={doc} />)
+    expect(
+      within(printView.container).getByText('２０２６年１２月１３日'),
+    ).toBeTruthy()
+    expect(
+      printView.container.querySelector('.bulletin-title-gyosho')?.textContent,
+    ).toBe('週　　報')
+  })
+
+  it('礼拝式順の半角英字・数字が全角化され、ページ番号の数字のみ半角を維持する', () => {
+    expect(formatWorshipNumerals('讃93-5-A')).toBe('讃９３-５-Ａ')
+    expect(formatWorshipNumerals('讃９３-4-A')).toBe('讃９３-４-Ａ')
+    expect(formatWorshipNumerals('イザヤ書55：1〜11（旧約p.1474）')).toBe(
+      'イザヤ書５５：１〜１１（旧約ｐ.1474）',
+    )
+    expect(formatWorshipNumerals('19：8〜11（讃美歌後部 p.21）')).toBe(
+      '１９：８〜１１（讃美歌後部 ｐ.21）',
+    )
+    // Idempotency
+    expect(
+      formatWorshipNumerals(formatWorshipNumerals('讃93-5-A（旧約p.1474）')),
+    ).toBe('讃９３-５-Ａ（旧約ｐ.1474）')
+
+    const doc = createFactorySamplePreset()
+    doc.page1.lordsPrayer = '讃93-5-A'
+    doc.page1.apostlesCreed = '讃９３-4-A'
+    doc.page1.scripture = 'ゼファニヤ3：14〜18（旧約p.1474）'
+
+    const p1 = render(<Page1Preview doc={doc} />)
+    expect(within(p1.container).getByText('讃９３-５-Ａ')).toBeTruthy()
+    expect(within(p1.container).getByText('讃９３-４-Ａ')).toBeTruthy()
+    expect(
+      within(p1.container).getByText(
+        'ゼファニヤ３：１４〜１８（旧約ｐ.1474）',
+      ),
+    ).toBeTruthy()
+
+    const printView = render(<PrintSheets doc={doc} />)
+    const printPage1 = printView.container.querySelector(
+      '[data-page="page1"]',
+    ) as HTMLElement
+    expect(within(printPage1).getByText('讃９３-５-Ａ')).toBeTruthy()
+    expect(within(printPage1).getByText('讃９３-４-Ａ')).toBeTruthy()
+    expect(
+      within(printPage1).getByText(
+        'ゼファニヤ３：１４〜１８（旧約ｐ.1474）',
+      ),
+    ).toBeTruthy()
+  })
+
+  it('1面「礼拝式順」見出し行に上部余白クラスが適用され、Auto-Fit が scrollHeight を含めて収まり調整を行う', () => {
+    const doc = createFactorySamplePreset()
+    const p1 = render(<Page1Preview doc={doc} />)
+    const orderHeadingRow = p1
+      .getByText('礼拝式順')
+      .closest('.bulletin-order-heading-row')
+    expect(orderHeadingRow).not.toBeNull()
+
+    const pageEl = document.createElement('div')
+    const boxEl = document.createElement('div')
+    const flowEl = document.createElement('div')
+
+    Object.defineProperty(boxEl, 'clientHeight', {
+      configurable: true,
+      value: 740,
+    })
+    Object.defineProperty(flowEl, 'offsetHeight', {
+      configurable: true,
+      get: () => 730,
+    })
+    Object.defineProperty(flowEl, 'scrollHeight', {
+      configurable: true,
+      get: () => {
+        const fontPt = parseFloat(
+          pageEl.style.getPropertyValue('--block-font-orderOfWorship') || '11',
+        )
+        const lh = parseFloat(
+          pageEl.style.getPropertyValue('--block-lh-orderOfWorship') || '1.32',
+        )
+        const secPt = parseFloat(
+          pageEl.style.getPropertyValue('--block-sgap-orderOfWorship') || '5',
+        )
+        // Simulate Page 1 overflowing at default 11pt/1.32/5pt due to added top padding,
+        // and shrinking under 738px once density tightens.
+        return Math.round(fontPt * 44 + lh * 155 + secPt * 14)
+      },
+    })
+
+    const initialMeas = measurePageElements(boxEl, flowEl)
+    expect(initialMeas.usedHeight).toBe(Math.round(11 * 44 + 1.32 * 155 + 5 * 14))
+    expect(initialMeas.isOverflowing).toBe(true)
+
+    const result = computeAutoFit(
+      'page1',
+      pageEl,
+      boxEl,
+      flowEl,
+      DEFAULT_DENSITY_BY_PAGE.page1,
+    )
+    expect(result.status).toBe('fitted')
+    expect(result.measurement.isOverflowing).toBe(false)
+    expect(result.measurement.usedHeight).toBeLessThanOrEqual(738)
   })
 })

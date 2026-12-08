@@ -164,7 +164,7 @@ export function Page4Editor({
                   },
                 }))
               }
-              title="数字を全角（p.XX のみ半角）に整形"
+              title="数字・英字を全角（ｐ.XX のページ数字のみ半角）に整形"
               className="cursor-pointer rounded-md border border-slate-300 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100"
             >
               数字表記を整える

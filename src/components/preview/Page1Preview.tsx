@@ -14,9 +14,8 @@ import {
   getServiceTitleInlineStyle,
 } from '../../utils/autoFit'
 import {
-  formatFigureSpaceDate,
+  formatFullwidthJapaneseDate,
   formatIssueNumber,
-  formatJapaneseDate,
   formatWorshipNumerals,
 } from '../../utils/textSanitize'
 import { buildOrderOfWorshipRows } from '../../utils/worshipOrder'
@@ -152,14 +151,14 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
             {...selectProps('p1-issue', '号数・日付・礼拝名')}
           >
             <div className="w-full border-b-[0.75px] border-neutral-500 pb-0.5 text-right text-[0.94em] tracking-[0.06em]">
-              {formatFigureSpaceDate(formatJapaneseDate(date))}
+              {formatFullwidthJapaneseDate(date)}
             </div>
 
-            <div className="mt-1.5 flex w-full items-baseline justify-start gap-3 pl-[0.5em]">
-              <span className="bulletin-title-gyosho text-[2.25em] leading-none tracking-[0.42em]">
-                週報
+            <div className="mt-1.5 flex w-full items-baseline justify-start gap-3 pl-[0.35em]">
+              <span className="bulletin-title-gyosho whitespace-nowrap text-[2.65em] leading-none">
+                週　　報
               </span>
-              <span className="text-[0.95em] tracking-[0.06em]">
+              <span className="shrink-0 whitespace-nowrap text-[0.95em] tracking-[0.06em]">
                 No.{formatIssueNumber(issueNumber)}
               </span>
             </div>
@@ -207,7 +206,7 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
           {...selectProps('p1-order', '礼拝式順')}
         >
           {renderBadge('礼拝式順')}
-          <div className="flex items-baseline justify-between pl-[4.8em] text-left">
+          <div className="bulletin-order-heading-row flex items-baseline justify-between pl-[4.8em] text-left">
             <span
               className="bulletin-bold font-bold tracking-[0.26em]"
               style={{ fontSize: 'calc(1em * 15 / 11)' }}
@@ -237,7 +236,9 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
             style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.42)' }}
           >
             {rows.map((row) => {
-              const cleanLabel = cleanWorshipLabel(row.label)
+              const cleanLabel = formatWorshipNumerals(
+                cleanWorshipLabel(row.label),
+              )
               const charCount = Array.from(cleanLabel).length
               const hasContent = row.content.trim().length > 0
               const hasLeader = row.leader.trim().length > 0
@@ -364,7 +365,7 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
                     <div className="flex items-baseline">
                       <div className="w-[7.8em] shrink-0" aria-hidden="true" />
                       <div className="min-w-0 flex-1 text-left">
-                        {row.subLine}
+                        {formatWorshipNumerals(row.subLine)}
                       </div>
                     </div>
                   )}

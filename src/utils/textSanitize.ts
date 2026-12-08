@@ -55,6 +55,13 @@ export function formatJapaneseDate(isoDate: string): string {
   return `${year}年${month}月${day}日`
 }
 
+/**
+ * 1面表紙右上向けに主日日付（例: 2026年12月13日）の半角数字を全角数字（２０２６年１２月１３日）へ変換する。
+ */
+export function formatFullwidthJapaneseDate(isoDate: string): string {
+  return toFullwidthDigits(formatJapaneseDate(isoDate))
+}
+
 export const FIGURE_SPACE = '\u2007'
 
 /**
@@ -85,6 +92,9 @@ export function formatAnniversaryDay(day: string): string {
 
 const toFullwidthDigits = (s: string) =>
   s.replace(/[0-9]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0xfee0))
+
+const toFullwidthLetters = (s: string) =>
+  s.replace(/[A-Za-z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0xfee0))
 
 const toHalfwidthDigits = (s: string) =>
   s.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
@@ -191,24 +201,25 @@ export function formatMeetingTime(raw: string): string {
 }
 
 /**
- * Formats numbers in Order of Worship and Next-Week Preview:
- * - Converts general digits (0-9) and time/chapter colons (:) to fullwidth.
- * - Keeps page numbers after "p." / "pp." (e.g. p.1474, p.21) halfwidth.
+ * Formats numbers and ASCII letters in Order of Worship and Next-Week Preview:
+ * - Converts general digits (0-9), ASCII letters (A-Z, a-z), and time/chapter colons (:) to fullwidth.
+ * - Keeps page numbers after "p." / "pp." (e.g. ｐ.1474, ｐ.21) halfwidth while fullwidthing "p"/"pp".
  */
 export function formatWorshipNumerals(text: string): string {
   if (!text) return text
   return text.replace(
-    /([pPｐＰ]{1,2}[.．]\s*[0-9０-９]+)|([0-9０-９]+):([0-9０-９]+)|([0-9]+)/g,
+    /(?<![A-Za-zＡ-Ｚａ-ｚ])([pPｐＰ]{1,2}[.．]\s*[0-9０-９]+)|([0-9０-９]+):([0-9０-９]+)|([0-9]+)|([A-Za-z]+)/g,
     (
       match,
       pageRef: string | undefined,
       leftNum: string | undefined,
       rightNum: string | undefined,
       plainDigits: string | undefined,
+      asciiLetters: string | undefined,
     ) => {
       if (pageRef) {
         return toHalfwidthDigits(
-          pageRef.replace(/[ｐＰ]/g, 'p').replace(/．/g, '.'),
+          toFullwidthLetters(pageRef).replace(/．/g, '.'),
         )
       }
       if (leftNum !== undefined && rightNum !== undefined) {
@@ -216,6 +227,9 @@ export function formatWorshipNumerals(text: string): string {
       }
       if (plainDigits !== undefined) {
         return toFullwidthDigits(plainDigits)
+      }
+      if (asciiLetters !== undefined) {
+        return toFullwidthLetters(asciiLetters)
       }
       return match
     },

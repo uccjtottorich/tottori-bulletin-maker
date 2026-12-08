@@ -50,11 +50,16 @@
   font-synthesis: none;
 }
 
-/* Dedicated brush-script font exclusively for the main "週報" title */
+/* Dedicated brush-script font exclusively for the main "週　　報" title */
 .a5-page .bulletin-title-gyosho {
   font-family: "HGP行書体", "HGP Gyoshotai", "HG行書体", "HG Gyoshotai", "DFGyoSho-W7", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif !important;
-  font-weight: 400;
-  font-synthesis: none;
+  font-weight: 700;
+  -webkit-text-stroke: 0.35px currentColor;
+  paint-order: stroke fill;
+}
+
+.bulletin-order-heading-row {
+  padding-top: calc(1em * var(--block-lh-orderOfWorship, var(--page-line-height, 1.32)) * 0.92);
 }
 
 .bulletin-section-badge {
@@ -172,8 +177,9 @@
 
   .print-only .a5-page .bulletin-title-gyosho {
     font-family: "HGP行書体", "HGP Gyoshotai", "HG行書体", "HG Gyoshotai", "DFGyoSho-W7", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif !important;
-    font-weight: 400 !important;
-    font-synthesis: none !important;
+    font-weight: 700 !important;
+    -webkit-text-stroke: 0.35px currentColor !important;
+    paint-order: stroke fill !important;
   }
 
   .preview-interactive-block {
