@@ -184,9 +184,11 @@ describe('個人情報の永続保存防止・UI設定分離・共有PCモード
     )
   })
 
-  it('標準フォント設定がセルフホスト Klee One を最優先に指定している', () => {
+  it('標準フォント設定が macOS 游教科書体 (YuKyokasho) を最優先に指定している', () => {
     const def = getFontOption('ud-kyokasho')
-    expect(def.cssFamily.trimStart().startsWith("'Klee One'")).toBe(true)
-    expect(def.cssBoldFamily.trimStart().startsWith("'Klee One'")).toBe(true)
+    expect(def.cssFamily.trimStart().startsWith("'YuKyokasho'")).toBe(true)
+    expect(def.cssBoldFamily.trimStart().startsWith("'YuKyokasho'")).toBe(true)
+    expect(def.cssFamily).toContain('游教科書体')
+    expect(def.cssFamily).not.toContain('Klee One')
   })
 })

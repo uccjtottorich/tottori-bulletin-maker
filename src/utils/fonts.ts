@@ -12,12 +12,12 @@ export interface FontOption {
 export const FONT_OPTIONS: FontOption[] = [
   {
     key: 'ud-kyokasho',
-    label: 'Klee One（標準・OS共通同梱）',
-    description: 'macOS・Windows共通のアプリ同梱フォント（Regular 400 / SemiBold 600）',
+    label: '游教科書体 / UD デジタル 教科書体（標準）',
+    description: 'macOS 游教科書体（YuKyokasho）・UD デジタル 教科書体優先',
     cssFamily:
-      "'Klee One', \"UD デジタル 教科書体 N-R\", \"UD Digi Kyokasho N-R\", \"UD デジタル 教科書体 NK-R\", \"UD Digi Kyokasho NK-R\", \"BIZ UDPGothic\", \"Hiragino Maru Gothic ProN\", \"Yu Gothic\", sans-serif",
+      "'YuKyokasho', '游教科書体', 'YuKyokasho Yoko', '游教科書体 横用', \"UD デジタル 教科書体 N-R\", \"UD Digi Kyokasho N-R\", \"UD デジタル 教科書体 NK-R\", \"UD Digi Kyokasho NK-R\", \"Hiragino Maru Gothic ProN\", \"Yu Gothic\", sans-serif",
     cssBoldFamily:
-      "'Klee One', \"UD デジタル 教科書体 N-B\", \"UD Digi Kyokasho N-B\", \"UD デジタル 教科書体 NK-B\", \"UD Digi Kyokasho NK-B\", \"UD デジタル 教科書体 N-R\", \"UD Digi Kyokasho N-R\", \"UD デジタル 教科書体 NK-R\", \"UD Digi Kyokasho NK-R\", \"BIZ UDPGothic\", \"Hiragino Maru Gothic ProN\", \"Yu Gothic\", sans-serif",
+      "'YuKyokasho', '游教科書体', 'YuKyokasho Yoko', '游教科書体 横用', \"UD デジタル 教科書体 N-B\", \"UD Digi Kyokasho N-B\", \"UD デジタル 教科書体 NK-B\", \"UD Digi Kyokasho NK-B\", \"UD デジタル 教科書体 N-R\", \"UD Digi Kyokasho N-R\", \"UD デジタル 教科書体 NK-R\", \"UD Digi Kyokasho NK-R\", \"Hiragino Maru Gothic ProN\", \"Yu Gothic\", sans-serif",
     useSeparateBoldFace: true,
   },
   {

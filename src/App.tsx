@@ -217,25 +217,9 @@ export function App() {
     }
   }, [doc.date])
 
-  const handlePrint = useCallback(async () => {
+  const handlePrint = useCallback(() => {
     document.title = getBulletinPrintTitle({ date: doc.date })
     try {
-      const fontSet = typeof document !== 'undefined' ? document.fonts : undefined
-      if (fontSet) {
-        const loadTask = Promise.all([
-          typeof fontSet.load === 'function'
-            ? fontSet.load("400 11pt 'Klee One'").catch(() => [])
-            : Promise.resolve([]),
-          typeof fontSet.load === 'function'
-            ? fontSet.load("600 11pt 'Klee One'").catch(() => [])
-            : Promise.resolve([]),
-          fontSet.ready.catch(() => undefined),
-        ])
-        await Promise.race([
-          loadTask,
-          new Promise<void>((resolve) => window.setTimeout(resolve, 1500)),
-        ])
-      }
       window.print()
     } catch {
       document.title = DEFAULT_DOCUMENT_TITLE

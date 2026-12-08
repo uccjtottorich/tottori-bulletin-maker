@@ -26,7 +26,7 @@ interface Page2PreviewProps {
 export function SectionBadge({ title }: { title: string }) {
   return (
     <div className="bulletin-section-badge-wrap">
-      <h2 className="bulletin-section-badge bulletin-bold font-semibold m-0">
+      <h2 className="bulletin-section-badge bulletin-bold font-bold m-0">
         {title}
       </h2>
     </div>
@@ -158,7 +158,7 @@ export function NoticeList({ notices }: { notices: NoticeItem[] }) {
             )}
             <div className="min-w-0 flex-1">
               {hasTitleRow && (
-                <div className="bulletin-bold font-semibold flex items-baseline justify-between gap-2">
+                <div className="bulletin-bold font-bold flex items-baseline justify-between gap-2">
                   <span>{formatFigureSpaceText(notice.title)}</span>
                   {trimmedTag && (
                     <span
