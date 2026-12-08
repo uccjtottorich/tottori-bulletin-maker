@@ -27,18 +27,31 @@ import { createSamplePreset } from './data/samplePreset'
 import { useWorkspaceFolder } from './hooks/useWorkspaceFolder'
 import type {
   BulletinDocument,
+  CustomDefaultsStore,
+  CustomLayoutDefault,
   EditorSectionId,
   FontFamilyKey,
+  LeaderLineStyle,
+  LongLabelStyle,
   PageDensitySettings,
   PageKey,
   PageMeasurement,
   PreviewMode,
+  ServiceTitleStyle,
+  ServiceTitleStyleKey,
 } from './types/bulletin'
-import {
-  cloneDefaultServiceTitleStyle,
-  computeAutoFit,
-} from './utils/autoFit'
+import { computeAutoFit, isLongLabelStyleModified } from './utils/autoFit'
 import { carryOverToNextWeek } from './utils/carryOver'
+import {
+  clearCustomDefaults,
+  getBlockDefaultId,
+  getEffectiveLeaderLineDefault,
+  getEffectiveServiceTitleDefault,
+  hasAnyCustomDefaults,
+  loadCustomDefaults,
+  saveCustomDefaults,
+} from './utils/customDefaults'
+import { getLongOrderLabelItems } from './utils/worshipOrder'
 import {
   applyMasterDataToBulletin,
   detectAndParseExcelFile,
@@ -123,6 +136,9 @@ export function App() {
   )
   const [masterData, setMasterData] = useState<MasterDataCache>(() =>
     loadMasterDataCache(),
+  )
+  const [customDefaults, setCustomDefaults] = useState<CustomDefaultsStore>(() =>
+    loadCustomDefaults(),
   )
   const [highlightedSection, setHighlightedSection] =
     useState<EditorSectionId | null>(null)
@@ -225,6 +241,101 @@ export function App() {
     [],
   )
 
+  const updateCustomDefaults = useCallback(
+    (updater: (prev: CustomDefaultsStore) => CustomDefaultsStore) => {
+      setCustomDefaults((prev) => {
+        const next = updater(prev)
+        saveCustomDefaults(next)
+        return next
+      })
+    },
+    [],
+  )
+
+  const handleSavePageDefault = useCallback(
+    (pageKey: PageKey, layout: CustomLayoutDefault) => {
+      updateCustomDefaults((prev) => ({
+        ...prev,
+        pages: {
+          ...(prev.pages ?? {}),
+          [pageKey]: { ...layout },
+        },
+      }))
+    },
+    [updateCustomDefaults],
+  )
+
+  const handleSaveBlockDefault = useCallback(
+    (pageKey: PageKey, blockKey: string, layout: CustomLayoutDefault) => {
+      const id = getBlockDefaultId(pageKey, blockKey)
+      updateCustomDefaults((prev) => ({
+        ...prev,
+        blocks: {
+          ...(prev.blocks ?? {}),
+          [id]: { ...layout },
+        },
+      }))
+    },
+    [updateCustomDefaults],
+  )
+
+  const handleSaveServiceTitleStyleDefault = useCallback(
+    (key: ServiceTitleStyleKey, style: ServiceTitleStyle) => {
+      updateCustomDefaults((prev) => ({
+        ...prev,
+        serviceTitleStyles: {
+          ...(prev.serviceTitleStyles ?? {}),
+          [key]: { ...style },
+        },
+      }))
+    },
+    [updateCustomDefaults],
+  )
+
+  const handleSaveLeaderLineDefault = useCallback(
+    (style: LeaderLineStyle) => {
+      updateCustomDefaults((prev) => ({
+        ...prev,
+        leaderLineStyle: style,
+      }))
+    },
+    [updateCustomDefaults],
+  )
+
+  const handleSaveLongLabelDefault = useCallback(
+    (rowKey: string, style: LongLabelStyle) => {
+      updateCustomDefaults((prev) => ({
+        ...prev,
+        longLabelOverrides: {
+          ...(prev.longLabelOverrides ?? {}),
+          [rowKey]: { ...style },
+        },
+      }))
+    },
+    [updateCustomDefaults],
+  )
+
+  const handleSaveOfferingLongLabelDefault = useCallback(
+    (style: LongLabelStyle) => {
+      updateCustomDefaults((prev) => ({
+        ...prev,
+        offeringLongLabel: { ...style },
+      }))
+    },
+    [updateCustomDefaults],
+  )
+
+  const handleResetCustomDefaults = useCallback(() => {
+    if (
+      window.confirm(
+        '保存されている微調整のデフォルト基準値をすべて工場出荷時の初期値に戻しますか？',
+      )
+    ) {
+      setCustomDefaults(clearCustomDefaults())
+      showToast('微調整の基準値を初期値に戻しました')
+    }
+  }, [showToast])
+
   const handleAutoFit = useCallback(
     (pageKey: PageKey) => {
       const refs = pageRefs.current[pageKey]
@@ -238,6 +349,7 @@ export function App() {
         refs.contentBoxEl,
         refs.contentFlowEl,
         doc.density[pageKey],
+        customDefaults,
       )
       handleDensityChange(pageKey, result.next)
 
@@ -253,7 +365,7 @@ export function App() {
         showToast(`${pageNum}面を自動調整しました（占有率 ${pct}%）`)
       }
     },
-    [doc.density, handleDensityChange, showToast],
+    [customDefaults, doc.density, handleDensityChange, showToast],
   )
 
   const handleExportJson = () => {
@@ -390,7 +502,7 @@ export function App() {
         '現在の編集内容を破棄して、初期サンプルデータに戻しますか？',
       )
     ) {
-      setDoc(createSamplePreset())
+      setDoc(createSamplePreset(customDefaults))
       setMeasurements({})
       setUndoSnapshot(null)
       showToast('初期サンプルデータを復元しました')
@@ -402,7 +514,7 @@ export function App() {
       doc,
       label: `繰越前の状態（No.${doc.issueNumber}）`,
     })
-    const nextDoc = carryOverToNextWeek(doc)
+    const nextDoc = carryOverToNextWeek(doc, customDefaults)
     setDoc(nextDoc)
     setMeasurements({})
     setCarryOverOpen(false)
@@ -679,12 +791,42 @@ export function App() {
                   pageLabel={PAGE_TABS[0].label}
                   density={doc.density.page1}
                   measurement={measurements.page1}
+                  customDefaults={customDefaults}
                   onChange={(next) => handleDensityChange('page1', next)}
                   onAutoFit={() => handleAutoFit('page1')}
+                  onSavePageDefault={(layout) =>
+                    handleSavePageDefault('page1', layout)
+                  }
                   onLongLabelOverridesReset={() =>
+                    setDoc((prev) => {
+                      const nextOverrides: Record<string, LongLabelStyle> = {}
+                      for (const item of getLongOrderLabelItems(prev.page1)) {
+                        const saved =
+                          customDefaults.longLabelOverrides?.[item.key]
+                        if (
+                          saved &&
+                          isLongLabelStyleModified(saved, item.charCount)
+                        ) {
+                          nextOverrides[item.key] = { ...saved }
+                        }
+                      }
+                      return {
+                        ...prev,
+                        page1: {
+                          ...prev.page1,
+                          longLabelOverrides: nextOverrides,
+                        },
+                      }
+                    })
+                  }
+                  onLeaderLineStyleReset={() =>
                     setDoc((prev) => ({
                       ...prev,
-                      page1: { ...prev.page1, longLabelOverrides: {} },
+                      page1: {
+                        ...prev.page1,
+                        leaderLineStyle:
+                          getEffectiveLeaderLineDefault(customDefaults),
+                      },
                     }))
                   }
                   onServiceTitleStyleReset={() =>
@@ -692,7 +834,10 @@ export function App() {
                       ...prev,
                       page1: {
                         ...prev.page1,
-                        serviceTitleStyle: cloneDefaultServiceTitleStyle(),
+                        serviceTitleStyle: getEffectiveServiceTitleDefault(
+                          'page1.serviceTitleStyle',
+                          customDefaults,
+                        ),
                       },
                     }))
                   }
@@ -701,15 +846,25 @@ export function App() {
                       ...prev,
                       page1: {
                         ...prev.page1,
-                        scriptureStyle: cloneDefaultServiceTitleStyle(),
+                        scriptureStyle: getEffectiveServiceTitleDefault(
+                          'page1.scriptureStyle',
+                          customDefaults,
+                        ),
                       },
                     }))
                   }
                 />
                 <Page1Editor
                   doc={doc}
+                  customDefaults={customDefaults}
                   onUpdateDoc={setDoc}
                   onChangeDensity={(next) => handleDensityChange('page1', next)}
+                  onSaveBlockDefault={handleSaveBlockDefault}
+                  onSaveServiceTitleStyleDefault={
+                    handleSaveServiceTitleStyleDefault
+                  }
+                  onSaveLeaderLineDefault={handleSaveLeaderLineDefault}
+                  onSaveLongLabelDefault={handleSaveLongLabelDefault}
                   highlightedSection={highlightedSection}
                   expandRequest={expandRequest}
                 />
@@ -726,13 +881,19 @@ export function App() {
                   pageLabel={PAGE_TABS[1].label}
                   density={doc.density.page2}
                   measurement={measurements.page2}
+                  customDefaults={customDefaults}
                   onChange={(next) => handleDensityChange('page2', next)}
                   onAutoFit={() => handleAutoFit('page2')}
+                  onSavePageDefault={(layout) =>
+                    handleSavePageDefault('page2', layout)
+                  }
                 />
                 <Page2Editor
                   doc={doc}
+                  customDefaults={customDefaults}
                   onUpdateDoc={setDoc}
                   onChangeDensity={(next) => handleDensityChange('page2', next)}
+                  onSaveBlockDefault={handleSaveBlockDefault}
                   onBeforeBulkChange={handleBeforeBulkChange}
                   highlightedSection={highlightedSection}
                   expandRequest={expandRequest}
@@ -750,8 +911,12 @@ export function App() {
                   pageLabel={PAGE_TABS[2].label}
                   density={doc.density.page3}
                   measurement={measurements.page3}
+                  customDefaults={customDefaults}
                   onChange={(next) => handleDensityChange('page3', next)}
                   onAutoFit={() => handleAutoFit('page3')}
+                  onSavePageDefault={(layout) =>
+                    handleSavePageDefault('page3', layout)
+                  }
                   onOfferingLongLabelChange={(patch) =>
                     setDoc((prev) => ({
                       ...prev,
@@ -761,8 +926,13 @@ export function App() {
                 />
                 <Page3Editor
                   doc={doc}
+                  customDefaults={customDefaults}
                   onUpdateDoc={setDoc}
                   onChangeDensity={(next) => handleDensityChange('page3', next)}
+                  onSaveBlockDefault={handleSaveBlockDefault}
+                  onSaveOfferingLongLabelDefault={
+                    handleSaveOfferingLongLabelDefault
+                  }
                   onJumpToPage2Notices={() => handleLeftTabClick('page2')}
                   highlightedSection={highlightedSection}
                 />
@@ -779,22 +949,34 @@ export function App() {
                   pageLabel={PAGE_TABS[3].label}
                   density={doc.density.page4}
                   measurement={measurements.page4}
+                  customDefaults={customDefaults}
                   onChange={(next) => handleDensityChange('page4', next)}
                   onAutoFit={() => handleAutoFit('page4')}
+                  onSavePageDefault={(layout) =>
+                    handleSavePageDefault('page4', layout)
+                  }
                   onServiceTitleStyleReset={() =>
                     setDoc((prev) => ({
                       ...prev,
                       page4: {
                         ...prev.page4,
-                        serviceTitleStyle: cloneDefaultServiceTitleStyle(),
+                        serviceTitleStyle: getEffectiveServiceTitleDefault(
+                          'page4.serviceTitleStyle',
+                          customDefaults,
+                        ),
                       },
                     }))
                   }
                 />
                 <Page4Editor
                   doc={doc}
+                  customDefaults={customDefaults}
                   onUpdateDoc={setDoc}
                   onChangeDensity={(next) => handleDensityChange('page4', next)}
+                  onSaveBlockDefault={handleSaveBlockDefault}
+                  onSaveServiceTitleStyleDefault={
+                    handleSaveServiceTitleStyleDefault
+                  }
                   highlightedSection={highlightedSection}
                   expandRequest={expandRequest}
                 />
@@ -835,6 +1017,8 @@ export function App() {
             setDoc((prev) => ({ ...prev, fontFamily }))
           }
           onResetSample={handleResetSample}
+          hasCustomDefaults={hasAnyCustomDefaults(customDefaults)}
+          onResetCustomDefaults={handleResetCustomDefaults}
           onToast={showToast}
         />
 

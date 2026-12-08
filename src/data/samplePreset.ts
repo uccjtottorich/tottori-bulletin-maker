@@ -1,12 +1,19 @@
-import type { BulletinDocument } from '../types/bulletin'
+import type { BulletinDocument, CustomDefaultsStore } from '../types/bulletin'
 import {
   cloneDefaultDensity,
   cloneDefaultServiceTitleStyle,
   DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM,
   DEFAULT_OFFERING_LONG_LABEL_SCALE_X,
 } from '../utils/autoFit'
+import {
+  buildBaselineDensityForPage,
+  getEffectiveLeaderLineDefault,
+  getEffectiveOfferingLongLabelDefault,
+  getEffectiveServiceTitleDefault,
+  loadCustomDefaults,
+} from '../utils/customDefaults'
 
-export function createSamplePreset(): BulletinDocument {
+export function createFactorySamplePreset(): BulletinDocument {
   return {
     version: 1,
     issueNumber: 1,
@@ -474,6 +481,56 @@ export function createSamplePreset(): BulletinDocument {
       regularMeetingsPosition: 'bottom',
       regularMeetingsLabelStyle: 'stacked',
       serviceTitleStyle: cloneDefaultServiceTitleStyle(),
+    },
+  }
+}
+
+export function createSamplePreset(
+  customDefaults?: CustomDefaultsStore,
+): BulletinDocument {
+  const store = customDefaults ?? loadCustomDefaults()
+  const base = createFactorySamplePreset()
+  const offeringDefault = getEffectiveOfferingLongLabelDefault(store)
+
+  return {
+    ...base,
+    density: {
+      page1: buildBaselineDensityForPage('page1', store),
+      page2: buildBaselineDensityForPage('page2', store),
+      page3: buildBaselineDensityForPage('page3', store),
+      page4: buildBaselineDensityForPage('page4', store),
+    },
+    page1: {
+      ...base.page1,
+      serviceTitleStyle: getEffectiveServiceTitleDefault(
+        'page1.serviceTitleStyle',
+        store,
+      ),
+      scriptureStyle: getEffectiveServiceTitleDefault(
+        'page1.scriptureStyle',
+        store,
+      ),
+      leaderLineStyle: getEffectiveLeaderLineDefault(store),
+      longLabelOverrides: store.longLabelOverrides
+        ? Object.fromEntries(
+            Object.entries(store.longLabelOverrides).map(([k, v]) => [
+              k,
+              { ...v },
+            ]),
+          )
+        : {},
+    },
+    page3: {
+      ...base.page3,
+      offeringLongLabelScaleX: offeringDefault.scaleX,
+      offeringLongLabelLetterSpacingEm: offeringDefault.letterSpacingEm,
+    },
+    page4: {
+      ...base.page4,
+      serviceTitleStyle: getEffectiveServiceTitleDefault(
+        'page4.serviceTitleStyle',
+        store,
+      ),
     },
   }
 }

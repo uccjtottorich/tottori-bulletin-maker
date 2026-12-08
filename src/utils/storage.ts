@@ -7,7 +7,10 @@ import type {
   PageKey,
   SpecialOfferingEntry,
 } from '../types/bulletin'
-import { createSamplePreset } from '../data/samplePreset'
+import {
+  createFactorySamplePreset,
+  createSamplePreset,
+} from '../data/samplePreset'
 import {
   cloneBlockOverrides,
   createDefaultBlockOverrides,
@@ -22,7 +25,7 @@ import { getLongOrderLabelItems } from './worshipOrder'
 const STORAGE_KEY = 'church-bulletin-maker:doc:v1.7'
 
 export function mergeWithPreset(partial: unknown): BulletinDocument {
-  const base = createSamplePreset()
+  const base = createFactorySamplePreset()
   if (!partial || typeof partial !== 'object') return base
 
   const raw = partial as Partial<BulletinDocument>

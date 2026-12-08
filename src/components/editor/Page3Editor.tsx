@@ -3,18 +3,25 @@ import { ArrowDown, ArrowLeft, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import type {
   AnniversaryEntry,
   BulletinDocument,
+  CustomDefaultsStore,
+  CustomLayoutDefault,
   EditorSectionId,
+  LongLabelStyle,
   MeetingReportItem,
   OfferingData,
   PageDensitySettings,
+  PageKey,
   SpecialOfferingEntry,
 } from '../../types/bulletin'
 import {
   DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM,
   DEFAULT_OFFERING_LONG_LABEL_SCALE_X,
-  isBlockOverrideModified,
   OFFERING_LONG_LABEL_BOUNDS,
 } from '../../utils/autoFit'
+import {
+  getEffectiveOfferingLongLabelDefault,
+  isBlockLayoutModified,
+} from '../../utils/customDefaults'
 import { formatOfferingAmount } from '../../utils/textSanitize'
 import { PlainInput, PlainTextarea } from '../PlainInputs'
 import {
@@ -26,16 +33,26 @@ import {
 
 interface Page3EditorProps {
   doc: BulletinDocument
+  customDefaults?: CustomDefaultsStore
   onUpdateDoc: (updater: (prev: BulletinDocument) => BulletinDocument) => void
   onChangeDensity: (next: PageDensitySettings) => void
+  onSaveBlockDefault?: (
+    pageKey: PageKey,
+    blockKey: string,
+    layout: CustomLayoutDefault,
+  ) => void
+  onSaveOfferingLongLabelDefault?: (style: LongLabelStyle) => void
   onJumpToPage2Notices: () => void
   highlightedSection?: EditorSectionId | null
 }
 
 export function Page3Editor({
   doc,
+  customDefaults,
   onUpdateDoc,
   onChangeDensity,
+  onSaveBlockDefault,
+  onSaveOfferingLongLabelDefault,
   onJumpToPage2Notices,
   highlightedSection,
 }: Page3EditorProps) {
@@ -131,14 +148,13 @@ export function Page3Editor({
   const offeringLongLetterSpacingEm =
     page3.offeringLongLabelLetterSpacingEm ??
     DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM
+  const offeringDefault = getEffectiveOfferingLongLabelDefault(customDefaults)
 
   const isOfferingsModified =
-    isBlockOverrideModified(density.blockOverrides?.offerings) ||
-    offeringLongScaleX !== DEFAULT_OFFERING_LONG_LABEL_SCALE_X ||
-    Math.abs(
-      offeringLongLetterSpacingEm -
-        DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM,
-    ) > 1e-6
+    isBlockLayoutModified('page3', 'offerings', density, customDefaults) ||
+    offeringLongScaleX !== offeringDefault.scaleX ||
+    Math.abs(offeringLongLetterSpacingEm - offeringDefault.letterSpacingEm) >
+      1e-6
 
   const highlightClass = (id: EditorSectionId) =>
     highlightedSection === id ? 'editor-section-highlight' : ''
@@ -167,8 +183,11 @@ export function Page3Editor({
             <CardTuningToggleButton
               open={noticesTuningOpen}
               onToggle={() => setNoticesTuningOpen((v) => !v)}
-              isModified={isBlockOverrideModified(
-                density.blockOverrides?.notices,
+              isModified={isBlockLayoutModified(
+                'page3',
+                'notices',
+                density,
+                customDefaults,
               )}
               label="3面お知らせの文字サイズ・行間・間隔を微調整"
             />
@@ -179,9 +198,16 @@ export function Page3Editor({
           <div className="mb-2.5">
             <BlockOffsetsEditor
               title="3面お知らせの調整（基準値からの差）"
+              pageKey="page3"
               density={density}
               blockKey="notices"
+              customDefaults={customDefaults}
               onChangeDensity={onChangeDensity}
+              onSaveDefault={
+                onSaveBlockDefault
+                  ? (layout) => onSaveBlockDefault('page3', 'notices', layout)
+                  : undefined
+              }
             />
           </div>
         </CollapsibleTuningDrawer>
@@ -253,8 +279,11 @@ export function Page3Editor({
           <CardTuningToggleButton
             open={anniversariesTuningOpen}
             onToggle={() => setAnniversariesTuningOpen((v) => !v)}
-            isModified={isBlockOverrideModified(
-              density.blockOverrides?.anniversaries,
+            isModified={isBlockLayoutModified(
+              'page3',
+              'anniversaries',
+              density,
+              customDefaults,
             )}
             label="今週の記念日の文字サイズ・行間・間隔を微調整"
           />
@@ -264,9 +293,17 @@ export function Page3Editor({
           <div className="mb-3">
             <BlockOffsetsEditor
               title="今週の記念日の調整（基準値からの差）"
+              pageKey="page3"
               density={density}
               blockKey="anniversaries"
+              customDefaults={customDefaults}
               onChangeDensity={onChangeDensity}
+              onSaveDefault={
+                onSaveBlockDefault
+                  ? (layout) =>
+                      onSaveBlockDefault('page3', 'anniversaries', layout)
+                  : undefined
+              }
             />
           </div>
         </CollapsibleTuningDrawer>
@@ -310,19 +347,26 @@ export function Page3Editor({
           <div className="mb-3 space-y-2">
             <BlockOffsetsEditor
               title="献金報告の調整（基準値からの差）"
+              pageKey="page3"
               density={density}
               blockKey="offerings"
+              customDefaults={customDefaults}
               onChangeDensity={onChangeDensity}
+              onSaveDefault={
+                onSaveBlockDefault
+                  ? (layout) => onSaveBlockDefault('page3', 'offerings', layout)
+                  : undefined
+              }
             />
             <LongLabelStyleEditor
               title="献金報告の長めラベル調整（（クリスマス）等）"
               scaleX={offeringLongScaleX}
               letterSpacingEm={offeringLongLetterSpacingEm}
-              defaultScaleX={DEFAULT_OFFERING_LONG_LABEL_SCALE_X}
-              defaultLetterSpacingEm={
-                DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM
-              }
+              defaultScaleX={offeringDefault.scaleX}
+              defaultLetterSpacingEm={offeringDefault.letterSpacingEm}
+              hasCustomDefault={Boolean(customDefaults?.offeringLongLabel)}
               bounds={OFFERING_LONG_LABEL_BOUNDS}
+              onSaveDefault={onSaveOfferingLongLabelDefault}
               onChange={(patch) =>
                 onUpdateDoc((prev) => ({
                   ...prev,
@@ -557,8 +601,11 @@ export function Page3Editor({
             <CardTuningToggleButton
               open={reportsTuningOpen}
               onToggle={() => setReportsTuningOpen((v) => !v)}
-              isModified={isBlockOverrideModified(
-                density.blockOverrides?.meetingReports,
+              isModified={isBlockLayoutModified(
+                'page3',
+                'meetingReports',
+                density,
+                customDefaults,
               )}
               label="集会報告の文字サイズ・行間・間隔を微調整"
             />
@@ -569,9 +616,17 @@ export function Page3Editor({
           <div className="mb-2.5">
             <BlockOffsetsEditor
               title="集会報告の調整（基準値からの差）"
+              pageKey="page3"
               density={density}
               blockKey="meetingReports"
+              customDefaults={customDefaults}
               onChangeDensity={onChangeDensity}
+              onSaveDefault={
+                onSaveBlockDefault
+                  ? (layout) =>
+                      onSaveBlockDefault('page3', 'meetingReports', layout)
+                  : undefined
+              }
             />
           </div>
         </CollapsibleTuningDrawer>

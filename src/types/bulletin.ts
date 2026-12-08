@@ -288,6 +288,28 @@ export interface Page4Data {
   regularMeetingsLabelStyle: 'stacked' | 'vertical'
 }
 
+export interface CustomLayoutDefault {
+  fontSizePt: number
+  lineHeight: number
+  paragraphSpacingPt: number
+  sectionSpacingPt: number
+}
+
+export type ServiceTitleStyleKey =
+  | 'page1.serviceTitleStyle'
+  | 'page1.scriptureStyle'
+  | 'page4.serviceTitleStyle'
+
+export interface CustomDefaultsStore {
+  version: 1
+  pages?: Partial<Record<PageKey, CustomLayoutDefault>>
+  blocks?: Record<string, CustomLayoutDefault>
+  serviceTitleStyles?: Partial<Record<ServiceTitleStyleKey, ServiceTitleStyle>>
+  leaderLineStyle?: LeaderLineStyle
+  longLabelOverrides?: Record<string, LongLabelStyle>
+  offeringLongLabel?: LongLabelStyle
+}
+
 export interface BulletinDocument {
   version: 1
   issueNumber: number

@@ -1,25 +1,95 @@
-import React from 'react'
-import { RotateCcw, Settings } from 'lucide-react'
+import React, { useEffect, useRef, useState } from 'react'
+import { RotateCcw, Save, Settings } from 'lucide-react'
 import type {
   BlockLayoutOffsets,
+  CustomDefaultsStore,
+  CustomLayoutDefault,
   LeaderLineStyle,
+  LongLabelStyle,
   PageDensitySettings,
+  PageKey,
   ServiceTitleStyle,
 } from '../../types/bulletin'
 import {
   BLOCK_OVERRIDE_BOUNDS,
-  cloneDefaultServiceTitleStyle,
+  DEFAULT_SERVICE_TITLE_STYLE,
+  EFFECTIVE_BLOCK_LIMITS,
   getEffectiveBlockLayout,
-  isBlockOverrideModified,
-  isServiceTitleStyleModified,
   SERVICE_TITLE_STYLE_BOUNDS,
-  ZERO_BLOCK_OFFSETS,
 } from '../../utils/autoFit'
+import {
+  getBlockEditorBaseline,
+  hasCustomBlockDefault,
+  isBlockLayoutModified,
+  isServiceTitleModifiedAgainstDefault,
+} from '../../utils/customDefaults'
+
+function roundTo(val: number, decimals: number): number {
+  const factor = 10 ** decimals
+  return Math.round(val * factor) / factor
+}
+
+function clamp(val: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, val))
+}
 
 export function formatSigned(val: number, decimals: number, unit: string): string {
   if (Math.abs(val) < 1e-6) return '±0'
   const sign = val > 0 ? '+' : ''
   return `${sign}${val.toFixed(decimals)}${unit}`
+}
+
+export function SaveDefaultButton({
+  onSave,
+  title = '現在の数値をこの項目のデフォルト（基準値）として保存',
+}: {
+  onSave: () => void
+  title?: string
+}) {
+  const [saved, setSaved] = useState(false)
+  const timerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current)
+      }
+    }
+  }, [])
+
+  const handleClick = () => {
+    onSave()
+    setSaved(true)
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current)
+    }
+    timerRef.current = window.setTimeout(() => {
+      setSaved(false)
+      timerRef.current = null
+    }, 1500)
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      title={title}
+      className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-semibold transition ${
+        saved
+          ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+          : 'border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100'
+      }`}
+    >
+      {saved ? (
+        <span>保存完了 ✓</span>
+      ) : (
+        <>
+          <Save className="h-2.5 w-2.5" />
+          <span>デフォルト保存</span>
+        </>
+      )}
+    </button>
+  )
 }
 
 export function CardTuningToggleButton({
@@ -127,28 +197,92 @@ export function SliderRow({
 
 export function BlockOffsetsEditor({
   title,
+  pageKey,
   density,
   blockKey,
+  customDefaults,
   onChangeDensity,
+  onSaveDefault,
 }: {
   title: string
+  pageKey: PageKey
   density: PageDensitySettings
   blockKey: string
+  customDefaults?: CustomDefaultsStore
   onChangeDensity: (next: PageDensitySettings) => void
+  onSaveDefault?: (layout: CustomLayoutDefault) => void
 }) {
-  const offsets = density.blockOverrides?.[blockKey] ?? ZERO_BLOCK_OFFSETS
   const effective = getEffectiveBlockLayout(density, blockKey)
-  const modified = isBlockOverrideModified(offsets)
+  const baseline = getBlockEditorBaseline(
+    pageKey,
+    blockKey,
+    density,
+    customDefaults,
+  )
+  const hasCustom = hasCustomBlockDefault(customDefaults, pageKey, blockKey)
+  const modified = isBlockLayoutModified(
+    pageKey,
+    blockKey,
+    density,
+    customDefaults,
+  )
 
-  const updateOffset = (field: keyof BlockLayoutOffsets, value: number) => {
-    const prevBlock = density.blockOverrides?.[blockKey] ?? ZERO_BLOCK_OFFSETS
+  const deltaFont = roundTo(effective.fontSizePt - baseline.fontSizePt, 1)
+  const deltaLh = roundTo(effective.lineHeight - baseline.lineHeight, 2)
+  const deltaP = roundTo(
+    effective.paragraphSpacingPt - baseline.paragraphSpacingPt,
+    2,
+  )
+  const deltaSec = roundTo(
+    effective.sectionSpacingPt - baseline.sectionSpacingPt,
+    2,
+  )
+
+  const updateOffset = (field: keyof BlockLayoutOffsets, nextDelta: number) => {
+    const prevBlock = density.blockOverrides?.[blockKey] ?? {
+      fontSizeOffsetPt: 0,
+      lineHeightOffset: 0,
+      paragraphSpacingOffsetPt: 0,
+      sectionSpacingOffsetPt: 0,
+    }
+    let nextOffset = prevBlock[field]
+    if (field === 'fontSizeOffsetPt') {
+      const target = clamp(
+        baseline.fontSizePt + nextDelta,
+        EFFECTIVE_BLOCK_LIMITS.fontSizePt.min,
+        EFFECTIVE_BLOCK_LIMITS.fontSizePt.max,
+      )
+      nextOffset = roundTo(target - density.fontSizePt, 1)
+    } else if (field === 'lineHeightOffset') {
+      const target = clamp(
+        baseline.lineHeight + nextDelta,
+        EFFECTIVE_BLOCK_LIMITS.lineHeight.min,
+        EFFECTIVE_BLOCK_LIMITS.lineHeight.max,
+      )
+      nextOffset = roundTo(target - density.lineHeight, 2)
+    } else if (field === 'paragraphSpacingOffsetPt') {
+      const target = clamp(
+        baseline.paragraphSpacingPt + nextDelta,
+        EFFECTIVE_BLOCK_LIMITS.paragraphSpacingPt.min,
+        EFFECTIVE_BLOCK_LIMITS.paragraphSpacingPt.max,
+      )
+      nextOffset = roundTo(target - density.paragraphSpacingPt, 2)
+    } else if (field === 'sectionSpacingOffsetPt') {
+      const target = clamp(
+        baseline.sectionSpacingPt + nextDelta,
+        EFFECTIVE_BLOCK_LIMITS.sectionSpacingPt.min,
+        EFFECTIVE_BLOCK_LIMITS.sectionSpacingPt.max,
+      )
+      nextOffset = roundTo(target - density.sectionSpacingPt, 2)
+    }
+
     onChangeDensity({
       ...density,
       blockOverrides: {
         ...(density.blockOverrides ?? {}),
         [blockKey]: {
           ...prevBlock,
-          [field]: value,
+          [field]: nextOffset,
         },
       },
     })
@@ -159,59 +293,94 @@ export function BlockOffsetsEditor({
       ...density,
       blockOverrides: {
         ...(density.blockOverrides ?? {}),
-        [blockKey]: { ...ZERO_BLOCK_OFFSETS },
+        [blockKey]: {
+          fontSizeOffsetPt: roundTo(baseline.fontSizePt - density.fontSizePt, 1),
+          lineHeightOffset: roundTo(baseline.lineHeight - density.lineHeight, 2),
+          paragraphSpacingOffsetPt: roundTo(
+            baseline.paragraphSpacingPt - density.paragraphSpacingPt,
+            2,
+          ),
+          sectionSpacingOffsetPt: roundTo(
+            baseline.sectionSpacingPt - density.sectionSpacingPt,
+            2,
+          ),
+        },
       },
     })
   }
 
   return (
     <div className="rounded-md border border-slate-200 bg-slate-50/80 p-2.5">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-[11px] font-bold text-slate-700">{title}</span>
-        <button
-          type="button"
-          disabled={!modified}
-          onClick={resetBlock}
-          className="inline-flex cursor-pointer items-center gap-1 rounded border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100 disabled:cursor-default disabled:opacity-35"
-        >
-          <RotateCcw className="h-2.5 w-2.5" />
-          リセット
-        </button>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="text-[11px] font-bold text-slate-700">{title}</span>
+          {hasCustom && (
+            <span className="shrink-0 rounded bg-indigo-100 px-1.5 py-0.5 text-[9.5px] font-semibold text-indigo-700">
+              基準設定済
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5">
+          {onSaveDefault && (
+            <SaveDefaultButton onSave={() => onSaveDefault(effective)} />
+          )}
+          <button
+            type="button"
+            disabled={!modified}
+            onClick={resetBlock}
+            className="inline-flex cursor-pointer items-center gap-1 rounded border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100 disabled:cursor-default disabled:opacity-35"
+          >
+            <RotateCcw className="h-2.5 w-2.5" />
+            リセット
+          </button>
+        </div>
       </div>
       <div className="grid grid-cols-2 gap-x-4 gap-y-2">
         <SliderRow
           label="文字サイズ"
-          value={offsets.fontSizeOffsetPt}
-          display={`${effective.fontSizePt.toFixed(1)}pt (${formatSigned(offsets.fontSizeOffsetPt, 1, '')})`}
-          min={BLOCK_OVERRIDE_BOUNDS.fontSizeOffsetPt.min}
-          max={BLOCK_OVERRIDE_BOUNDS.fontSizeOffsetPt.max}
+          value={deltaFont}
+          display={`${effective.fontSizePt.toFixed(1)}pt (${formatSigned(deltaFont, 1, '')})`}
+          min={Math.min(BLOCK_OVERRIDE_BOUNDS.fontSizeOffsetPt.min, deltaFont)}
+          max={Math.max(BLOCK_OVERRIDE_BOUNDS.fontSizeOffsetPt.max, deltaFont)}
           step={BLOCK_OVERRIDE_BOUNDS.fontSizeOffsetPt.step}
           onChange={(v) => updateOffset('fontSizeOffsetPt', v)}
         />
         <SliderRow
           label="行間倍率"
-          value={offsets.lineHeightOffset}
-          display={`${effective.lineHeight.toFixed(2)}× (${formatSigned(offsets.lineHeightOffset, 2, '')})`}
-          min={BLOCK_OVERRIDE_BOUNDS.lineHeightOffset.min}
-          max={BLOCK_OVERRIDE_BOUNDS.lineHeightOffset.max}
+          value={deltaLh}
+          display={`${effective.lineHeight.toFixed(2)}× (${formatSigned(deltaLh, 2, '')})`}
+          min={Math.min(BLOCK_OVERRIDE_BOUNDS.lineHeightOffset.min, deltaLh)}
+          max={Math.max(BLOCK_OVERRIDE_BOUNDS.lineHeightOffset.max, deltaLh)}
           step={BLOCK_OVERRIDE_BOUNDS.lineHeightOffset.step}
           onChange={(v) => updateOffset('lineHeightOffset', v)}
         />
         <SliderRow
           label="段落／項目間隔"
-          value={offsets.paragraphSpacingOffsetPt}
-          display={`${effective.paragraphSpacingPt.toFixed(2)}pt (${formatSigned(offsets.paragraphSpacingOffsetPt, 2, '')})`}
-          min={BLOCK_OVERRIDE_BOUNDS.paragraphSpacingOffsetPt.min}
-          max={BLOCK_OVERRIDE_BOUNDS.paragraphSpacingOffsetPt.max}
+          value={deltaP}
+          display={`${effective.paragraphSpacingPt.toFixed(2)}pt (${formatSigned(deltaP, 2, '')})`}
+          min={Math.min(
+            BLOCK_OVERRIDE_BOUNDS.paragraphSpacingOffsetPt.min,
+            deltaP,
+          )}
+          max={Math.max(
+            BLOCK_OVERRIDE_BOUNDS.paragraphSpacingOffsetPt.max,
+            deltaP,
+          )}
           step={BLOCK_OVERRIDE_BOUNDS.paragraphSpacingOffsetPt.step}
           onChange={(v) => updateOffset('paragraphSpacingOffsetPt', v)}
         />
         <SliderRow
           label="見出し／ブロック間隔"
-          value={offsets.sectionSpacingOffsetPt}
-          display={`${effective.sectionSpacingPt.toFixed(1)}pt (${formatSigned(offsets.sectionSpacingOffsetPt, 1, '')})`}
-          min={BLOCK_OVERRIDE_BOUNDS.sectionSpacingOffsetPt.min}
-          max={BLOCK_OVERRIDE_BOUNDS.sectionSpacingOffsetPt.max}
+          value={deltaSec}
+          display={`${effective.sectionSpacingPt.toFixed(1)}pt (${formatSigned(deltaSec, 1, '')})`}
+          min={Math.min(
+            BLOCK_OVERRIDE_BOUNDS.sectionSpacingOffsetPt.min,
+            deltaSec,
+          )}
+          max={Math.max(
+            BLOCK_OVERRIDE_BOUNDS.sectionSpacingOffsetPt.max,
+            deltaSec,
+          )}
           step={BLOCK_OVERRIDE_BOUNDS.sectionSpacingOffsetPt.step}
           onChange={(v) => updateOffset('sectionSpacingOffsetPt', v)}
         />
@@ -223,41 +392,66 @@ export function BlockOffsetsEditor({
 export function ServiceTitleStyleEditor({
   title,
   style,
+  defaultStyle,
+  hasCustomDefault = false,
   onChange,
+  onSaveDefault,
 }: {
   title: string
   style: ServiceTitleStyle
+  defaultStyle?: ServiceTitleStyle
+  hasCustomDefault?: boolean
   onChange: (next: ServiceTitleStyle) => void
+  onSaveDefault?: (style: ServiceTitleStyle) => void
 }) {
-  const modified = isServiceTitleStyleModified(style)
-  const letterDisplay =
+  const base = defaultStyle ?? DEFAULT_SERVICE_TITLE_STYLE
+  const modified = isServiceTitleModifiedAgainstDefault(style, base)
+  const deltaScaleX = roundTo(style.scaleX - base.scaleX, 0)
+  const deltaLetter = roundTo(style.letterSpacingEm - base.letterSpacingEm, 2)
+  const deltaFontPt = roundTo(style.fontSizeOffsetPt - base.fontSizeOffsetPt, 1)
+
+  const letterBaseText =
     Math.abs(style.letterSpacingEm) < 1e-6
       ? '0.00 em'
       : `${style.letterSpacingEm > 0 ? '+' : ''}${style.letterSpacingEm.toFixed(2)} em`
-  const fontOffsetDisplay =
+  const letterDisplay = `${letterBaseText} (${formatSigned(deltaLetter, 2, '')})`
+  const fontBaseText =
     Math.abs(style.fontSizeOffsetPt) < 1e-6
       ? '±0 pt'
       : formatSigned(style.fontSizeOffsetPt, 1, ' pt')
+  const fontOffsetDisplay = `${fontBaseText} (${formatSigned(deltaFontPt, 1, '')})`
 
   return (
     <div className="rounded-md border border-slate-200 bg-slate-50/80 p-2.5">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold text-slate-700">{title}</span>
-        <button
-          type="button"
-          disabled={!modified}
-          onClick={() => onChange(cloneDefaultServiceTitleStyle())}
-          className="inline-flex cursor-pointer items-center gap-0.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100 disabled:cursor-default disabled:opacity-35"
-        >
-          <RotateCcw className="h-2.5 w-2.5" />
-          リセット
-        </button>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="text-[11px] font-semibold text-slate-700">{title}</span>
+          {hasCustomDefault && (
+            <span className="shrink-0 rounded bg-indigo-100 px-1.5 py-0.5 text-[9.5px] font-semibold text-indigo-700">
+              基準設定済
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5">
+          {onSaveDefault && (
+            <SaveDefaultButton onSave={() => onSaveDefault({ ...style })} />
+          )}
+          <button
+            type="button"
+            disabled={!modified}
+            onClick={() => onChange({ ...base })}
+            className="inline-flex cursor-pointer items-center gap-0.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100 disabled:cursor-default disabled:opacity-35"
+          >
+            <RotateCcw className="h-2.5 w-2.5" />
+            リセット
+          </button>
+        </div>
       </div>
       <div className="grid grid-cols-3 gap-x-3 gap-y-2">
         <SliderRow
           label="横幅（水平倍率）"
           value={style.scaleX}
-          display={`${style.scaleX}%`}
+          display={`${style.scaleX}% (${formatSigned(deltaScaleX, 0, '')})`}
           min={SERVICE_TITLE_STYLE_BOUNDS.scaleX.min}
           max={SERVICE_TITLE_STYLE_BOUNDS.scaleX.max}
           step={SERVICE_TITLE_STYLE_BOUNDS.scaleX.step}
@@ -294,6 +488,7 @@ export interface PerItemLongLabelEntry {
   letterSpacingEm: number
   defaultScaleX: number
   defaultLetterSpacingEm: number
+  hasCustomDefault?: boolean
 }
 
 export function PerItemLongLabelStyleEditor({
@@ -303,6 +498,7 @@ export function PerItemLongLabelStyleEditor({
   onChangeItem,
   onResetItem,
   onResetAll,
+  onSaveDefaultItem,
 }: {
   title: string
   items: PerItemLongLabelEntry[]
@@ -316,6 +512,7 @@ export function PerItemLongLabelStyleEditor({
   ) => void
   onResetItem: (key: string) => void
   onResetAll?: () => void
+  onSaveDefaultItem?: (key: string, style: LongLabelStyle) => void
 }) {
   if (items.length === 0) {
     return (
@@ -356,42 +553,64 @@ export function PerItemLongLabelStyleEditor({
           const modified =
             item.scaleX !== item.defaultScaleX ||
             Math.abs(item.letterSpacingEm - item.defaultLetterSpacingEm) > 1e-6
+          const deltaScaleX = roundTo(item.scaleX - item.defaultScaleX, 0)
+          const deltaLetter = roundTo(
+            item.letterSpacingEm - item.defaultLetterSpacingEm,
+            2,
+          )
 
           return (
             <div
               key={item.key}
               className="rounded border border-slate-200/80 bg-white/80 p-2"
             >
-              <div className="mb-1.5 flex items-center justify-between gap-2">
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-1.5">
                   <span className="truncate text-[11px] font-bold text-slate-800">
                     {item.label}
                   </span>
                   <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
-                    {item.charCount}文字・標準 {item.defaultScaleX}%
+                    {item.charCount}文字・基準 {item.defaultScaleX}%
                   </span>
+                  {item.hasCustomDefault && (
+                    <span className="shrink-0 rounded bg-indigo-100 px-1.5 py-0.5 text-[9.5px] font-semibold text-indigo-700">
+                      基準設定済
+                    </span>
+                  )}
                   {modified && (
                     <span
                       className="h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-600"
-                      title="標準値から調整中"
+                      title="基準値から調整中"
                     />
                   )}
                 </div>
-                <button
-                  type="button"
-                  disabled={!modified}
-                  onClick={() => onResetItem(item.key)}
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100 disabled:cursor-default disabled:opacity-35"
-                >
-                  <RotateCcw className="h-2.5 w-2.5" />
-                  リセット
-                </button>
+                <div className="flex items-center gap-1.5">
+                  {onSaveDefaultItem && (
+                    <SaveDefaultButton
+                      onSave={() =>
+                        onSaveDefaultItem(item.key, {
+                          scaleX: item.scaleX,
+                          letterSpacingEm: item.letterSpacingEm,
+                        })
+                      }
+                    />
+                  )}
+                  <button
+                    type="button"
+                    disabled={!modified}
+                    onClick={() => onResetItem(item.key)}
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100 disabled:cursor-default disabled:opacity-35"
+                  >
+                    <RotateCcw className="h-2.5 w-2.5" />
+                    リセット
+                  </button>
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-x-4 gap-y-2">
                 <SliderRow
                   label="横幅（水平倍率）"
                   value={item.scaleX}
-                  display={`${item.scaleX}%`}
+                  display={`${item.scaleX}% (${formatSigned(deltaScaleX, 0, '')})`}
                   min={bounds.scaleX.min}
                   max={bounds.scaleX.max}
                   step={bounds.scaleX.step}
@@ -400,7 +619,7 @@ export function PerItemLongLabelStyleEditor({
                 <SliderRow
                   label="字間"
                   value={item.letterSpacingEm}
-                  display={`${item.letterSpacingEm >= 0 ? '+' : ''}${item.letterSpacingEm.toFixed(2)} em`}
+                  display={`${item.letterSpacingEm >= 0 ? '+' : ''}${item.letterSpacingEm.toFixed(2)} em (${formatSigned(deltaLetter, 2, '')})`}
                   min={bounds.letterSpacingEm.min}
                   max={bounds.letterSpacingEm.max}
                   step={bounds.letterSpacingEm.step}
@@ -423,48 +642,68 @@ export function LongLabelStyleEditor({
   letterSpacingEm,
   defaultScaleX,
   defaultLetterSpacingEm,
+  hasCustomDefault = false,
   bounds,
   onChange,
+  onSaveDefault,
 }: {
   title: string
   scaleX: number
   letterSpacingEm: number
   defaultScaleX: number
   defaultLetterSpacingEm: number
+  hasCustomDefault?: boolean
   bounds: {
     scaleX: { min: number; max: number; step: number }
     letterSpacingEm: { min: number; max: number; step: number }
   }
   onChange: (patch: { scaleX?: number; letterSpacingEm?: number }) => void
+  onSaveDefault?: (style: LongLabelStyle) => void
 }) {
   const modified =
     scaleX !== defaultScaleX ||
     Math.abs(letterSpacingEm - defaultLetterSpacingEm) > 1e-6
+  const deltaScaleX = roundTo(scaleX - defaultScaleX, 0)
+  const deltaLetter = roundTo(letterSpacingEm - defaultLetterSpacingEm, 2)
 
   return (
     <div className="rounded-md border border-slate-200 bg-slate-50/80 p-2.5">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold text-slate-700">{title}</span>
-        <button
-          type="button"
-          disabled={!modified}
-          onClick={() =>
-            onChange({
-              scaleX: defaultScaleX,
-              letterSpacingEm: defaultLetterSpacingEm,
-            })
-          }
-          className="inline-flex cursor-pointer items-center gap-0.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100 disabled:cursor-default disabled:opacity-35"
-        >
-          <RotateCcw className="h-2.5 w-2.5" />
-          リセット
-        </button>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="text-[11px] font-semibold text-slate-700">{title}</span>
+          {hasCustomDefault && (
+            <span className="shrink-0 rounded bg-indigo-100 px-1.5 py-0.5 text-[9.5px] font-semibold text-indigo-700">
+              基準設定済
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5">
+          {onSaveDefault && (
+            <SaveDefaultButton
+              onSave={() => onSaveDefault({ scaleX, letterSpacingEm })}
+            />
+          )}
+          <button
+            type="button"
+            disabled={!modified}
+            onClick={() =>
+              onChange({
+                scaleX: defaultScaleX,
+                letterSpacingEm: defaultLetterSpacingEm,
+              })
+            }
+            className="inline-flex cursor-pointer items-center gap-0.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100 disabled:cursor-default disabled:opacity-35"
+          >
+            <RotateCcw className="h-2.5 w-2.5" />
+            リセット
+          </button>
+        </div>
       </div>
       <div className="grid grid-cols-2 gap-x-4 gap-y-2">
         <SliderRow
           label="横幅（水平倍率）"
           value={scaleX}
-          display={`${scaleX}%`}
+          display={`${scaleX}% (${formatSigned(deltaScaleX, 0, '')})`}
           min={bounds.scaleX.min}
           max={bounds.scaleX.max}
           step={bounds.scaleX.step}
@@ -473,7 +712,7 @@ export function LongLabelStyleEditor({
         <SliderRow
           label="字間"
           value={letterSpacingEm}
-          display={`${letterSpacingEm >= 0 ? '+' : ''}${letterSpacingEm.toFixed(2)} em`}
+          display={`${letterSpacingEm >= 0 ? '+' : ''}${letterSpacingEm.toFixed(2)} em (${formatSigned(deltaLetter, 2, '')})`}
           min={bounds.letterSpacingEm.min}
           max={bounds.letterSpacingEm.max}
           step={bounds.letterSpacingEm.step}
@@ -486,16 +725,47 @@ export function LongLabelStyleEditor({
 
 export function LeaderLineStyleEditor({
   style,
+  defaultStyle = 'none',
+  hasCustomDefault = false,
   onChange,
+  onSaveDefault,
 }: {
   style: LeaderLineStyle
+  defaultStyle?: LeaderLineStyle
+  hasCustomDefault?: boolean
   onChange: (style: LeaderLineStyle) => void
+  onSaveDefault?: (style: LeaderLineStyle) => void
 }) {
+  const modified = style !== defaultStyle
+
   return (
-    <div className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50/80 px-2.5 py-2">
-      <span className="text-[11px] font-medium text-slate-700">
-        式順リーダー線（つなぎ線）
-      </span>
+    <div className="space-y-2 rounded-md border border-slate-200 bg-slate-50/80 px-2.5 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="text-[11px] font-medium text-slate-700">
+            式順リーダー線（つなぎ線）
+          </span>
+          {hasCustomDefault && (
+            <span className="shrink-0 rounded bg-indigo-100 px-1.5 py-0.5 text-[9.5px] font-semibold text-indigo-700">
+              基準設定済
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5">
+          {onSaveDefault && (
+            <SaveDefaultButton onSave={() => onSaveDefault(style)} />
+          )}
+          <button
+            type="button"
+            disabled={!modified}
+            onClick={() => onChange(defaultStyle)}
+            className="inline-flex cursor-pointer items-center gap-0.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100 disabled:cursor-default disabled:opacity-35"
+          >
+            <RotateCcw className="h-2.5 w-2.5" />
+            リセット
+          </button>
+        </div>
+      </div>
       <div className="inline-flex rounded-md border border-slate-300 bg-white p-0.5 text-[11px]">
         {(
           [

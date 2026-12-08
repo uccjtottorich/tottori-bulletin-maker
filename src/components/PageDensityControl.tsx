@@ -6,20 +6,24 @@ import {
   Sparkles,
 } from 'lucide-react'
 import type {
+  CustomDefaultsStore,
+  CustomLayoutDefault,
   PageDensitySettings,
   PageKey,
   PageMeasurement,
 } from '../types/bulletin'
+import { DENSITY_BOUNDS } from '../utils/autoFit'
 import {
-  cloneDefaultDensity,
-  DEFAULT_DENSITY_BY_PAGE,
-  DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM,
-  DEFAULT_OFFERING_LONG_LABEL_SCALE_X,
-  DENSITY_BOUNDS,
-} from '../utils/autoFit'
+  buildBaselineDensityForPage,
+  getEffectiveOfferingLongLabelDefault,
+  getEffectivePageDefault,
+  hasCustomPageDefault,
+} from '../utils/customDefaults'
 import {
   CardTuningToggleButton,
   CollapsibleTuningDrawer,
+  formatSigned,
+  SaveDefaultButton,
   SliderRow,
 } from './editor/CardTuningPanel'
 
@@ -28,9 +32,12 @@ interface PageDensityControlProps {
   pageLabel: string
   density: PageDensitySettings
   measurement: PageMeasurement | undefined
+  customDefaults?: CustomDefaultsStore
   onChange: (next: PageDensitySettings) => void
   onAutoFit: () => void
+  onSavePageDefault?: (layout: CustomLayoutDefault) => void
   onLongLabelOverridesReset?: () => void
+  onLeaderLineStyleReset?: () => void
   onOfferingLongLabelChange?: (patch: {
     offeringLongLabelScaleX?: number
     offeringLongLabelLetterSpacingEm?: number
@@ -46,9 +53,12 @@ export function PageDensityControl({
   pageLabel,
   density,
   measurement,
+  customDefaults,
   onChange,
   onAutoFit,
+  onSavePageDefault,
   onLongLabelOverridesReset,
+  onLeaderLineStyleReset,
   onOfferingLongLabelChange,
   onServiceTitleStyleReset,
   onScriptureStyleReset,
@@ -62,12 +72,20 @@ export function PageDensityControl({
       : '0.0'
   const isOverflow = measurement?.isOverflowing ?? false
 
-  const base = DEFAULT_DENSITY_BY_PAGE[pageKey]
+  const base = getEffectivePageDefault(pageKey, customDefaults)
+  const hasCustom = hasCustomPageDefault(customDefaults, pageKey)
+  const deltaFont = Math.round((density.fontSizePt - base.fontSizePt) * 10) / 10
+  const deltaLh = Math.round((density.lineHeight - base.lineHeight) * 100) / 100
+  const deltaP =
+    Math.round((density.paragraphSpacingPt - base.paragraphSpacingPt) * 100) / 100
+  const deltaSec =
+    Math.round((density.sectionSpacingPt - base.sectionSpacingPt) * 100) / 100
+
   const isPageModified =
-    Math.abs(density.fontSizePt - base.fontSizePt) > 1e-6 ||
-    Math.abs(density.lineHeight - base.lineHeight) > 1e-6 ||
-    Math.abs(density.paragraphSpacingPt - base.paragraphSpacingPt) > 1e-6 ||
-    Math.abs(density.sectionSpacingPt - base.sectionSpacingPt) > 1e-6
+    Math.abs(deltaFont) > 1e-6 ||
+    Math.abs(deltaLh) > 1e-6 ||
+    Math.abs(deltaP) > 1e-6 ||
+    Math.abs(deltaSec) > 1e-6
 
   const updateField = (
     field: keyof Omit<PageDensitySettings, 'blockOverrides'>,
@@ -80,15 +98,18 @@ export function PageDensityControl({
   }
 
   const handleResetAll = () => {
-    onChange(cloneDefaultDensity(pageKey))
+    onChange(buildBaselineDensityForPage(pageKey, customDefaults))
     if (pageKey === 'page1' && onLongLabelOverridesReset) {
       onLongLabelOverridesReset()
     }
+    if (pageKey === 'page1' && onLeaderLineStyleReset) {
+      onLeaderLineStyleReset()
+    }
     if (pageKey === 'page3' && onOfferingLongLabelChange) {
+      const defOffering = getEffectiveOfferingLongLabelDefault(customDefaults)
       onOfferingLongLabelChange({
-        offeringLongLabelScaleX: DEFAULT_OFFERING_LONG_LABEL_SCALE_X,
-        offeringLongLabelLetterSpacingEm:
-          DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM,
+        offeringLongLabelScaleX: defOffering.scaleX,
+        offeringLongLabelLetterSpacingEm: defOffering.letterSpacingEm,
       })
     }
     if ((pageKey === 'page1' || pageKey === 'page4') && onServiceTitleStyleReset) {
@@ -176,26 +197,47 @@ export function PageDensityControl({
 
       <CollapsibleTuningDrawer open={open}>
         <div className="rounded-md border border-slate-200 bg-slate-50/80 p-2.5">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold text-slate-700">
-              ページ全体の基準レイアウト設定
-            </span>
-            <button
-              type="button"
-              onClick={handleResetAll}
-              title="ページ全体と全ブロックの調整を標準値に戻す"
-              className="inline-flex cursor-pointer items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-700 transition hover:bg-slate-100"
-            >
-              <RotateCcw className="h-2.5 w-2.5" />
-              標準に戻す
-            </button>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="text-[11px] font-bold text-slate-700">
+                ページ全体の基準レイアウト設定
+              </span>
+              {hasCustom && (
+                <span className="shrink-0 rounded bg-indigo-100 px-1.5 py-0.5 text-[9.5px] font-semibold text-indigo-700">
+                  基準設定済
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5">
+              {onSavePageDefault && (
+                <SaveDefaultButton
+                  onSave={() =>
+                    onSavePageDefault({
+                      fontSizePt: density.fontSizePt,
+                      lineHeight: density.lineHeight,
+                      paragraphSpacingPt: density.paragraphSpacingPt,
+                      sectionSpacingPt: density.sectionSpacingPt,
+                    })
+                  }
+                />
+              )}
+              <button
+                type="button"
+                onClick={handleResetAll}
+                title="ページ全体と全ブロックの調整を基準値に戻す"
+                className="inline-flex cursor-pointer items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-700 transition hover:bg-slate-100"
+              >
+                <RotateCcw className="h-2.5 w-2.5" />
+                標準に戻す
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
             <SliderRow
               label="文字サイズ（基準）"
               value={density.fontSizePt}
-              display={`${density.fontSizePt.toFixed(1)} pt`}
+              display={`${density.fontSizePt.toFixed(1)} pt (${formatSigned(deltaFont, 1, '')})`}
               min={DENSITY_BOUNDS.fontSizePt.min}
               max={DENSITY_BOUNDS.fontSizePt.max}
               step={DENSITY_BOUNDS.fontSizePt.step}
@@ -204,7 +246,7 @@ export function PageDensityControl({
             <SliderRow
               label="行間倍率（基準）"
               value={density.lineHeight}
-              display={`${density.lineHeight.toFixed(2)} ×`}
+              display={`${density.lineHeight.toFixed(2)} × (${formatSigned(deltaLh, 2, '')})`}
               min={DENSITY_BOUNDS.lineHeight.min}
               max={DENSITY_BOUNDS.lineHeight.max}
               step={DENSITY_BOUNDS.lineHeight.step}
@@ -213,7 +255,7 @@ export function PageDensityControl({
             <SliderRow
               label="段落間隔（基準）"
               value={density.paragraphSpacingPt}
-              display={`${density.paragraphSpacingPt.toFixed(2)} pt`}
+              display={`${density.paragraphSpacingPt.toFixed(2)} pt (${formatSigned(deltaP, 2, '')})`}
               min={DENSITY_BOUNDS.paragraphSpacingPt.min}
               max={DENSITY_BOUNDS.paragraphSpacingPt.max}
               step={DENSITY_BOUNDS.paragraphSpacingPt.step}
@@ -222,7 +264,7 @@ export function PageDensityControl({
             <SliderRow
               label="見出し間隔（基準）"
               value={density.sectionSpacingPt}
-              display={`${density.sectionSpacingPt.toFixed(1)} pt`}
+              display={`${density.sectionSpacingPt.toFixed(1)} pt (${formatSigned(deltaSec, 1, '')})`}
               min={DENSITY_BOUNDS.sectionSpacingPt.min}
               max={DENSITY_BOUNDS.sectionSpacingPt.max}
               step={DENSITY_BOUNDS.sectionSpacingPt.step}

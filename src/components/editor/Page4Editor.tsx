@@ -2,16 +2,22 @@ import { useEffect, useState } from 'react'
 import { ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import type {
   BulletinDocument,
+  CustomDefaultsStore,
+  CustomLayoutDefault,
   EditorSectionId,
   NextWeekPreviewData,
   PageDensitySettings,
+  PageKey,
   RegularMeeting,
+  ServiceTitleStyle,
+  ServiceTitleStyleKey,
 } from '../../types/bulletin'
+import { DEFAULT_SERVICE_TITLE_STYLE } from '../../utils/autoFit'
 import {
-  DEFAULT_SERVICE_TITLE_STYLE,
-  isBlockOverrideModified,
-  isServiceTitleStyleModified,
-} from '../../utils/autoFit'
+  getEffectiveServiceTitleDefault,
+  isBlockLayoutModified,
+  isServiceTitleModifiedAgainstDefault,
+} from '../../utils/customDefaults'
 import { formatWorshipNumerals } from '../../utils/textSanitize'
 import { PlainInput, PlainTextarea } from '../PlainInputs'
 import {
@@ -23,16 +29,29 @@ import {
 
 interface Page4EditorProps {
   doc: BulletinDocument
+  customDefaults?: CustomDefaultsStore
   onUpdateDoc: (updater: (prev: BulletinDocument) => BulletinDocument) => void
   onChangeDensity: (next: PageDensitySettings) => void
+  onSaveBlockDefault?: (
+    pageKey: PageKey,
+    blockKey: string,
+    layout: CustomLayoutDefault,
+  ) => void
+  onSaveServiceTitleStyleDefault?: (
+    key: ServiceTitleStyleKey,
+    style: ServiceTitleStyle,
+  ) => void
   highlightedSection?: EditorSectionId | null
   expandRequest?: { sectionId: EditorSectionId; seq: number } | null
 }
 
 export function Page4Editor({
   doc,
+  customDefaults,
   onUpdateDoc,
   onChangeDensity,
+  onSaveBlockDefault,
+  onSaveServiceTitleStyleDefault,
   highlightedSection,
   expandRequest,
 }: Page4EditorProps) {
@@ -83,9 +102,16 @@ export function Page4Editor({
 
   const nextWeekTitleStyle =
     page4.serviceTitleStyle ?? DEFAULT_SERVICE_TITLE_STYLE
+  const nextWeekTitleDefault = getEffectiveServiceTitleDefault(
+    'page4.serviceTitleStyle',
+    customDefaults,
+  )
   const isNextWeekModified =
-    isBlockOverrideModified(density.blockOverrides?.nextWeek) ||
-    isServiceTitleStyleModified(nextWeekTitleStyle)
+    isBlockLayoutModified('page4', 'nextWeek', density, customDefaults) ||
+    isServiceTitleModifiedAgainstDefault(
+      nextWeekTitleStyle,
+      nextWeekTitleDefault,
+    )
 
   const highlightClass = (id: EditorSectionId) =>
     highlightedSection === id ? 'editor-section-highlight' : ''
@@ -156,18 +182,38 @@ export function Page4Editor({
           <div className="mb-3 space-y-2">
             <BlockOffsetsEditor
               title="次週礼拝予告の調整（基準値からの差）"
+              pageKey="page4"
               density={density}
               blockKey="nextWeek"
+              customDefaults={customDefaults}
               onChangeDensity={onChangeDensity}
+              onSaveDefault={
+                onSaveBlockDefault
+                  ? (layout) => onSaveBlockDefault('page4', 'nextWeek', layout)
+                  : undefined
+              }
             />
             <ServiceTitleStyleEditor
               title="次週主日・節気名の調整（日付・礼拝名）"
               style={nextWeekTitleStyle}
+              defaultStyle={nextWeekTitleDefault}
+              hasCustomDefault={Boolean(
+                customDefaults?.serviceTitleStyles?.['page4.serviceTitleStyle'],
+              )}
               onChange={(next) =>
                 onUpdateDoc((prev) => ({
                   ...prev,
                   page4: { ...prev.page4, serviceTitleStyle: next },
                 }))
+              }
+              onSaveDefault={
+                onSaveServiceTitleStyleDefault
+                  ? (next) =>
+                      onSaveServiceTitleStyleDefault(
+                        'page4.serviceTitleStyle',
+                        next,
+                      )
+                  : undefined
               }
             />
           </div>
@@ -318,8 +364,11 @@ export function Page4Editor({
             <CardTuningToggleButton
               open={memoTuningOpen}
               onToggle={() => setMemoTuningOpen((v) => !v)}
-              isModified={isBlockOverrideModified(
-                density.blockOverrides?.sermonMemo,
+              isModified={isBlockLayoutModified(
+                'page4',
+                'sermonMemo',
+                density,
+                customDefaults,
               )}
               label="説教メモの文字サイズ・行間・間隔を微調整"
             />
@@ -330,9 +379,17 @@ export function Page4Editor({
           <div className="mb-2.5">
             <BlockOffsetsEditor
               title="説教メモの調整（基準値からの差）"
+              pageKey="page4"
               density={density}
               blockKey="sermonMemo"
+              customDefaults={customDefaults}
               onChangeDensity={onChangeDensity}
+              onSaveDefault={
+                onSaveBlockDefault
+                  ? (layout) =>
+                      onSaveBlockDefault('page4', 'sermonMemo', layout)
+                  : undefined
+              }
             />
           </div>
         </CollapsibleTuningDrawer>
@@ -403,8 +460,11 @@ export function Page4Editor({
           <CardTuningToggleButton
             open={guidanceTuningOpen}
             onToggle={() => setGuidanceTuningOpen((v) => !v)}
-            isModified={isBlockOverrideModified(
-              density.blockOverrides?.worshipGuide,
+            isModified={isBlockLayoutModified(
+              'page4',
+              'worshipGuide',
+              density,
+              customDefaults,
             )}
             label="礼拝・信仰案内の文字サイズ・行間・間隔を微調整"
             compact
@@ -415,9 +475,17 @@ export function Page4Editor({
             <CollapsibleTuningDrawer open={guidanceTuningOpen}>
               <BlockOffsetsEditor
                 title="礼拝・信仰案内の調整（基準値からの差）"
+                pageKey="page4"
                 density={density}
                 blockKey="worshipGuide"
+                customDefaults={customDefaults}
                 onChangeDensity={onChangeDensity}
+                onSaveDefault={
+                  onSaveBlockDefault
+                    ? (layout) =>
+                        onSaveBlockDefault('page4', 'worshipGuide', layout)
+                    : undefined
+                }
               />
             </CollapsibleTuningDrawer>
           </div>
@@ -527,8 +595,11 @@ export function Page4Editor({
           <CardTuningToggleButton
             open={regularTuningOpen}
             onToggle={() => setRegularTuningOpen((v) => !v)}
-            isModified={isBlockOverrideModified(
-              density.blockOverrides?.regularMeetings,
+            isModified={isBlockLayoutModified(
+              'page4',
+              'regularMeetings',
+              density,
+              customDefaults,
             )}
             label="定例集会ボックスの文字サイズ・行間・間隔を微調整"
             compact
@@ -539,9 +610,17 @@ export function Page4Editor({
             <CollapsibleTuningDrawer open={regularTuningOpen}>
               <BlockOffsetsEditor
                 title="定例集会ボックスの調整（基準値からの差）"
+                pageKey="page4"
                 density={density}
                 blockKey="regularMeetings"
+                customDefaults={customDefaults}
                 onChangeDensity={onChangeDensity}
+                onSaveDefault={
+                  onSaveBlockDefault
+                    ? (layout) =>
+                        onSaveBlockDefault('page4', 'regularMeetings', layout)
+                    : undefined
+                }
               />
             </CollapsibleTuningDrawer>
           </div>

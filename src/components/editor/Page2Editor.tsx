@@ -10,15 +10,18 @@ import {
 } from 'lucide-react'
 import type {
   BulletinDocument,
+  CustomDefaultsStore,
+  CustomLayoutDefault,
   EditorSectionId,
   MeetingItem,
   NoticeBullet,
   NoticeItem,
   PageDensitySettings,
+  PageKey,
   PersonalNewsSection,
   SeasonalNoticeSection,
 } from '../../types/bulletin'
-import { isBlockOverrideModified } from '../../utils/autoFit'
+import { isBlockLayoutModified } from '../../utils/customDefaults'
 import { formatMeetingTime } from '../../utils/textSanitize'
 import { PlainInput, PlainTextarea } from '../PlainInputs'
 import {
@@ -29,8 +32,14 @@ import {
 
 interface Page2EditorProps {
   doc: BulletinDocument
+  customDefaults?: CustomDefaultsStore
   onUpdateDoc: (updater: (prev: BulletinDocument) => BulletinDocument) => void
   onChangeDensity: (next: PageDensitySettings) => void
+  onSaveBlockDefault?: (
+    pageKey: PageKey,
+    blockKey: string,
+    layout: CustomLayoutDefault,
+  ) => void
   onBeforeBulkChange?: (undoLabel: string, toastMessage?: string) => void
   highlightedSection?: EditorSectionId | null
   expandRequest?: { sectionId: EditorSectionId; seq: number } | null
@@ -60,8 +69,10 @@ const TAG_PRESETS = [
 
 export function Page2Editor({
   doc,
+  customDefaults,
   onUpdateDoc,
   onChangeDensity,
+  onSaveBlockDefault,
   onBeforeBulkChange,
   highlightedSection,
   expandRequest,
@@ -326,8 +337,11 @@ export function Page2Editor({
               <CardTuningToggleButton
                 open={seasonalTuningOpen}
                 onToggle={() => setSeasonalTuningOpen((v) => !v)}
-                isModified={isBlockOverrideModified(
-                  density.blockOverrides?.seasonalNotice,
+                isModified={isBlockLayoutModified(
+                  'page2',
+                  'seasonalNotice',
+                  density,
+                  customDefaults,
                 )}
                 label="季節・特別案内の文字サイズ・行間・間隔を微調整"
                 compact
@@ -339,9 +353,17 @@ export function Page2Editor({
             <div className="mb-3">
               <BlockOffsetsEditor
                 title="季節・特別案内の調整（基準値からの差）"
+                pageKey="page2"
                 density={density}
                 blockKey="seasonalNotice"
+                customDefaults={customDefaults}
                 onChangeDensity={onChangeDensity}
+                onSaveDefault={
+                  onSaveBlockDefault
+                    ? (layout) =>
+                        onSaveBlockDefault('page2', 'seasonalNotice', layout)
+                    : undefined
+                }
               />
             </div>
           </CollapsibleTuningDrawer>
@@ -505,8 +527,11 @@ export function Page2Editor({
             <CardTuningToggleButton
               open={meetingsTuningOpen}
               onToggle={() => setMeetingsTuningOpen((v) => !v)}
-              isModified={isBlockOverrideModified(
-                density.blockOverrides?.meetings,
+              isModified={isBlockLayoutModified(
+                'page2',
+                'meetings',
+                density,
+                customDefaults,
               )}
               label="集会予定（今週・次週）の文字サイズ・行間・間隔を微調整"
             />
@@ -517,9 +542,17 @@ export function Page2Editor({
             <div className="mb-3">
               <BlockOffsetsEditor
                 title="集会予定（今週・次週）の調整（基準値からの差）"
+                pageKey="page2"
                 density={density}
                 blockKey="meetings"
+                customDefaults={customDefaults}
                 onChangeDensity={onChangeDensity}
+                onSaveDefault={
+                  onSaveBlockDefault
+                    ? (layout) =>
+                        onSaveBlockDefault('page2', 'meetings', layout)
+                    : undefined
+                }
               />
             </div>
           </CollapsibleTuningDrawer>
@@ -626,8 +659,11 @@ export function Page2Editor({
               <CardTuningToggleButton
                 open={personalTuningOpen}
                 onToggle={() => setPersonalTuningOpen((v) => !v)}
-                isModified={isBlockOverrideModified(
-                  density.blockOverrides?.personalAndReports,
+                isModified={isBlockLayoutModified(
+                  'page2',
+                  'personalAndReports',
+                  density,
+                  customDefaults,
                 )}
                 label="個人消息・報告の文字サイズ・行間・間隔を微調整"
                 compact
@@ -639,9 +675,21 @@ export function Page2Editor({
             <div className="mb-3">
               <BlockOffsetsEditor
                 title="個人消息・報告の調整（基準値からの差）"
+                pageKey="page2"
                 density={density}
                 blockKey="personalAndReports"
+                customDefaults={customDefaults}
                 onChangeDensity={onChangeDensity}
+                onSaveDefault={
+                  onSaveBlockDefault
+                    ? (layout) =>
+                        onSaveBlockDefault(
+                          'page2',
+                          'personalAndReports',
+                          layout,
+                        )
+                    : undefined
+                }
               />
             </div>
           </CollapsibleTuningDrawer>
@@ -732,8 +780,11 @@ export function Page2Editor({
             <CardTuningToggleButton
               open={personalTuningOpen}
               onToggle={() => setPersonalTuningOpen((v) => !v)}
-              isModified={isBlockOverrideModified(
-                density.blockOverrides?.personalAndReports,
+              isModified={isBlockLayoutModified(
+                'page2',
+                'personalAndReports',
+                density,
+                customDefaults,
               )}
               label="個人消息・報告の文字サイズ・行間・間隔を微調整"
               compact
@@ -745,9 +796,21 @@ export function Page2Editor({
             <CollapsibleTuningDrawer open={personalTuningOpen}>
               <BlockOffsetsEditor
                 title="個人消息・報告の調整（基準値からの差）"
+                pageKey="page2"
                 density={density}
                 blockKey="personalAndReports"
+                customDefaults={customDefaults}
                 onChangeDensity={onChangeDensity}
+                onSaveDefault={
+                  onSaveBlockDefault
+                    ? (layout) =>
+                        onSaveBlockDefault(
+                          'page2',
+                          'personalAndReports',
+                          layout,
+                        )
+                    : undefined
+                }
               />
             </CollapsibleTuningDrawer>
           </div>
@@ -801,8 +864,11 @@ export function Page2Editor({
             <CardTuningToggleButton
               open={noticesTuningOpen}
               onToggle={() => setNoticesTuningOpen((v) => !v)}
-              isModified={isBlockOverrideModified(
-                density.blockOverrides?.notices,
+              isModified={isBlockLayoutModified(
+                'page2',
+                'notices',
+                density,
+                customDefaults,
               )}
               label="2面お知らせの文字サイズ・行間・間隔を微調整"
             />
@@ -813,9 +879,16 @@ export function Page2Editor({
           <div className="mb-3">
             <BlockOffsetsEditor
               title="2面お知らせの調整（基準値からの差）"
+              pageKey="page2"
               density={density}
               blockKey="notices"
+              customDefaults={customDefaults}
               onChangeDensity={onChangeDensity}
+              onSaveDefault={
+                onSaveBlockDefault
+                  ? (layout) => onSaveBlockDefault('page2', 'notices', layout)
+                  : undefined
+              }
             />
           </div>
         </CollapsibleTuningDrawer>

@@ -32,6 +32,8 @@ interface DataArchiveDrawerProps {
   ) => Promise<boolean> | boolean
   onFontChange: (fontFamily: FontFamilyKey) => void
   onResetSample: () => void
+  hasCustomDefaults: boolean
+  onResetCustomDefaults: () => void
   onToast: (message: string, tone?: 'info' | 'error') => void
 }
 
@@ -47,6 +49,8 @@ export function DataArchiveDrawer({
   onImportJson,
   onFontChange,
   onResetSample,
+  hasCustomDefaults,
+  onResetCustomDefaults,
   onToast,
 }: DataArchiveDrawerProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -183,7 +187,7 @@ export function DataArchiveDrawer({
               </select>
             </div>
 
-            <div className="border-t border-slate-200 pt-2.5">
+            <div className="space-y-2 border-t border-slate-200 pt-2.5">
               <button
                 type="button"
                 onClick={() => {
@@ -194,6 +198,20 @@ export function DataArchiveDrawer({
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 初期サンプルデータを復元
+              </button>
+              <button
+                type="button"
+                disabled={!hasCustomDefaults}
+                onClick={onResetCustomDefaults}
+                title={
+                  hasCustomDefaults
+                    ? '保存されている各ブロック・ページの微調整デフォルト基準値を工場出荷時の初期値に戻します'
+                    : '保存済みの微調整デフォルト基準値はありません'
+                }
+                className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-800 disabled:cursor-default disabled:opacity-45"
+              >
+                <RotateCcw className="h-3 w-3" />
+                微調整の基準値を初期値に戻す
               </button>
             </div>
           </section>

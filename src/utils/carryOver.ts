@@ -1,9 +1,21 @@
 import type {
   BulletinDocument,
+  CustomDefaultsStore,
   MeetingItem,
   MeetingReportItem,
+  PageKey,
   SeasonalNoticeSection,
 } from '../types/bulletin'
+import { cloneBlockOverrides, PAGE_BLOCK_SPECS } from './autoFit'
+import {
+  buildBaselineDensityForPage,
+  getEffectiveLeaderLineDefault,
+  getEffectiveOfferingLongLabelDefault,
+  getEffectiveServiceTitleDefault,
+  hasCustomBlockDefault,
+  hasCustomPageDefault,
+  loadCustomDefaults,
+} from './customDefaults'
 import { formatJapaneseDate, formatWorshipNumerals } from './textSanitize'
 
 export function addDaysIso(isoDate: string, days: number): string {
@@ -220,11 +232,36 @@ export function getCarryOverSummary(doc: BulletinDocument): CarryOverSummary {
   }
 }
 
-export function carryOverToNextWeek(doc: BulletinDocument): BulletinDocument {
+export function carryOverToNextWeek(
+  doc: BulletinDocument,
+  customDefaults?: CustomDefaultsStore,
+): BulletinDocument {
+  const store = customDefaults ?? loadCustomDefaults()
   const nextDate = addDaysIso(doc.date, 7)
   const followingDate = addDaysIso(nextDate, 7)
   const ts = Date.now()
   const { nextWeek } = doc.page4
+
+  const nextDensity = (['page1', 'page2', 'page3', 'page4'] as PageKey[]).reduce(
+    (acc, pk) => {
+      const hasCustom =
+        hasCustomPageDefault(store, pk) ||
+        PAGE_BLOCK_SPECS[pk].some((spec) =>
+          hasCustomBlockDefault(store, pk, spec.key),
+        )
+      acc[pk] = hasCustom
+        ? buildBaselineDensityForPage(pk, store)
+        : {
+            ...doc.density[pk],
+            blockOverrides: cloneBlockOverrides(
+              doc.density[pk].blockOverrides,
+              pk,
+            ),
+          }
+      return acc
+    },
+    {} as BulletinDocument['density'],
+  )
 
   const promotedServiceTitle =
     nextWeek.serviceTitle
@@ -269,15 +306,48 @@ export function carryOverToNextWeek(doc: BulletinDocument): BulletinDocument {
       preservedLongLabelOverrides[k] = { ...v }
     }
   }
+  if (store.longLabelOverrides) {
+    for (const [k, v] of Object.entries(store.longLabelOverrides)) {
+      if (!k.startsWith('custom-') && v) {
+        preservedLongLabelOverrides[k] = { ...v }
+      }
+    }
+  }
+
+  const nextP1ServiceTitleStyle = store.serviceTitleStyles?.[
+    'page1.serviceTitleStyle'
+  ]
+    ? getEffectiveServiceTitleDefault('page1.serviceTitleStyle', store)
+    : { ...doc.page1.serviceTitleStyle }
+  const nextP1ScriptureStyle = store.serviceTitleStyles?.['page1.scriptureStyle']
+    ? getEffectiveServiceTitleDefault('page1.scriptureStyle', store)
+    : { ...doc.page1.scriptureStyle }
+  const nextLeaderLineStyle =
+    store.leaderLineStyle !== undefined
+      ? getEffectiveLeaderLineDefault(store)
+      : doc.page1.leaderLineStyle
+  const nextOfferingDefault = store.offeringLongLabel
+    ? getEffectiveOfferingLongLabelDefault(store)
+    : {
+        scaleX: doc.page3.offeringLongLabelScaleX,
+        letterSpacingEm: doc.page3.offeringLongLabelLetterSpacingEm,
+      }
+  const nextP4ServiceTitleStyle = store.serviceTitleStyles?.[
+    'page4.serviceTitleStyle'
+  ]
+    ? getEffectiveServiceTitleDefault('page4.serviceTitleStyle', store)
+    : { ...doc.page4.serviceTitleStyle }
 
   return {
     ...doc,
     issueNumber: doc.issueNumber + 1,
     date: nextDate,
+    density: nextDensity,
     page1: {
       ...doc.page1,
-      serviceTitleStyle: { ...doc.page1.serviceTitleStyle },
-      scriptureStyle: { ...doc.page1.scriptureStyle },
+      serviceTitleStyle: nextP1ServiceTitleStyle,
+      scriptureStyle: nextP1ScriptureStyle,
+      leaderLineStyle: nextLeaderLineStyle,
       longLabelOverrides: preservedLongLabelOverrides,
       startTime: nextWeek.startTime.trim() || doc.page1.startTime,
       serviceTitle: formatWorshipNumerals(promotedServiceTitle),
@@ -347,9 +417,8 @@ export function carryOverToNextWeek(doc: BulletinDocument): BulletinDocument {
     },
     notices: continuedNotices,
     page3: {
-      offeringLongLabelScaleX: doc.page3.offeringLongLabelScaleX,
-      offeringLongLabelLetterSpacingEm:
-        doc.page3.offeringLongLabelLetterSpacingEm,
+      offeringLongLabelScaleX: nextOfferingDefault.scaleX,
+      offeringLongLabelLetterSpacingEm: nextOfferingDefault.letterSpacingEm,
       anniversaries: {
         birth: [],
         baptism: [],
@@ -377,7 +446,7 @@ export function carryOverToNextWeek(doc: BulletinDocument): BulletinDocument {
     },
     page4: {
       ...doc.page4,
-      serviceTitleStyle: { ...doc.page4.serviceTitleStyle },
+      serviceTitleStyle: nextP4ServiceTitleStyle,
       nextWeek: {
         dateLabel: formatMonthDay(followingDate),
         serviceTitle: '',

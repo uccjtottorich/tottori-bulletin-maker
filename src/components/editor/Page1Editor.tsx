@@ -2,22 +2,33 @@ import { useEffect, useState } from 'react'
 import { ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import type {
   BulletinDocument,
+  CustomDefaultsStore,
+  CustomLayoutDefault,
   CustomItemPosition,
   CustomWorshipItem,
   EditorSectionId,
+  LeaderLineStyle,
+  LongLabelStyle,
   Page1Data,
   PageDensitySettings,
+  PageKey,
+  ServiceTitleStyle,
+  ServiceTitleStyleKey,
   SpecialOrderToggles,
 } from '../../types/bulletin'
 import {
   DEFAULT_SERVICE_TITLE_STYLE,
-  getDefaultLongLabelStyle,
   getEffectiveLongLabelStyle,
-  isBlockOverrideModified,
   isLongLabelStyleModified,
-  isServiceTitleStyleModified,
   LONG_LABEL_BOUNDS,
 } from '../../utils/autoFit'
+import {
+  getEffectiveLeaderLineDefault,
+  getEffectiveLongLabelDefault,
+  getEffectiveServiceTitleDefault,
+  isBlockLayoutModified,
+  isServiceTitleModifiedAgainstDefault,
+} from '../../utils/customDefaults'
 import {
   formatWorshipNumerals,
   normalizeCommunionDutyInput,
@@ -36,8 +47,20 @@ import {
 
 interface Page1EditorProps {
   doc: BulletinDocument
+  customDefaults?: CustomDefaultsStore
   onUpdateDoc: (updater: (prev: BulletinDocument) => BulletinDocument) => void
   onChangeDensity: (next: PageDensitySettings) => void
+  onSaveBlockDefault?: (
+    pageKey: PageKey,
+    blockKey: string,
+    layout: CustomLayoutDefault,
+  ) => void
+  onSaveServiceTitleStyleDefault?: (
+    key: ServiceTitleStyleKey,
+    style: ServiceTitleStyle,
+  ) => void
+  onSaveLeaderLineDefault?: (style: LeaderLineStyle) => void
+  onSaveLongLabelDefault?: (rowKey: string, style: LongLabelStyle) => void
   highlightedSection?: EditorSectionId | null
   expandRequest?: { sectionId: EditorSectionId; seq: number } | null
 }
@@ -64,8 +87,13 @@ const POSITION_LABELS: Record<CustomItemPosition, string> = {
 
 export function Page1Editor({
   doc,
+  customDefaults,
   onUpdateDoc,
   onChangeDensity,
+  onSaveBlockDefault,
+  onSaveServiceTitleStyleDefault,
+  onSaveLeaderLineDefault,
+  onSaveLongLabelDefault,
   highlightedSection,
   expandRequest,
 }: Page1EditorProps) {
@@ -153,10 +181,23 @@ export function Page1Editor({
 
   const serviceTitleStyle = page1.serviceTitleStyle ?? DEFAULT_SERVICE_TITLE_STYLE
   const scriptureStyle = page1.scriptureStyle ?? DEFAULT_SERVICE_TITLE_STYLE
+  const serviceTitleDefault = getEffectiveServiceTitleDefault(
+    'page1.serviceTitleStyle',
+    customDefaults,
+  )
+  const scriptureDefault = getEffectiveServiceTitleDefault(
+    'page1.scriptureStyle',
+    customDefaults,
+  )
+  const leaderLineDefault = getEffectiveLeaderLineDefault(customDefaults)
   const longLabelItems = getLongOrderLabelItems(page1)
   const longLabelEntries: PerItemLongLabelEntry[] = longLabelItems.map(
     (item) => {
-      const def = getDefaultLongLabelStyle(item.charCount)
+      const def = getEffectiveLongLabelDefault(
+        item.key,
+        item.charCount,
+        customDefaults,
+      )
       const eff = getEffectiveLongLabelStyle(
         page1.longLabelOverrides,
         item.key,
@@ -170,6 +211,7 @@ export function Page1Editor({
         letterSpacingEm: eff.letterSpacingEm,
         defaultScaleX: def.scaleX,
         defaultLetterSpacingEm: def.letterSpacingEm,
+        hasCustomDefault: Boolean(customDefaults?.longLabelOverrides?.[item.key]),
       }
     },
   )
@@ -208,9 +250,19 @@ export function Page1Editor({
   }
 
   const resetLongLabelOverride = (rowKey: string) => {
+    const targetItem = longLabelItems.find((item) => item.key === rowKey)
     onUpdateDoc((prev) => {
       const nextOverrides = { ...(prev.page1.longLabelOverrides ?? {}) }
-      delete nextOverrides[rowKey]
+      const saved = customDefaults?.longLabelOverrides?.[rowKey]
+      if (
+        saved &&
+        targetItem &&
+        isLongLabelStyleModified(saved, targetItem.charCount)
+      ) {
+        nextOverrides[rowKey] = { ...saved }
+      } else {
+        delete nextOverrides[rowKey]
+      }
       return {
         ...prev,
         page1: {
@@ -222,18 +274,25 @@ export function Page1Editor({
   }
 
   const resetAllLongLabelOverrides = () => {
-    updatePage1('longLabelOverrides', {})
+    const nextOverrides: Record<string, LongLabelStyle> = {}
+    for (const item of longLabelItems) {
+      const saved = customDefaults?.longLabelOverrides?.[item.key]
+      if (saved && isLongLabelStyleModified(saved, item.charCount)) {
+        nextOverrides[item.key] = { ...saved }
+      }
+    }
+    updatePage1('longLabelOverrides', nextOverrides)
   }
 
   const isOrderModified =
-    isBlockOverrideModified(density.blockOverrides?.orderOfWorship) ||
+    isBlockLayoutModified('page1', 'orderOfWorship', density, customDefaults) ||
     longLabelEntries.some(
       (item) =>
         item.scaleX !== item.defaultScaleX ||
         Math.abs(item.letterSpacingEm - item.defaultLetterSpacingEm) > 1e-6,
     ) ||
-    (page1.leaderLineStyle ?? 'none') !== 'none' ||
-    isServiceTitleStyleModified(scriptureStyle)
+    (page1.leaderLineStyle ?? 'none') !== leaderLineDefault ||
+    isServiceTitleModifiedAgainstDefault(scriptureStyle, scriptureDefault)
 
   const highlightClass = (id: EditorSectionId) =>
     highlightedSection === id ? 'editor-section-highlight' : ''
@@ -253,7 +312,10 @@ export function Page1Editor({
           <CardTuningToggleButton
             open={issueTuningOpen}
             onToggle={() => setIssueTuningOpen((v) => !v)}
-            isModified={isServiceTitleStyleModified(serviceTitleStyle)}
+            isModified={isServiceTitleModifiedAgainstDefault(
+              serviceTitleStyle,
+              serviceTitleDefault,
+            )}
             label="主日・節気名の横幅・字間・文字サイズを微調整"
           />
         </div>
@@ -314,7 +376,20 @@ export function Page1Editor({
           <ServiceTitleStyleEditor
             title="主日・節気名の調整（礼拝式順下）"
             style={serviceTitleStyle}
+            defaultStyle={serviceTitleDefault}
+            hasCustomDefault={Boolean(
+              customDefaults?.serviceTitleStyles?.['page1.serviceTitleStyle'],
+            )}
             onChange={(next) => updatePage1('serviceTitleStyle', next)}
+            onSaveDefault={
+              onSaveServiceTitleStyleDefault
+                ? (next) =>
+                    onSaveServiceTitleStyleDefault(
+                      'page1.serviceTitleStyle',
+                      next,
+                    )
+                : undefined
+            }
           />
         </CollapsibleTuningDrawer>
       </section>
@@ -547,9 +622,17 @@ export function Page1Editor({
           <div className="mb-3 space-y-2">
             <BlockOffsetsEditor
               title="礼拝式順ブロックの調整（基準値からの差）"
+              pageKey="page1"
               density={density}
               blockKey="orderOfWorship"
+              customDefaults={customDefaults}
               onChangeDensity={onChangeDensity}
+              onSaveDefault={
+                onSaveBlockDefault
+                  ? (layout) =>
+                      onSaveBlockDefault('page1', 'orderOfWorship', layout)
+                  : undefined
+              }
             />
             <PerItemLongLabelStyleEditor
               title="5文字以上の式順ラベル調整（項目別）"
@@ -558,15 +641,32 @@ export function Page1Editor({
               onChangeItem={updateLongLabelOverride}
               onResetItem={resetLongLabelOverride}
               onResetAll={resetAllLongLabelOverrides}
+              onSaveDefaultItem={onSaveLongLabelDefault}
             />
             <LeaderLineStyleEditor
               style={page1.leaderLineStyle ?? 'none'}
+              defaultStyle={leaderLineDefault}
+              hasCustomDefault={customDefaults?.leaderLineStyle !== undefined}
               onChange={(style) => updatePage1('leaderLineStyle', style)}
+              onSaveDefault={onSaveLeaderLineDefault}
             />
             <ServiceTitleStyleEditor
               title="礼拝式順『聖書』欄の調整（長い新約聖書名等）"
               style={scriptureStyle}
+              defaultStyle={scriptureDefault}
+              hasCustomDefault={Boolean(
+                customDefaults?.serviceTitleStyles?.['page1.scriptureStyle'],
+              )}
               onChange={(next) => updatePage1('scriptureStyle', next)}
+              onSaveDefault={
+                onSaveServiceTitleStyleDefault
+                  ? (next) =>
+                      onSaveServiceTitleStyleDefault(
+                        'page1.scriptureStyle',
+                        next,
+                      )
+                  : undefined
+              }
             />
           </div>
         </CollapsibleTuningDrawer>
@@ -666,8 +766,11 @@ export function Page1Editor({
           <CardTuningToggleButton
             open={ministersTuningOpen}
             onToggle={() => setMinistersTuningOpen((v) => !v)}
-            isModified={isBlockOverrideModified(
-              density.blockOverrides?.ministersAndNote,
+            isModified={isBlockLayoutModified(
+              'page1',
+              'ministersAndNote',
+              density,
+              customDefaults,
             )}
             label="奉仕者欄・下部注記の文字サイズ・行間・間隔を微調整"
           />
@@ -730,9 +833,17 @@ export function Page1Editor({
         <CollapsibleTuningDrawer open={ministersTuningOpen}>
           <BlockOffsetsEditor
             title="奉仕者欄・注記の調整（基準値からの差）"
+            pageKey="page1"
             density={density}
             blockKey="ministersAndNote"
+            customDefaults={customDefaults}
             onChangeDensity={onChangeDensity}
+            onSaveDefault={
+              onSaveBlockDefault
+                ? (layout) =>
+                    onSaveBlockDefault('page1', 'ministersAndNote', layout)
+                : undefined
+            }
           />
         </CollapsibleTuningDrawer>
       </section>
@@ -759,7 +870,12 @@ export function Page1Editor({
           <CardTuningToggleButton
             open={headerTuningOpen}
             onToggle={() => setHeaderTuningOpen((v) => !v)}
-            isModified={isBlockOverrideModified(density.blockOverrides?.header)}
+            isModified={isBlockLayoutModified(
+              'page1',
+              'header',
+              density,
+              customDefaults,
+            )}
             label="教会ヘッダーの文字サイズ・行間・間隔を微調整"
             compact
           />
@@ -769,9 +885,16 @@ export function Page1Editor({
             <CollapsibleTuningDrawer open={headerTuningOpen}>
               <BlockOffsetsEditor
                 title="教会ヘッダーの調整（基準値からの差）"
+                pageKey="page1"
                 density={density}
                 blockKey="header"
+                customDefaults={customDefaults}
                 onChangeDensity={onChangeDensity}
+                onSaveDefault={
+                  onSaveBlockDefault
+                    ? (layout) => onSaveBlockDefault('page1', 'header', layout)
+                    : undefined
+                }
               />
             </CollapsibleTuningDrawer>
           </div>
