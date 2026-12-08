@@ -13,8 +13,6 @@ import type {
 import {
   cloneDefaultDensity,
   DEFAULT_DENSITY_BY_PAGE,
-  DEFAULT_LONG_LABEL_LETTER_SPACING_EM,
-  DEFAULT_LONG_LABEL_SCALE_X,
   DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM,
   DEFAULT_OFFERING_LONG_LABEL_SCALE_X,
   DENSITY_BOUNDS,
@@ -32,10 +30,7 @@ interface PageDensityControlProps {
   measurement: PageMeasurement | undefined
   onChange: (next: PageDensitySettings) => void
   onAutoFit: () => void
-  onLongLabelChange?: (patch: {
-    longLabelScaleX?: number
-    longLabelLetterSpacingEm?: number
-  }) => void
+  onLongLabelOverridesReset?: () => void
   onOfferingLongLabelChange?: (patch: {
     offeringLongLabelScaleX?: number
     offeringLongLabelLetterSpacingEm?: number
@@ -53,7 +48,7 @@ export function PageDensityControl({
   measurement,
   onChange,
   onAutoFit,
-  onLongLabelChange,
+  onLongLabelOverridesReset,
   onOfferingLongLabelChange,
   onServiceTitleStyleReset,
   onScriptureStyleReset,
@@ -86,11 +81,8 @@ export function PageDensityControl({
 
   const handleResetAll = () => {
     onChange(cloneDefaultDensity(pageKey))
-    if (pageKey === 'page1' && onLongLabelChange) {
-      onLongLabelChange({
-        longLabelScaleX: DEFAULT_LONG_LABEL_SCALE_X,
-        longLabelLetterSpacingEm: DEFAULT_LONG_LABEL_LETTER_SPACING_EM,
-      })
+    if (pageKey === 'page1' && onLongLabelOverridesReset) {
+      onLongLabelOverridesReset()
     }
     if (pageKey === 'page3' && onOfferingLongLabelChange) {
       onOfferingLongLabelChange({

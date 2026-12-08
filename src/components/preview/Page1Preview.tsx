@@ -1,14 +1,15 @@
 import churchIllustration from '../../assets/church-illustration.jpg'
 import type {
   BulletinDocument,
-  CustomItemPosition,
   EditorSectionId,
   LeaderLineStyle,
   PageKey,
 } from '../../types/bulletin'
 import {
+  cleanWorshipLabel,
   DEFAULT_SERVICE_TITLE_STYLE,
   getBlockContainerStyle,
+  getEffectiveLongLabelStyle,
   getServiceTitleInlineStyle,
 } from '../../utils/autoFit'
 import {
@@ -17,18 +18,11 @@ import {
   formatJapaneseDate,
   formatWorshipNumerals,
 } from '../../utils/textSanitize'
+import { buildOrderOfWorshipRows } from '../../utils/worshipOrder'
 
 interface Page1PreviewProps {
   doc: BulletinDocument
   onSelectSection?: (page: PageKey, sectionId: EditorSectionId) => void
-}
-
-interface RenderOrderRow {
-  key: string
-  stand: boolean
-  label: string
-  content: string
-  leader: string
 }
 
 /**
@@ -92,7 +86,7 @@ function RoleCell({ role }: { role: string }) {
 
 export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
   const { churchHeader, page1, issueNumber, date } = doc
-  const { specialToggles, customItems } = page1
+  const { specialToggles } = page1
   const leaderStyle = page1.leaderLineStyle ?? 'none'
   const interactive = Boolean(onSelectSection)
 
@@ -115,208 +109,7 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
       </span>
     ) : null
 
-  const customAt = (pos: CustomItemPosition): RenderOrderRow[] =>
-    customItems
-      .filter((c) => c.position === pos)
-      .map((c) => ({
-        key: `custom-${c.id}`,
-        stand: c.stand,
-        label: c.label,
-        content: c.content,
-        leader: c.leader,
-      }))
-
-  const rows: RenderOrderRow[] = [
-    {
-      key: 'prelude',
-      stand: false,
-      label: '前奏',
-      content: '',
-      leader: page1.preludeLeader,
-    },
-    {
-      key: 'call',
-      stand: false,
-      label: '招詞',
-      content: page1.callToWorship,
-      leader: page1.callToWorshipLeader,
-    },
-    {
-      key: 'open-hymn',
-      stand: page1.openingHymnStand,
-      label: '讃美歌',
-      content: page1.openingHymn,
-      leader: page1.openingHymnLeader,
-    },
-    {
-      key: 'lords-prayer',
-      stand: page1.lordsPrayerStand,
-      label: '主の祈り',
-      content: page1.lordsPrayer,
-      leader: page1.lordsPrayerLeader,
-    },
-    {
-      key: 'psalm',
-      stand: false,
-      label: '交読詩編',
-      content: page1.responsivePsalm,
-      leader: page1.responsivePsalmLeader,
-    },
-    {
-      key: 'creed',
-      stand: false,
-      label: '使徒信条',
-      content: page1.apostlesCreed,
-      leader: page1.apostlesCreedLeader,
-    },
-    {
-      key: 'scripture',
-      stand: false,
-      label: '聖書',
-      content: page1.scripture,
-      leader: page1.scriptureLeader,
-    },
-    {
-      key: 'pastoral-prayer',
-      stand: false,
-      label: '牧会祈祷',
-      content: '',
-      leader: page1.pastoralPrayerLeader,
-    },
-    {
-      key: 'sermon-hymn',
-      stand: page1.sermonHymnStand,
-      label: '讃美歌',
-      content: page1.sermonHymn,
-      leader: page1.sermonHymnLeader,
-    },
-    ...(specialToggles.anthem.enabled
-      ? [
-          {
-            key: 'special-anthem',
-            stand: specialToggles.anthem.stand,
-            label: '讃美奉唱',
-            content: specialToggles.anthem.content,
-            leader: specialToggles.anthem.leader,
-          },
-        ]
-      : []),
-    ...customAt('beforeSermon'),
-    {
-      key: 'sermon',
-      stand: false,
-      label: '説教',
-      content: page1.sermonTitle,
-      leader: page1.sermonLeader,
-    },
-    {
-      key: 'prayer',
-      stand: false,
-      label: '祈祷',
-      content: '',
-      leader: page1.prayerLeader,
-    },
-    ...customAt('afterSermon'),
-    {
-      key: 'response-hymn',
-      stand: page1.responseHymnStand,
-      label: '讃美歌',
-      content: page1.responseHymn,
-      leader: page1.responseHymnLeader,
-    },
-    ...(specialToggles.communion.enabled
-      ? [
-          {
-            key: 'special-communion',
-            stand: specialToggles.communion.stand,
-            label: '聖餐式',
-            content: specialToggles.communion.content,
-            leader: specialToggles.communion.leader,
-          },
-        ]
-      : []),
-    ...(specialToggles.birthdayBlessing.enabled
-      ? [
-          {
-            key: 'special-birthday',
-            stand: specialToggles.birthdayBlessing.stand,
-            label: '誕生者祝福',
-            content: specialToggles.birthdayBlessing.content,
-            leader: specialToggles.birthdayBlessing.leader,
-          },
-        ]
-      : []),
-    ...(specialToggles.elderBlessing.enabled
-      ? [
-          {
-            key: 'special-elder',
-            stand: specialToggles.elderBlessing.stand,
-            label: '敬老祝福祈祷',
-            content: specialToggles.elderBlessing.content,
-            leader: specialToggles.elderBlessing.leader,
-          },
-        ]
-      : []),
-    ...(specialToggles.childBlessing.enabled
-      ? [
-          {
-            key: 'special-child',
-            stand: specialToggles.childBlessing.stand,
-            label: '子ども祝福',
-            content: specialToggles.childBlessing.content,
-            leader: specialToggles.childBlessing.leader,
-          },
-        ]
-      : []),
-    ...(specialToggles.bereavedIntro.enabled
-      ? [
-          {
-            key: 'special-bereaved',
-            stand: specialToggles.bereavedIntro.stand,
-            label: '遺族紹介',
-            content: specialToggles.bereavedIntro.content,
-            leader: specialToggles.bereavedIntro.leader,
-          },
-        ]
-      : []),
-    ...customAt('beforeOffering'),
-    {
-      key: 'offering',
-      stand: false,
-      label: '献金',
-      content: page1.offeringContent,
-      leader: page1.offeringLeader,
-    },
-    {
-      key: 'thanksgiving-prayer',
-      stand: false,
-      label: '感謝祈祷',
-      content: '',
-      leader: page1.thanksgivingPrayerLeader,
-    },
-    ...customAt('afterOffering'),
-    {
-      key: 'sending',
-      stand: page1.sendingHymnStand,
-      label: '派遣',
-      content: page1.sendingHymn,
-      leader: page1.sendingHymnLeader,
-    },
-    {
-      key: 'benediction',
-      stand: page1.benedictionStand,
-      label: '祝祷',
-      content: '',
-      leader: page1.benedictionLeader,
-    },
-    {
-      key: 'postlude',
-      stand: false,
-      label: '後奏',
-      content: '',
-      leader: page1.postludeLeader,
-    },
-  ]
+  const rows = buildOrderOfWorshipRows(page1)
 
   return (
     <div className="flex flex-col text-neutral-900">
@@ -443,12 +236,17 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
             style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.42)' }}
           >
             {rows.map((row) => {
-              const cleanLabel = row.label.replace(/[\s\u3000]+/g, '')
+              const cleanLabel = cleanWorshipLabel(row.label)
               const charCount = Array.from(cleanLabel).length
               const hasContent = row.content.trim().length > 0
               const hasLeader = row.leader.trim().length > 0
-              const longScaleX = (page1.longLabelScaleX ?? 92) / 100
-              const longLsEm = page1.longLabelLetterSpacingEm ?? -0.02
+              const effectiveLongStyle = getEffectiveLongLabelStyle(
+                page1.longLabelOverrides,
+                row.key,
+                charCount,
+              )
+              const longScaleX = effectiveLongStyle.scaleX / 100
+              const longLsEm = effectiveLongStyle.letterSpacingEm
               const longWidthEm = Math.max(
                 2.5,
                 (charCount + (charCount - 1) * longLsEm) * longScaleX,

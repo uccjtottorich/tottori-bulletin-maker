@@ -99,14 +99,22 @@ export interface ServiceTitleStyle {
   fontSizeOffsetPt: number
 }
 
+export interface LongLabelStyle {
+  scaleX: number
+  letterSpacingEm: number
+}
+
 export interface Page1Data {
   startTime: string
   serviceTitle: string
   serviceTitleStyle: ServiceTitleStyle
   scriptureStyle: ServiceTitleStyle
   leaderLineStyle: LeaderLineStyle
-  longLabelScaleX: number
-  longLabelLetterSpacingEm: number
+  /** @deprecated Legacy global setting kept optional for JSON backward compatibility */
+  longLabelScaleX?: number
+  /** @deprecated Legacy global setting kept optional for JSON backward compatibility */
+  longLabelLetterSpacingEm?: number
+  longLabelOverrides: Record<string, LongLabelStyle>
   preludeLeader: string
   callToWorship: string
   callToWorshipLeader: string

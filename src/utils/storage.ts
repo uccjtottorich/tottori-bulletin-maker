@@ -1,7 +1,9 @@
 import type {
   BlockLayoutOffsets,
   BulletinDocument,
+  LongLabelStyle,
   OfferingData,
+  Page1Data,
   PageKey,
   SpecialOfferingEntry,
 } from '../types/bulletin'
@@ -9,8 +11,13 @@ import { createSamplePreset } from '../data/samplePreset'
 import {
   cloneBlockOverrides,
   createDefaultBlockOverrides,
+  DEFAULT_LONG_LABEL_LETTER_SPACING_EM,
+  DEFAULT_LONG_LABEL_SCALE_X,
+  getDefaultLongLabelStyle,
+  LONG_LABEL_BOUNDS,
   ZERO_BLOCK_OFFSETS,
 } from './autoFit'
+import { getLongOrderLabelItems } from './worshipOrder'
 
 const STORAGE_KEY = 'church-bulletin-maker:doc:v1.7'
 
@@ -66,6 +73,111 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
         : fallback.fontSizeOffsetPt,
   })
 
+  const clampLongLabelStyle = (
+    scaleX: number,
+    letterSpacingEm: number,
+  ): LongLabelStyle => ({
+    scaleX: Math.min(
+      LONG_LABEL_BOUNDS.scaleX.max,
+      Math.max(LONG_LABEL_BOUNDS.scaleX.min, scaleX),
+    ),
+    letterSpacingEm: Math.min(
+      LONG_LABEL_BOUNDS.letterSpacingEm.max,
+      Math.max(LONG_LABEL_BOUNDS.letterSpacingEm.min, letterSpacingEm),
+    ),
+  })
+
+  const {
+    longLabelScaleX: rawLegacyScaleX,
+    longLabelLetterSpacingEm: rawLegacyLsEm,
+    longLabelOverrides: rawLongLabelOverrides,
+    ...restRawPage1
+  } = raw.page1 ?? {}
+
+  const draftPage1: Page1Data = {
+    ...base.page1,
+    ...restRawPage1,
+    serviceTitleStyle: mergeServiceTitleStyle(
+      raw.page1?.serviceTitleStyle,
+      base.page1.serviceTitleStyle,
+    ),
+    scriptureStyle: mergeServiceTitleStyle(
+      raw.page1?.scriptureStyle,
+      base.page1.scriptureStyle,
+    ),
+    leaderLineStyle:
+      raw.page1?.leaderLineStyle === 'dotted' ||
+      raw.page1?.leaderLineStyle === 'solid' ||
+      raw.page1?.leaderLineStyle === 'none'
+        ? raw.page1.leaderLineStyle
+        : 'none',
+    longLabelOverrides: {},
+    specialToggles: {
+      ...base.page1.specialToggles,
+      ...(raw.page1?.specialToggles ?? {}),
+    },
+    customItems: Array.isArray(raw.page1?.customItems)
+      ? raw.page1.customItems
+      : base.page1.customItems,
+  }
+
+  const resolvedLongLabelOverrides: Record<string, LongLabelStyle> = {}
+  if (
+    rawLongLabelOverrides &&
+    typeof rawLongLabelOverrides === 'object' &&
+    !Array.isArray(rawLongLabelOverrides)
+  ) {
+    for (const [key, val] of Object.entries(rawLongLabelOverrides)) {
+      if (!val || typeof val !== 'object') continue
+      const rec = val as { scaleX?: unknown; letterSpacingEm?: unknown }
+      if (
+        typeof rec.scaleX === 'number' &&
+        Number.isFinite(rec.scaleX) &&
+        typeof rec.letterSpacingEm === 'number' &&
+        Number.isFinite(rec.letterSpacingEm)
+      ) {
+        resolvedLongLabelOverrides[key] = clampLongLabelStyle(
+          rec.scaleX,
+          rec.letterSpacingEm,
+        )
+      }
+    }
+  } else {
+    const hasCustomLegacyScaleX =
+      typeof rawLegacyScaleX === 'number' &&
+      Number.isFinite(rawLegacyScaleX) &&
+      rawLegacyScaleX !== DEFAULT_LONG_LABEL_SCALE_X
+    const hasCustomLegacyLsEm =
+      typeof rawLegacyLsEm === 'number' &&
+      Number.isFinite(rawLegacyLsEm) &&
+      Math.abs(rawLegacyLsEm - DEFAULT_LONG_LABEL_LETTER_SPACING_EM) > 1e-6
+
+    if (hasCustomLegacyScaleX || hasCustomLegacyLsEm) {
+      const legacyStyle = clampLongLabelStyle(
+        typeof rawLegacyScaleX === 'number' && Number.isFinite(rawLegacyScaleX)
+          ? rawLegacyScaleX
+          : DEFAULT_LONG_LABEL_SCALE_X,
+        typeof rawLegacyLsEm === 'number' && Number.isFinite(rawLegacyLsEm)
+          ? rawLegacyLsEm
+          : DEFAULT_LONG_LABEL_LETTER_SPACING_EM,
+      )
+      for (const item of getLongOrderLabelItems(draftPage1)) {
+        const def = getDefaultLongLabelStyle(item.charCount)
+        if (
+          def.scaleX !== legacyStyle.scaleX ||
+          Math.abs(def.letterSpacingEm - legacyStyle.letterSpacingEm) > 1e-6
+        ) {
+          resolvedLongLabelOverrides[item.key] = { ...legacyStyle }
+        }
+      }
+    }
+  }
+
+  const mergedPage1: Page1Data = {
+    ...draftPage1,
+    longLabelOverrides: resolvedLongLabelOverrides,
+  }
+
   return {
     ...base,
     ...raw,
@@ -77,39 +189,7 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
       page3: mergeDensity('page3'),
       page4: mergeDensity('page4'),
     },
-    page1: {
-      ...base.page1,
-      ...(raw.page1 ?? {}),
-      serviceTitleStyle: mergeServiceTitleStyle(
-        raw.page1?.serviceTitleStyle,
-        base.page1.serviceTitleStyle,
-      ),
-      scriptureStyle: mergeServiceTitleStyle(
-        raw.page1?.scriptureStyle,
-        base.page1.scriptureStyle,
-      ),
-      leaderLineStyle:
-        raw.page1?.leaderLineStyle === 'dotted' ||
-        raw.page1?.leaderLineStyle === 'solid' ||
-        raw.page1?.leaderLineStyle === 'none'
-          ? raw.page1.leaderLineStyle
-          : 'none',
-      longLabelScaleX:
-        typeof raw.page1?.longLabelScaleX === 'number'
-          ? raw.page1.longLabelScaleX
-          : base.page1.longLabelScaleX,
-      longLabelLetterSpacingEm:
-        typeof raw.page1?.longLabelLetterSpacingEm === 'number'
-          ? raw.page1.longLabelLetterSpacingEm
-          : base.page1.longLabelLetterSpacingEm,
-      specialToggles: {
-        ...base.page1.specialToggles,
-        ...(raw.page1?.specialToggles ?? {}),
-      },
-      customItems: Array.isArray(raw.page1?.customItems)
-        ? raw.page1.customItems
-        : base.page1.customItems,
-    },
+    page1: mergedPage1,
     page2: {
       ...base.page2,
       ...(raw.page2 ?? {}),

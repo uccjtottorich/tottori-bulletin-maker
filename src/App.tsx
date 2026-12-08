@@ -659,10 +659,10 @@ export function App() {
                   measurement={measurements.page1}
                   onChange={(next) => handleDensityChange('page1', next)}
                   onAutoFit={() => handleAutoFit('page1')}
-                  onLongLabelChange={(patch) =>
+                  onLongLabelOverridesReset={() =>
                     setDoc((prev) => ({
                       ...prev,
-                      page1: { ...prev.page1, ...patch },
+                      page1: { ...prev.page1, longLabelOverrides: {} },
                     }))
                   }
                   onServiceTitleStyleReset={() =>

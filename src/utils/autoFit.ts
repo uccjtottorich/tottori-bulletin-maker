@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import type {
   BlockLayoutOffsets,
+  LongLabelStyle,
   PageDensitySettings,
   PageKey,
   PageMeasurement,
@@ -33,9 +34,64 @@ export const DEFAULT_LONG_LABEL_SCALE_X = 92
 export const DEFAULT_LONG_LABEL_LETTER_SPACING_EM = -0.02
 
 export const LONG_LABEL_BOUNDS = {
-  scaleX: { min: 55, max: 100, step: 1 },
+  scaleX: { min: 45, max: 100, step: 1 },
   letterSpacingEm: { min: -0.15, max: 0.05, step: 0.01 },
 } as const
+
+export function cleanWorshipLabel(label: string): string {
+  return label.replace(/[\s\u3000]+/g, '')
+}
+
+export function getDefaultLongLabelScaleX(charCount: number): number {
+  if (charCount <= 4) return 100
+  if (charCount === 5) return 92
+  if (charCount === 6) return 80
+  if (charCount === 7) return 70
+  const naturalEm = charCount + (charCount - 1) * DEFAULT_LONG_LABEL_LETTER_SPACING_EM
+  return Math.max(
+    LONG_LABEL_BOUNDS.scaleX.min,
+    Math.min(70, Math.round((4.75 / naturalEm) * 100)),
+  )
+}
+
+export function getDefaultLongLabelStyle(charCount: number): LongLabelStyle {
+  return {
+    scaleX: getDefaultLongLabelScaleX(charCount),
+    letterSpacingEm: DEFAULT_LONG_LABEL_LETTER_SPACING_EM,
+  }
+}
+
+export function getEffectiveLongLabelStyle(
+  overrides: Record<string, LongLabelStyle> | undefined,
+  rowKey: string,
+  charCount: number,
+): LongLabelStyle {
+  const def = getDefaultLongLabelStyle(charCount)
+  const raw = overrides?.[rowKey]
+  if (!raw) return def
+  return {
+    scaleX:
+      typeof raw.scaleX === 'number' && Number.isFinite(raw.scaleX)
+        ? raw.scaleX
+        : def.scaleX,
+    letterSpacingEm:
+      typeof raw.letterSpacingEm === 'number' &&
+      Number.isFinite(raw.letterSpacingEm)
+        ? raw.letterSpacingEm
+        : def.letterSpacingEm,
+  }
+}
+
+export function isLongLabelStyleModified(
+  style: LongLabelStyle,
+  charCount: number,
+): boolean {
+  const def = getDefaultLongLabelStyle(charCount)
+  return (
+    style.scaleX !== def.scaleX ||
+    Math.abs(style.letterSpacingEm - def.letterSpacingEm) > 1e-6
+  )
+}
 
 export const DEFAULT_OFFERING_LONG_LABEL_SCALE_X = 68
 export const DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM = -0.02

@@ -10,21 +10,24 @@ import type {
   SpecialOrderToggles,
 } from '../../types/bulletin'
 import {
-  DEFAULT_LONG_LABEL_LETTER_SPACING_EM,
-  DEFAULT_LONG_LABEL_SCALE_X,
   DEFAULT_SERVICE_TITLE_STYLE,
+  getDefaultLongLabelStyle,
+  getEffectiveLongLabelStyle,
   isBlockOverrideModified,
+  isLongLabelStyleModified,
   isServiceTitleStyleModified,
   LONG_LABEL_BOUNDS,
 } from '../../utils/autoFit'
 import { formatWorshipNumerals } from '../../utils/textSanitize'
+import { getLongOrderLabelItems } from '../../utils/worshipOrder'
 import { PlainInput, PlainTextarea } from '../PlainInputs'
 import {
   BlockOffsetsEditor,
   CardTuningToggleButton,
   CollapsibleTuningDrawer,
   LeaderLineStyleEditor,
-  LongLabelStyleEditor,
+  PerItemLongLabelStyleEditor,
+  type PerItemLongLabelEntry,
   ServiceTitleStyleEditor,
 } from './CardTuningPanel'
 
@@ -131,23 +134,101 @@ export function Page1Editor({
   }
 
   const removeCustomItem = (id: string) => {
-    updatePage1(
-      'customItems',
-      page1.customItems.filter((item) => item.id !== id),
-    )
+    onUpdateDoc((prev) => {
+      const nextOverrides = { ...(prev.page1.longLabelOverrides ?? {}) }
+      delete nextOverrides[`custom-${id}`]
+      return {
+        ...prev,
+        page1: {
+          ...prev.page1,
+          customItems: prev.page1.customItems.filter((item) => item.id !== id),
+          longLabelOverrides: nextOverrides,
+        },
+      }
+    })
   }
 
   const serviceTitleStyle = page1.serviceTitleStyle ?? DEFAULT_SERVICE_TITLE_STYLE
   const scriptureStyle = page1.scriptureStyle ?? DEFAULT_SERVICE_TITLE_STYLE
-  const longLabelScaleX = page1.longLabelScaleX ?? DEFAULT_LONG_LABEL_SCALE_X
-  const longLabelLetterSpacingEm =
-    page1.longLabelLetterSpacingEm ?? DEFAULT_LONG_LABEL_LETTER_SPACING_EM
+  const longLabelItems = getLongOrderLabelItems(page1)
+  const longLabelEntries: PerItemLongLabelEntry[] = longLabelItems.map(
+    (item) => {
+      const def = getDefaultLongLabelStyle(item.charCount)
+      const eff = getEffectiveLongLabelStyle(
+        page1.longLabelOverrides,
+        item.key,
+        item.charCount,
+      )
+      return {
+        key: item.key,
+        label: item.label,
+        charCount: item.charCount,
+        scaleX: eff.scaleX,
+        letterSpacingEm: eff.letterSpacingEm,
+        defaultScaleX: def.scaleX,
+        defaultLetterSpacingEm: def.letterSpacingEm,
+      }
+    },
+  )
+
+  const updateLongLabelOverride = (
+    rowKey: string,
+    patch: { scaleX?: number; letterSpacingEm?: number },
+  ) => {
+    const targetItem = longLabelItems.find((item) => item.key === rowKey)
+    if (!targetItem) return
+    onUpdateDoc((prev) => {
+      const prevOverrides = prev.page1.longLabelOverrides ?? {}
+      const current = getEffectiveLongLabelStyle(
+        prevOverrides,
+        rowKey,
+        targetItem.charCount,
+      )
+      const nextStyle = {
+        scaleX: patch.scaleX ?? current.scaleX,
+        letterSpacingEm: patch.letterSpacingEm ?? current.letterSpacingEm,
+      }
+      const nextOverrides = { ...prevOverrides }
+      if (!isLongLabelStyleModified(nextStyle, targetItem.charCount)) {
+        delete nextOverrides[rowKey]
+      } else {
+        nextOverrides[rowKey] = nextStyle
+      }
+      return {
+        ...prev,
+        page1: {
+          ...prev.page1,
+          longLabelOverrides: nextOverrides,
+        },
+      }
+    })
+  }
+
+  const resetLongLabelOverride = (rowKey: string) => {
+    onUpdateDoc((prev) => {
+      const nextOverrides = { ...(prev.page1.longLabelOverrides ?? {}) }
+      delete nextOverrides[rowKey]
+      return {
+        ...prev,
+        page1: {
+          ...prev.page1,
+          longLabelOverrides: nextOverrides,
+        },
+      }
+    })
+  }
+
+  const resetAllLongLabelOverrides = () => {
+    updatePage1('longLabelOverrides', {})
+  }
 
   const isOrderModified =
     isBlockOverrideModified(density.blockOverrides?.orderOfWorship) ||
-    longLabelScaleX !== DEFAULT_LONG_LABEL_SCALE_X ||
-    Math.abs(longLabelLetterSpacingEm - DEFAULT_LONG_LABEL_LETTER_SPACING_EM) >
-      1e-6 ||
+    longLabelEntries.some(
+      (item) =>
+        item.scaleX !== item.defaultScaleX ||
+        Math.abs(item.letterSpacingEm - item.defaultLetterSpacingEm) > 1e-6,
+    ) ||
     (page1.leaderLineStyle ?? 'none') !== 'none' ||
     isServiceTitleStyleModified(scriptureStyle)
 
@@ -445,27 +526,13 @@ export function Page1Editor({
               blockKey="orderOfWorship"
               onChangeDensity={onChangeDensity}
             />
-            <LongLabelStyleEditor
-              title="5文字以上の式順ラベル調整（誕生者祝福 等）"
-              scaleX={longLabelScaleX}
-              letterSpacingEm={longLabelLetterSpacingEm}
-              defaultScaleX={DEFAULT_LONG_LABEL_SCALE_X}
-              defaultLetterSpacingEm={DEFAULT_LONG_LABEL_LETTER_SPACING_EM}
+            <PerItemLongLabelStyleEditor
+              title="5文字以上の式順ラベル調整（項目別）"
+              items={longLabelEntries}
               bounds={LONG_LABEL_BOUNDS}
-              onChange={(patch) =>
-                onUpdateDoc((prev) => ({
-                  ...prev,
-                  page1: {
-                    ...prev.page1,
-                    ...(patch.scaleX !== undefined
-                      ? { longLabelScaleX: patch.scaleX }
-                      : {}),
-                    ...(patch.letterSpacingEm !== undefined
-                      ? { longLabelLetterSpacingEm: patch.letterSpacingEm }
-                      : {}),
-                  },
-                }))
-              }
+              onChangeItem={updateLongLabelOverride}
+              onResetItem={resetLongLabelOverride}
+              onResetAll={resetAllLongLabelOverrides}
             />
             <LeaderLineStyleEditor
               style={page1.leaderLineStyle ?? 'none'}

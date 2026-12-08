@@ -245,6 +245,14 @@ export function carryOverToNextWeek(doc: BulletinDocument): BulletinDocument {
       id: `notice-co-${ts}-${idx}`,
     }))
 
+  const preservedLongLabelOverrides: BulletinDocument['page1']['longLabelOverrides'] =
+    {}
+  for (const [k, v] of Object.entries(doc.page1.longLabelOverrides ?? {})) {
+    if (!k.startsWith('custom-') && v) {
+      preservedLongLabelOverrides[k] = { ...v }
+    }
+  }
+
   return {
     ...doc,
     issueNumber: doc.issueNumber + 1,
@@ -253,6 +261,7 @@ export function carryOverToNextWeek(doc: BulletinDocument): BulletinDocument {
       ...doc.page1,
       serviceTitleStyle: { ...doc.page1.serviceTitleStyle },
       scriptureStyle: { ...doc.page1.scriptureStyle },
+      longLabelOverrides: preservedLongLabelOverrides,
       startTime: nextWeek.startTime.trim() || doc.page1.startTime,
       serviceTitle: formatWorshipNumerals(promotedServiceTitle),
       callToWorship:
