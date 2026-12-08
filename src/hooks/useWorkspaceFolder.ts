@@ -119,6 +119,9 @@ export function useWorkspaceFolder({
     [applyListing, onToast, onWorkspaceExcelFiles],
   )
 
+  const refreshFilesRef = useRef(refreshFiles)
+  refreshFilesRef.current = refreshFiles
+
   useEffect(() => {
     if (!supported) return
     let cancelled = false
@@ -131,7 +134,7 @@ export function useWorkspaceFolder({
         setAutoSaveStatus({ state: 'idle' })
         setDirHandle(saved)
         setNeedsReconnect(false)
-        await refreshFiles(saved)
+        await refreshFilesRef.current(saved)
       } else if (perm === 'prompt') {
         setDirHandle(saved)
         setNeedsReconnect(true)
@@ -140,7 +143,7 @@ export function useWorkspaceFolder({
     return () => {
       cancelled = true
     }
-  }, [refreshFiles, supported])
+  }, [supported])
 
   // Real-time debounced auto-save to json/<YYYY年度>/YYYY-MM-DD.json (1.5s)
   useEffect(() => {
