@@ -9,6 +9,7 @@ import {
   formatMonthDay,
   formatMonthDayWithWeekday,
 } from './carryOver'
+import { formatMeetingTime } from './textSanitize'
 
 export interface AnniversaryMasterRecord {
   category: 'birth' | 'baptism' | 'memorial'
@@ -224,13 +225,9 @@ export function extractWeeklyAnniversaries(
 const SHEET_NAME_RE = /(\d{1,2})\s*月.*?(\d{4})\s*年/
 
 function normalizeTimeToken(raw: string): string {
-  let s = toHalfwidthDigits(raw)
-    .replace(/：/g, ':')
-    .replace(/～/g, '〜')
-    .replace(/\s+/g, '')
-    .trim()
-  // 開始時刻のみの「13:30〜」は末尾「〜」を整理
-  if (/^\d{1,2}:\d{2}〜$/.test(s)) {
+  let s = formatMeetingTime(raw).replace(/[\s\u3000]+/g, '')
+  // 開始時刻のみの「13：30～」は末尾「～」を整理
+  if (/^\d{1,2}：\d{2}～$/.test(s)) {
     s = s.slice(0, -1)
   }
   return s
@@ -599,14 +596,14 @@ export function parseMonthlyScheduleWorkbook(
         dateText: sunDateLabel,
         sameAsAbove: meetings.length > 0,
         title: csNote ? `CS礼拝（${csNote}）` : 'CS礼拝',
-        time: '9:00',
+        time: formatMeetingTime('9:00'),
       })
       meetings.push({
         id: `${weekId}-sun-bc`,
         dateText: sunDateLabel,
         sameAsAbove: true,
         title: 'バイブルクラス',
-        time: '9:30',
+        time: formatMeetingTime('9:30'),
       })
       meetings.push({
         id: `${weekId}-sun-choir`,
@@ -740,6 +737,7 @@ export function applyMasterDataToBulletin(
           nextWeekMeetings: nextWeek.meetings.map((m, idx) => ({
             ...m,
             id: `nw-xl-${Date.now()}-${idx}`,
+            time: formatMeetingTime(m.time),
           })),
         },
       }
@@ -802,6 +800,7 @@ export function applyMasterDataToBulletin(
           thisWeekMeetings: thisWeek.meetings.map((m, idx) => ({
             ...m,
             id: `tw-xl-${Date.now()}-${idx}`,
+            time: formatMeetingTime(m.time),
           })),
         },
       }
@@ -820,6 +819,7 @@ export function applyMasterDataToBulletin(
           nextWeekMeetings: nextWeek.meetings.map((m, idx) => ({
             ...m,
             id: `nw-xl-${Date.now()}-${idx}`,
+            time: formatMeetingTime(m.time),
           })),
         },
         page4: {

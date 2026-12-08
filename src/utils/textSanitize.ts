@@ -154,6 +154,29 @@ export function formatFullwidthTime(text: string): string {
 }
 
 /**
+ * 2面「今週の集会と予定」「次週以降の主な集会」の時刻欄を正規化する。
+ * 数字は半角（0-9）を保ち、コロン（:）→全角（：）、チルダ・波ダッシュ・時刻間のハイフン（~ / 〜 / -）→全角チルダ（～）へ変換し、
+ * 記号前後の不要な空白を除去する。「礼拝後」「愛餐会後」「〃」等の一般テキストはそのまま保持する。
+ */
+export function formatMeetingTime(raw: string): string {
+  const trimmed = raw.replace(/^[\s\u3000]+|[\s\u3000]+$/g, '')
+  if (!trimmed) return ''
+
+  let s = toHalfwidthDigits(trimmed)
+  s = s.replace(/[ \t\u3000]*[:：][ \t\u3000]*/g, '：')
+  s = s.replace(/[ \t\u3000]*[~〜～][ \t\u3000]*/g, '～')
+  s = s.replace(
+    /(\d{1,2}(?:：\d{2}|時(?:\d{1,2}分)?))[ \t\u3000]*[-－‐−–—][ \t\u3000]*(?=(?:午前|午後)?\d{1,2}(?:：\d{2}|時))/g,
+    '$1～',
+  )
+  s = s.replace(
+    /(?<!\d)(\d{1,2})[ \t\u3000]*[-－‐−–—][ \t\u3000]*(?=\d{1,2}時)/g,
+    '$1～',
+  )
+  return s
+}
+
+/**
  * Formats numbers in Order of Worship and Next-Week Preview:
  * - Converts general digits (0-9) and time/chapter colons (:) to fullwidth.
  * - Keeps page numbers after "p." / "pp." (e.g. p.1474, p.21) halfwidth.

@@ -19,6 +19,7 @@ import type {
   SeasonalNoticeSection,
 } from '../../types/bulletin'
 import { isBlockOverrideModified } from '../../utils/autoFit'
+import { formatMeetingTime } from '../../utils/textSanitize'
 import { PlainInput, PlainTextarea } from '../PlainInputs'
 import {
   BlockOffsetsEditor,
@@ -1125,6 +1126,16 @@ function MeetingListSection({
                   ),
                 )
               }
+              onBlur={() => {
+                const normalized = formatMeetingTime(item.time)
+                if (normalized !== item.time) {
+                  onChange(
+                    items.map((m) =>
+                      m.id === item.id ? { ...m, time: normalized } : m,
+                    ),
+                  )
+                }
+              }}
               placeholder="時刻"
             />
             <div className="flex items-center">

@@ -13,6 +13,7 @@ import {
 import {
   formatFigureSpaceDate,
   formatFigureSpaceText,
+  formatMeetingTime,
   formatSeasonalSectionTitle,
   stripLeadingWhiteCircleBullet,
 } from '../../utils/textSanitize'
@@ -100,7 +101,8 @@ function MeetingTable({ items }: { items: MeetingItem[] }) {
       style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.42)' }}
     >
       {items.map((item) => {
-        const isTimeSame = item.time.trim() === '〃'
+        const formattedTime = formatMeetingTime(item.time)
+        const isTimeSame = formattedTime === '〃'
         return (
           <div
             key={item.id}
@@ -119,7 +121,7 @@ function MeetingTable({ items }: { items: MeetingItem[] }) {
                 <span className="inline-block w-[3em] text-center">〃</span>
               </div>
             ) : (
-              <AutoFitTimeCell text={item.time} />
+              <AutoFitTimeCell text={formattedTime} />
             )}
           </div>
         )
