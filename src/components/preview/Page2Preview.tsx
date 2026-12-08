@@ -136,8 +136,12 @@ export function NoticeList({ notices }: { notices: NoticeItem[] }) {
     >
       {notices.map((notice) => {
         const bullet = notice.bullet ?? '●'
+        const trimmedTag = notice.tag.trim()
+        const hasTrailingClosingBracket = /[】）」』〕》〉］｝]$/.test(
+          trimmedTag,
+        )
         const hasTitleRow =
-          notice.title.trim().length > 0 || notice.tag.trim().length > 0
+          notice.title.trim().length > 0 || trimmedTag.length > 0
 
         return (
           <div key={notice.id} className="flex items-start gap-1">
@@ -150,8 +154,17 @@ export function NoticeList({ notices }: { notices: NoticeItem[] }) {
               {hasTitleRow && (
                 <div className="bulletin-bold flex items-baseline justify-between gap-2">
                   <span>{formatFigureSpaceText(notice.title)}</span>
-                  {notice.tag.trim() && (
-                    <span className="shrink-0 text-right">{notice.tag}</span>
+                  {trimmedTag && (
+                    <span
+                      className="shrink-0 text-right"
+                      style={
+                        hasTrailingClosingBracket
+                          ? { marginRight: '-0.46em' }
+                          : undefined
+                      }
+                    >
+                      {trimmedTag}
+                    </span>
                   )}
                 </div>
               )}
