@@ -269,4 +269,68 @@ describe('1面 礼拝式順の統合リスト・追加フォーム・並び替�
     expect(draftLeaderWrap.classList.contains('w-20')).toBe(true)
     expect(draftLeaderWrap.classList.contains('shrink-0')).toBe(true)
   })
+
+  it('編集パネルの礼拝式順行のみ左端に連番(1, 2, 3...)が表示され、追加・移動・削除に追従しプレビューには表示されない', () => {
+    const view = render(<EditorAndPreviewHarness />)
+    const editor = within(view.getByTestId('editor-pane'))
+    const preview = within(view.getByTestId('preview-pane'))
+
+    const getOrderNumbers = () =>
+      editor
+        .getAllByTestId('order-item-number')
+        .map((el) => el.textContent?.trim())
+
+    const initialCount = editor.getAllByLabelText(/^式順名 \d+$/).length
+    expect(getOrderNumbers()).toEqual(
+      Array.from({ length: initialCount }, (_, i) => String(i + 1)),
+    )
+
+    // 先頭行の連番要素の配置（◎ボタン直前）とスタイルクラスを確認
+    const firstNumEl = editor.getAllByTestId('order-item-number')[0]
+    const firstStandBtn = editor.getByRole('button', {
+      name: '前奏の起立マーク◎',
+    })
+    expect(firstNumEl.nextElementSibling).toBe(firstStandBtn)
+    expect(firstNumEl.classList.contains('w-6')).toBe(true)
+    expect(firstNumEl.classList.contains('shrink-0')).toBe(true)
+    expect(firstNumEl.classList.contains('tabular-nums')).toBe(true)
+
+    // 「+ 式順を追加」で末尾に追加すると連番が 1..N+1 に更新される
+    fireEvent.click(editor.getByRole('button', { name: /式順を追加/ }))
+    const select = editor.getByLabelText('挿入位置') as HTMLSelectElement
+    fireEvent.change(select, { target: { value: String(initialCount) } })
+    fireEvent.change(editor.getByLabelText('追加する式順名'), {
+      target: { value: '入堂賛美' },
+    })
+    fireEvent.click(editor.getByRole('button', { name: '追加する' }))
+
+    expect(getOrderNumbers()).toEqual(
+      Array.from({ length: initialCount + 1 }, (_, i) => String(i + 1)),
+    )
+
+    // ↑ / ↓ で移動しても連番は常に現在の表示順（1..N+1）を維持する
+    fireEvent.click(editor.getByRole('button', { name: '招詞を上に移動' }))
+    expect(getOrderNumbers()).toEqual(
+      Array.from({ length: initialCount + 1 }, (_, i) => String(i + 1)),
+    )
+    fireEvent.click(editor.getByRole('button', { name: '招詞を下に移動' }))
+    expect(getOrderNumbers()).toEqual(
+      Array.from({ length: initialCount + 1 }, (_, i) => String(i + 1)),
+    )
+
+    // × で削除すると連番が再び 1..N に詰め直される
+    fireEvent.click(editor.getByRole('button', { name: '入堂賛美を削除' }))
+    expect(getOrderNumbers()).toEqual(
+      Array.from({ length: initialCount }, (_, i) => String(i + 1)),
+    )
+
+    // プレビュー（右パネル）には連番要素が存在せず、先頭行に番号が出力されない
+    expect(preview.queryAllByTestId('order-item-number')).toHaveLength(0)
+    const previewPreludeLabel = preview.getByText(
+      (_, el) => el?.tagName === 'SPAN' && el.textContent === '前奏',
+    )
+    const previewPreludeRow = previewPreludeLabel.parentElement?.parentElement
+    expect(previewPreludeRow?.textContent).not.toMatch(/^\s*1\b/)
+    expect(previewPreludeRow?.textContent).toBe('前奏奏楽者')
+  })
 })

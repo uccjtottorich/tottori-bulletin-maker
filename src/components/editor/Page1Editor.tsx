@@ -389,7 +389,7 @@ export function Page1Editor({
       <section
         id="editor-section-p1-order"
         data-editor-section="p1-order"
-        className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${highlightClass('p1-order')}`}
+        className={`rounded-lg border border-slate-200 bg-white px-3 py-3.5 shadow-2xs ${highlightClass('p1-order')}`}
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-slate-800">礼拝式順</h3>
@@ -624,7 +624,14 @@ export function Page1Editor({
         <div className="space-y-1.5">
           {orderItems.map((item, idx) => (
             <div key={item.id} className="min-w-0 space-y-1">
-              <div className="flex w-full min-w-0 items-center gap-1">
+              <div className="flex w-full min-w-0 items-center gap-[3px]">
+                <span
+                  data-testid="order-item-number"
+                  aria-hidden="true"
+                  className="w-6 shrink-0 select-none pr-0.5 text-right text-xs font-medium text-slate-500 tabular-nums"
+                >
+                  {idx + 1}
+                </span>
                 <button
                   type="button"
                   aria-pressed={item.stand}
@@ -637,7 +644,7 @@ export function Page1Editor({
                       ),
                     )
                   }
-                  className={`inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded border text-xs font-bold transition ${
+                  className={`inline-flex h-7 w-[26px] shrink-0 cursor-pointer items-center justify-center rounded border text-xs font-bold transition ${
                     item.stand
                       ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
                       : 'border-slate-300 bg-white text-slate-400 hover:bg-slate-50 hover:text-slate-600'
@@ -655,7 +662,7 @@ export function Page1Editor({
                       ),
                     )
                   }
-                  className="w-24 shrink-0 px-2 py-1.5 text-xs font-medium"
+                  className="w-24 shrink-0 px-1.5 py-1.5 text-xs font-medium"
                 />
                 <PlainInput
                   aria-label={`${item.label || '式順'}の内容`}
@@ -668,7 +675,7 @@ export function Page1Editor({
                     )
                   }
                   placeholder="内容（空欄可）"
-                  className="flex-1 min-w-0 px-2 py-1 text-sm"
+                  className="flex-1 min-w-0 px-1.5 py-1 text-sm"
                 />
                 <PlainInput
                   aria-label={`${item.label || '式順'}の担当`}
@@ -681,7 +688,7 @@ export function Page1Editor({
                     )
                   }
                   placeholder="担当"
-                  className="w-20 shrink-0 px-1.5 py-1.5 text-center text-xs"
+                  className="w-20 shrink-0 px-1 py-1.5 text-center text-xs"
                 />
                 <div className="flex shrink-0 items-center gap-0.5">
                   <button
@@ -692,7 +699,7 @@ export function Page1Editor({
                     onClick={() =>
                       updateOrderItems((items) => moveOrderItem(items, idx, -1))
                     }
-                    className="inline-flex h-7 w-6 shrink-0 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
+                    className="inline-flex h-7 w-[22px] shrink-0 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
                   >
                     <ArrowUp className="h-3.5 w-3.5" />
                   </button>
@@ -704,7 +711,7 @@ export function Page1Editor({
                     onClick={() =>
                       updateOrderItems((items) => moveOrderItem(items, idx, 1))
                     }
-                    className="inline-flex h-7 w-6 shrink-0 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
+                    className="inline-flex h-7 w-[22px] shrink-0 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
                   >
                     <ArrowDown className="h-3.5 w-3.5" />
                   </button>
@@ -723,14 +730,14 @@ export function Page1Editor({
                         },
                       )
                     }
-                    className="inline-flex h-7 w-6 shrink-0 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-400 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                    className="inline-flex h-7 w-[22px] shrink-0 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-400 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
                 </div>
               </div>
               {isCommunionOrderItem(item) && (
-                <div className="ml-8 rounded border border-indigo-200 bg-indigo-50/40 p-2">
+                <div className="ml-14 rounded border border-indigo-200 bg-indigo-50/40 p-2">
                   <label className="mb-1 block text-[11px] font-medium text-indigo-700">
                     聖餐式 当番（讃美歌の下に表示・空欄で非表示）
                   </label>
