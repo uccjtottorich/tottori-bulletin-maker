@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import {
   ArrowDown,
   ArrowDownToLine,
@@ -76,6 +76,12 @@ export function Page2Editor({
   const [meetingsTuningOpen, setMeetingsTuningOpen] = useState(false)
   const [personalTuningOpen, setPersonalTuningOpen] = useState(false)
   const [noticesTuningOpen, setNoticesTuningOpen] = useState(false)
+  const [pendingFocusNoticeId, setPendingFocusNoticeId] = useState<string | null>(
+    null,
+  )
+  const noticeSeqRef = useRef(0)
+  const noticeCardRefs = useRef<Map<string, HTMLDivElement>>(new Map())
+  const noticeTitleRefs = useRef<Map<string, HTMLInputElement>>(new Map())
 
   useEffect(() => {
     if (!expandRequest) return
@@ -227,8 +233,9 @@ export function Page2Editor({
   }
 
   const addNotice = (page: 2 | 3 = 2) => {
+    const id = `notice-${Date.now()}-${noticeSeqRef.current++}`
     const item: NoticeItem = {
-      id: `notice-${Date.now()}`,
+      id,
       title: '',
       tag: '',
       body: '',
@@ -236,8 +243,23 @@ export function Page2Editor({
       page,
       continueNextWeek: false,
     }
-    updateNotices([...notices, item])
+    onUpdateDoc((prev) => ({
+      ...prev,
+      notices: [item, ...prev.notices],
+    }))
+    setPendingFocusNoticeId(id)
   }
+
+  useEffect(() => {
+    if (!pendingFocusNoticeId) return
+    const titleEl = noticeTitleRefs.current.get(pendingFocusNoticeId)
+    if (!titleEl) return
+    noticeCardRefs.current
+      .get(pendingFocusNoticeId)
+      ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    titleEl.focus({ preventScroll: true })
+    setPendingFocusNoticeId(null)
+  }, [pendingFocusNoticeId, notices])
 
   const moveNotice = (index: number, delta: -1 | 1) => {
     const target = index + delta
@@ -802,6 +824,10 @@ export function Page2Editor({
           {notices.map((notice, idx) => (
             <div
               key={notice.id}
+              ref={(el) => {
+                if (el) noticeCardRefs.current.set(notice.id, el)
+                else noticeCardRefs.current.delete(notice.id)
+              }}
               className={`rounded-lg border p-3 transition ${
                 notice.page === 2
                   ? 'border-slate-200 bg-slate-50/70'
@@ -935,6 +961,10 @@ export function Page2Editor({
 
               <div className="grid grid-cols-[1fr_9rem] gap-2">
                 <PlainInput
+                  ref={(el) => {
+                    if (el) noticeTitleRefs.current.set(notice.id, el)
+                    else noticeTitleRefs.current.delete(notice.id)
+                  }}
                   value={notice.title}
                   onChange={(v) =>
                     updateNotices(

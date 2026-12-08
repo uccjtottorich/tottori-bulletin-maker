@@ -7,6 +7,7 @@ type BaseInputProps = Omit<
 > & {
   value: string
   onChange: (value: string) => void
+  ref?: React.Ref<HTMLInputElement>
 }
 
 /**
@@ -18,9 +19,19 @@ export function PlainInput({
   onChange,
   onPaste,
   className = '',
+  ref,
   ...rest
 }: BaseInputProps) {
   const inputRef = useRef<HTMLInputElement>(null)
+
+  const setRefs = (el: HTMLInputElement | null) => {
+    inputRef.current = el
+    if (typeof ref === 'function') {
+      ref(el)
+    } else if (ref) {
+      ref.current = el
+    }
+  }
 
   const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
     e.preventDefault()
@@ -47,7 +58,7 @@ export function PlainInput({
 
   return (
     <input
-      ref={inputRef}
+      ref={setRefs}
       type="text"
       value={value}
       onChange={(e) => onChange(sanitizePlainText(e.target.value, false))}
