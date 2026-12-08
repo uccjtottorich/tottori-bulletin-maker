@@ -27,7 +27,9 @@ interface DataArchiveDrawerProps {
   onUpdateMaster: (updater: (prev: MasterDataCache) => MasterDataCache) => void
   onApplyMaster: (scope: MasterApplyScope) => void
   onExportJson: () => void
-  onImportJson: (e: React.ChangeEvent<HTMLInputElement>) => void
+  onImportJson: (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => Promise<boolean> | boolean
   onFontChange: (fontFamily: FontFamilyKey) => void
   onResetSample: () => void
   onToast: (message: string, tone?: 'info' | 'error') => void
@@ -152,10 +154,9 @@ export function DataArchiveDrawer({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="application/json,.json"
-                onChange={(e) => {
-                  onImportJson(e)
-                  onClose()
+                onChange={async (e) => {
+                  const ok = await onImportJson(e)
+                  if (ok) onClose()
                 }}
                 className="hidden"
               />

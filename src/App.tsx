@@ -50,7 +50,7 @@ import {
 import {
   exportBulletinJson,
   loadFromLocalStorage,
-  parseBulletinJson,
+  mergeWithPreset,
   saveToLocalStorage,
 } from './utils/storage'
 import { formatJapaneseDate } from './utils/textSanitize'
@@ -261,13 +261,33 @@ export function App() {
     showToast(`${filename} を保存しました`)
   }
 
-  const handleImportJson = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportJson = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ): Promise<boolean> => {
     const file = e.target.files?.[0]
     e.target.value = ''
-    if (!file) return
+    if (!file) return false
+
+    if (!file.name.toLowerCase().endsWith('.json')) {
+      showToast('JSONファイル（.json）を選択してください', 'error')
+      return false
+    }
+
     try {
       const text = await file.text()
-      const parsed = parseBulletinJson(text)
+      let raw: unknown
+      try {
+        raw = JSON.parse(text)
+      } catch {
+        showToast('JSONファイル（.json）を選択してください', 'error')
+        return false
+      }
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        showToast('JSONファイル（.json）を選択してください', 'error')
+        return false
+      }
+
+      const parsed = mergeWithPreset(raw)
       setUndoSnapshot({
         doc,
         label: `JSON読込前の状態（No.${doc.issueNumber}）`,
@@ -275,11 +295,13 @@ export function App() {
       setDoc(parsed)
       setMeasurements({})
       showToast(`${file.name} を読み込みました`)
+      return true
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : 'JSONファイルの読み込みに失敗しました',
         'error',
       )
+      return false
     }
   }
 
