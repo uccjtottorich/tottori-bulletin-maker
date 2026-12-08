@@ -498,8 +498,8 @@ export function Page1Editor({
               </select>
             </div>
 
-            <div className="grid grid-cols-[6.5rem_1fr_4.5rem] gap-2">
-              <div>
+            <div className="flex w-full min-w-0 items-end gap-1.5">
+              <div className="w-24 shrink-0">
                 <label className="mb-0.5 block text-[10px] font-medium text-slate-600">
                   式順名
                 </label>
@@ -508,9 +508,10 @@ export function Page1Editor({
                   value={draftLabel}
                   onChange={setDraftLabel}
                   placeholder="例: 聖餐式"
+                  className="px-2 py-1.5 text-xs font-medium"
                 />
               </div>
-              <div>
+              <div className="flex-1 min-w-0">
                 <label className="mb-0.5 block text-[10px] font-medium text-slate-600">
                   内容・讃美歌等
                 </label>
@@ -519,9 +520,10 @@ export function Page1Editor({
                   value={draftContent}
                   onChange={setDraftContent}
                   placeholder="讃美歌や詳細（空欄可）"
+                  className="min-w-0 px-2 py-1 text-sm"
                 />
               </div>
-              <div>
+              <div className="w-20 shrink-0">
                 <label className="mb-0.5 block text-[10px] font-medium text-slate-600">
                   担当
                 </label>
@@ -530,12 +532,12 @@ export function Page1Editor({
                   value={draftLeader}
                   onChange={setDraftLeader}
                   placeholder="一　同"
-                  className="text-center text-xs"
+                  className="px-1.5 py-1.5 text-center text-xs"
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-2 pt-0.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
               <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-700">
                 <input
                   type="checkbox"
@@ -621,8 +623,8 @@ export function Page1Editor({
 
         <div className="space-y-1.5">
           {orderItems.map((item, idx) => (
-            <div key={item.id} className="space-y-1">
-              <div className="flex items-center gap-1">
+            <div key={item.id} className="min-w-0 space-y-1">
+              <div className="flex w-full min-w-0 items-center gap-1">
                 <button
                   type="button"
                   aria-pressed={item.stand}
@@ -653,7 +655,7 @@ export function Page1Editor({
                       ),
                     )
                   }
-                  className="w-[5.5rem] shrink-0 text-xs font-medium"
+                  className="w-24 shrink-0 px-2 py-1.5 text-xs font-medium"
                 />
                 <PlainInput
                   aria-label={`${item.label || '式順'}の内容`}
@@ -666,7 +668,7 @@ export function Page1Editor({
                     )
                   }
                   placeholder="内容（空欄可）"
-                  className="min-w-0 flex-1"
+                  className="flex-1 min-w-0 px-2 py-1 text-sm"
                 />
                 <PlainInput
                   aria-label={`${item.label || '式順'}の担当`}
@@ -679,7 +681,7 @@ export function Page1Editor({
                     )
                   }
                   placeholder="担当"
-                  className="w-[3.8rem] shrink-0 text-center text-xs"
+                  className="w-20 shrink-0 px-1.5 py-1.5 text-center text-xs"
                 />
                 <div className="flex shrink-0 items-center gap-0.5">
                   <button
@@ -690,7 +692,7 @@ export function Page1Editor({
                     onClick={() =>
                       updateOrderItems((items) => moveOrderItem(items, idx, -1))
                     }
-                    className="inline-flex h-7 w-6 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
+                    className="inline-flex h-7 w-6 shrink-0 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
                   >
                     <ArrowUp className="h-3.5 w-3.5" />
                   </button>
@@ -702,7 +704,7 @@ export function Page1Editor({
                     onClick={() =>
                       updateOrderItems((items) => moveOrderItem(items, idx, 1))
                     }
-                    className="inline-flex h-7 w-6 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
+                    className="inline-flex h-7 w-6 shrink-0 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
                   >
                     <ArrowDown className="h-3.5 w-3.5" />
                   </button>
@@ -721,7 +723,7 @@ export function Page1Editor({
                         },
                       )
                     }
-                    className="inline-flex h-7 w-6 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-400 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                    className="inline-flex h-7 w-6 shrink-0 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-400 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>

@@ -223,4 +223,50 @@ describe('1面 礼拝式順の統合リスト・追加フォーム・並び替�
       true,
     )
   })
+
+  it('礼拝式順リスト行と追加フォームが幅配分クラス（w-full 非競合・shrink-0・flex-1 min-w-0）を持つ', () => {
+    const view = render(<EditorAndPreviewHarness />)
+    const editor = within(view.getByTestId('editor-pane'))
+
+    // リスト行（1行目: 前奏）の各要素のクラスを確認
+    const standBtn = editor.getByRole('button', { name: '前奏の起立マーク◎' })
+    expect(standBtn.classList.contains('shrink-0')).toBe(true)
+
+    const labelInput = editor.getByLabelText('式順名 1')
+    expect(labelInput.classList.contains('w-24')).toBe(true)
+    expect(labelInput.classList.contains('shrink-0')).toBe(true)
+    expect(labelInput.classList.contains('w-full')).toBe(false)
+
+    const contentInput = editor.getByLabelText('前奏の内容')
+    expect(contentInput.classList.contains('flex-1')).toBe(true)
+    expect(contentInput.classList.contains('min-w-0')).toBe(true)
+    expect(contentInput.classList.contains('w-full')).toBe(false)
+
+    const leaderInput = editor.getByLabelText('前奏の担当')
+    expect(leaderInput.classList.contains('w-20')).toBe(true)
+    expect(leaderInput.classList.contains('shrink-0')).toBe(true)
+    expect(leaderInput.classList.contains('w-full')).toBe(false)
+
+    const upBtn = editor.getByRole('button', { name: '前奏を上に移動' })
+    const actionGroup = upBtn.parentElement as HTMLElement
+    expect(actionGroup.classList.contains('shrink-0')).toBe(true)
+
+    // 「+ 式順を追加」フォーム内の各フィールドコンテナの幅配分を確認
+    fireEvent.click(editor.getByRole('button', { name: /式順を追加/ }))
+
+    const draftLabelWrap = editor.getByLabelText('追加する式順名')
+      .parentElement as HTMLElement
+    expect(draftLabelWrap.classList.contains('w-24')).toBe(true)
+    expect(draftLabelWrap.classList.contains('shrink-0')).toBe(true)
+
+    const draftContentWrap = editor.getByLabelText('追加する内容・讃美歌等')
+      .parentElement as HTMLElement
+    expect(draftContentWrap.classList.contains('flex-1')).toBe(true)
+    expect(draftContentWrap.classList.contains('min-w-0')).toBe(true)
+
+    const draftLeaderWrap = editor.getByLabelText('追加する担当')
+      .parentElement as HTMLElement
+    expect(draftLeaderWrap.classList.contains('w-20')).toBe(true)
+    expect(draftLeaderWrap.classList.contains('shrink-0')).toBe(true)
+  })
 })

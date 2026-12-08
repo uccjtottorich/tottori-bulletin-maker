@@ -56,6 +56,29 @@ export function PlainInput({
     onPaste?.(e)
   }
 
+  const hasWidthClass =
+    /(?:^|\s)(?:[a-z0-9-]+:)?(?:w-|flex-(?:1|auto|initial|none|\[))/.test(
+      className,
+    )
+  const hasPxClass = /(?:^|\s)(?:[a-z0-9-]+:)?px-/.test(className)
+  const hasPyClass = /(?:^|\s)(?:[a-z0-9-]+:)?py-/.test(className)
+  const hasFontSizeClass =
+    /(?:^|\s)(?:[a-z0-9-]+:)?text-(?:xs|sm|base|lg|xl|[2-9]xl|\[)/.test(
+      className,
+    )
+
+  const resolvedClassName = [
+    hasWidthClass ? '' : 'w-full',
+    'rounded-md border border-slate-300 bg-white',
+    hasPxClass ? '' : 'px-2.5',
+    hasPyClass ? '' : 'py-1.5',
+    hasFontSizeClass ? '' : 'text-sm',
+    'text-slate-900 shadow-2xs transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none',
+    className,
+  ]
+    .filter(Boolean)
+    .join(' ')
+
   return (
     <input
       ref={setRefs}
@@ -63,7 +86,7 @@ export function PlainInput({
       value={value}
       onChange={(e) => onChange(sanitizePlainText(e.target.value, false))}
       onPaste={handlePaste}
-      className={`w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 shadow-2xs transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none ${className}`}
+      className={resolvedClassName}
       {...rest}
     />
   )
