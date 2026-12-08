@@ -1,6 +1,7 @@
 import type {
   BlockLayoutOffsets,
   BulletinDocument,
+  CustomDefaultsStore,
   LongLabelStyle,
   OfferingData,
   Page1Data,
@@ -22,7 +23,7 @@ import {
 } from './autoFit'
 import { getLongOrderLabelItems } from './worshipOrder'
 
-const STORAGE_KEY = 'church-bulletin-maker:doc:v1.7'
+export const SESSION_DRAFT_STORAGE_KEY = 'tottori-bulletin-session:draft:v1'
 
 export function mergeWithPreset(partial: unknown): BulletinDocument {
   const base = createFactorySamplePreset()
@@ -404,22 +405,37 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
   }
 }
 
-export function loadFromLocalStorage(): BulletinDocument {
+export function loadDraftFromSessionStorage(
+  customDefaults?: CustomDefaultsStore,
+): BulletinDocument {
+  if (typeof sessionStorage === 'undefined') {
+    return createSamplePreset(customDefaults)
+  }
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return createSamplePreset()
+    const raw = sessionStorage.getItem(SESSION_DRAFT_STORAGE_KEY)
+    if (!raw) return createSamplePreset(customDefaults)
     const parsed = JSON.parse(raw)
     return mergeWithPreset(parsed)
   } catch {
-    return createSamplePreset()
+    return createSamplePreset(customDefaults)
   }
 }
 
-export function saveToLocalStorage(doc: BulletinDocument): void {
+export function saveDraftToSessionStorage(doc: BulletinDocument): void {
+  if (typeof sessionStorage === 'undefined') return
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(doc))
+    sessionStorage.setItem(SESSION_DRAFT_STORAGE_KEY, JSON.stringify(doc))
   } catch {
     // Ignore storage quota errors cleanly
+  }
+}
+
+export function clearDraftFromSessionStorage(): void {
+  if (typeof sessionStorage === 'undefined') return
+  try {
+    sessionStorage.removeItem(SESSION_DRAFT_STORAGE_KEY)
+  } catch {
+    // Ignore storage removal errors cleanly
   }
 }
 
@@ -479,9 +495,18 @@ export function exportBulletinJson(doc: BulletinDocument): string {
 }
 
 export function parseBulletinJson(text: string): BulletinDocument {
-  const parsed = JSON.parse(text)
-  if (!parsed || typeof parsed !== 'object') {
+  const parsed = JSON.parse(text) as Record<string, unknown> | null
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error('JSONデータの形式が正しくありません。')
+  }
+  if (
+    !('page1' in parsed) &&
+    'bulletin' in parsed &&
+    parsed.bulletin &&
+    typeof parsed.bulletin === 'object' &&
+    !Array.isArray(parsed.bulletin)
+  ) {
+    return mergeWithPreset(parsed.bulletin)
   }
   return mergeWithPreset(parsed)
 }

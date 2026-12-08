@@ -54,12 +54,12 @@ export function MasterDataControl({
         onUpdateMaster((prev) => ({ ...prev, schedule: parsed.data }))
         const weekCount = Object.keys(parsed.data.weeks).length
         onToast(
-          `月予定表「${file.name}」を読み込みました（${weekCount}週分・キャッシュ保存済）`,
+          `月予定表「${file.name}」を読み込みました（${weekCount}週分・メモリ保持／タブ終了で自動消去）`,
         )
       } else {
         onUpdateMaster((prev) => ({ ...prev, anniversaries: parsed.data }))
         onToast(
-          `記念日データ「${file.name}」を読み込みました（${parsed.data.records.length}日分・キャッシュ保存済）`,
+          `記念日データ「${file.name}」を読み込みました（${parsed.data.records.length}日分・メモリ保持／タブ終了で自動消去）`,
         )
       }
       if (expectedKind && parsed.kind !== expectedKind) {
@@ -98,7 +98,7 @@ export function MasterDataControl({
             マスターデータ連携（Excelローカル解析）
           </h3>
           <p className="mt-0.5 text-[10px] text-slate-500">
-            Excelはブラウザ内で解析し、端末にキャッシュします（外部送信なし）
+            Excelはブラウザの実行メモリ上でのみ解析・保持し、タブ終了で自動消去されます（外部送信・永続保存なし）
           </p>
         </div>
         <span
@@ -138,7 +138,7 @@ export function MasterDataControl({
                     onUpdateMaster((prev) => ({ ...prev, schedule: null }))
                   }
                   className="cursor-pointer rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
-                  title="キャッシュをクリア"
+                  title="メモリから消去"
                 >
                   <Trash2 className="h-3 w-3" />
                 </button>
@@ -169,7 +169,7 @@ export function MasterDataControl({
             </div>
           ) : (
             <p className="mt-1 text-[10px] text-slate-500">
-              未読込（作業フォルダ直下に配置するか「読込」で選択）
+              未読込（作業フォルダの <code className="rounded bg-white px-1">master/</code> または直下に配置するか「読込」で選択）
             </p>
           )}
         </div>
@@ -200,7 +200,7 @@ export function MasterDataControl({
                     }))
                   }
                   className="cursor-pointer rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
-                  title="キャッシュをクリア"
+                  title="メモリから消去"
                 >
                   <Trash2 className="h-3 w-3" />
                 </button>
@@ -233,7 +233,7 @@ export function MasterDataControl({
             </div>
           ) : (
             <p className="mt-1 text-[10px] text-slate-500">
-              未読込（誕生・受洗・就眠シートを含むExcelを選択）
+              未読込（<code className="rounded bg-white px-1">master/</code> または「読込」で誕生・受洗・就眠シートを含むExcelを選択）
             </p>
           )}
         </div>

@@ -17,6 +17,7 @@ import {
   type WorkspaceDirectoryHandle,
   type WorkspaceExcelFileInfo,
   type WorkspaceJsonFileInfo,
+  type WorkspacePermissionState,
 } from '../utils/workspaceFolder'
 
 const AUTO_SAVE_DEBOUNCE_MS = 1500
@@ -37,6 +38,7 @@ export interface UseWorkspaceFolderOptions {
   doc: BulletinDocument
   onLoadDocument: (loaded: BulletinDocument, filename: string) => void
   onWorkspaceExcelFiles?: (files: WorkspaceExcelFileInfo[]) => Promise<void>
+  onDisconnectCleanup?: () => void
   onToast: (message: string, tone?: 'info' | 'error') => void
 }
 
@@ -44,12 +46,17 @@ export function useWorkspaceFolder({
   doc,
   onLoadDocument,
   onWorkspaceExcelFiles,
+  onDisconnectCleanup,
   onToast,
 }: UseWorkspaceFolderOptions) {
   const supported = isFileSystemAccessSupported()
+  const [initialized, setInitialized] = useState(!supported)
   const [dirHandle, setDirHandle] = useState<WorkspaceDirectoryHandle | null>(
     null,
   )
+  const [permissionState, setPermissionState] = useState<
+    WorkspacePermissionState | 'none'
+  >('none')
   const [needsReconnect, setNeedsReconnect] = useState(false)
   const [fiscalYears, setFiscalYears] = useState<string[]>([])
   const [files, setFiles] = useState<WorkspaceJsonFileInfo[]>([])
@@ -67,6 +74,10 @@ export function useWorkspaceFolder({
   const writeInFlightRef = useRef<boolean>(false)
   const latestDocRef = useRef<BulletinDocument>(doc)
   latestDocRef.current = doc
+  const onDisconnectCleanupRef = useRef(onDisconnectCleanup)
+  onDisconnectCleanupRef.current = onDisconnectCleanup
+  const onToastRef = useRef(onToast)
+  onToastRef.current = onToast
 
   const currentFiscalYear = getJapaneseFiscalYearLabel(doc.date)
   const prevFiscalYearRef = useRef<string>(currentFiscalYear)
@@ -123,23 +134,37 @@ export function useWorkspaceFolder({
   refreshFilesRef.current = refreshFiles
 
   useEffect(() => {
-    if (!supported) return
+    if (!supported) {
+      setInitialized(true)
+      return
+    }
     let cancelled = false
-    loadSavedWorkspaceHandle().then(async (saved) => {
-      if (cancelled || !saved) return
-      const perm = await queryWorkspacePermission(saved, 'readwrite')
-      if (cancelled) return
-      if (perm === 'granted') {
-        lastSavedJsonRef.current = JSON.stringify(latestDocRef.current)
-        setAutoSaveStatus({ state: 'idle' })
-        setDirHandle(saved)
-        setNeedsReconnect(false)
-        await refreshFilesRef.current(saved)
-      } else if (perm === 'prompt') {
-        setDirHandle(saved)
-        setNeedsReconnect(true)
-      }
-    })
+    loadSavedWorkspaceHandle()
+      .then(async (saved) => {
+        if (cancelled) return
+        if (!saved) {
+          setPermissionState('none')
+          return
+        }
+        const perm = await queryWorkspacePermission(saved, 'readwrite')
+        if (cancelled) return
+        setPermissionState(perm)
+        if (perm === 'granted') {
+          lastSavedJsonRef.current = JSON.stringify(latestDocRef.current)
+          setAutoSaveStatus({ state: 'idle' })
+          setDirHandle(saved)
+          setNeedsReconnect(false)
+          await refreshFilesRef.current(saved)
+        } else {
+          setDirHandle(saved)
+          setNeedsReconnect(true)
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setInitialized(true)
+        }
+      })
     return () => {
       cancelled = true
     }
@@ -200,13 +225,27 @@ export function useWorkspaceFolder({
           // Ignore directory listing refresh error after successful write
         }
       } catch (err) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : '作業フォルダへの自動保存に失敗しました'
+        try {
+          const currentPerm = await queryWorkspacePermission(
+            dirHandle,
+            'readwrite',
+          )
+          setPermissionState(currentPerm)
+        } catch {
+          // Ignore permission re-query failure
+        }
         setAutoSaveStatus({
           state: 'error',
-          message:
-            err instanceof Error
-              ? err.message
-              : '作業フォルダへの自動保存に失敗しました',
+          message,
         })
+        onToastRef.current(
+          `作業フォルダへの自動保存に失敗しました: ${message}`,
+          'error',
+        )
       } finally {
         writeInFlightRef.current = false
       }
@@ -227,15 +266,34 @@ export function useWorkspaceFolder({
   const targetFilename = getBulletinJsonFilename(doc)
   const targetRelativePath = getWorkspaceJsonRelativePath(doc)
 
+  const refreshPermissionState = useCallback(async () => {
+    if (!supported || !dirHandle) {
+      setPermissionState('none')
+      return
+    }
+    const perm = await queryWorkspacePermission(dirHandle, 'readwrite')
+    setPermissionState(perm)
+    setNeedsReconnect(perm !== 'granted')
+  }, [dirHandle, supported])
+
+  const dismissAutoSaveError = useCallback(() => {
+    setAutoSaveStatus((prev) =>
+      prev.state === 'error' ? { state: 'idle' } : prev,
+    )
+  }, [])
+
   const handleConnect = useCallback(async () => {
     if (!supported) return
     try {
       const picked = await pickWorkspaceDirectory()
       if (!picked) return
-      const perm = await queryWorkspacePermission(picked, 'readwrite')
+      let perm = await queryWorkspacePermission(picked, 'readwrite')
       if (perm !== 'granted') {
-        const req = await requestWorkspacePermission(picked, 'readwrite')
-        if (req !== 'granted') {
+        perm = await requestWorkspacePermission(picked, 'readwrite')
+        if (perm !== 'granted') {
+          setPermissionState(perm)
+          setDirHandle(picked)
+          setNeedsReconnect(true)
           onToast('フォルダへの読み書き権限が許可されませんでした', 'error')
           return
         }
@@ -243,6 +301,7 @@ export function useWorkspaceFolder({
       clearAutoSaveTimer()
       lastSavedJsonRef.current = JSON.stringify(latestDocRef.current)
       setAutoSaveStatus({ state: 'idle' })
+      setPermissionState('granted')
       setSelectedTab(getJapaneseFiscalYearLabel(latestDocRef.current.date))
       setDirHandle(picked)
       setNeedsReconnect(false)
@@ -264,6 +323,7 @@ export function useWorkspaceFolder({
       return
     }
     const perm = await requestWorkspacePermission(dirHandle, 'readwrite')
+    setPermissionState(perm)
     if (perm === 'granted') {
       clearAutoSaveTimer()
       lastSavedJsonRef.current = JSON.stringify(latestDocRef.current)
@@ -274,7 +334,7 @@ export function useWorkspaceFolder({
       onToast(`作業フォルダ「${dirHandle.name}」に再接続しました`)
     } else {
       onToast(
-        '再接続が許可されませんでした。別のフォルダを選択してください。',
+        '再接続が許可されませんでした。別のフォルダを選択するか接続を解除してください。',
         'error',
       )
     }
@@ -286,10 +346,14 @@ export function useWorkspaceFolder({
     setAutoSaveStatus({ state: 'idle' })
     await clearSavedWorkspaceHandle()
     setDirHandle(null)
+    setPermissionState('none')
     setNeedsReconnect(false)
     setFiscalYears([])
     setFiles([])
-    onToast('作業フォルダとの接続を解除しました')
+    onDisconnectCleanupRef.current?.()
+    onToast(
+      '作業フォルダの接続を解除し、ハンドルとメモリ上の個人情報を消去しました',
+    )
   }, [clearAutoSaveTimer, onToast])
 
   const handleSaveToFolder = useCallback(async () => {
@@ -375,7 +439,9 @@ export function useWorkspaceFolder({
 
   return {
     supported,
+    initialized,
     dirHandle,
+    permissionState,
     needsReconnect,
     fiscalYears,
     files,
@@ -389,6 +455,8 @@ export function useWorkspaceFolder({
     targetFilename,
     targetRelativePath,
     refreshFiles,
+    refreshPermissionState,
+    dismissAutoSaveError,
     handleConnect,
     handleReconnect,
     handleDisconnect,

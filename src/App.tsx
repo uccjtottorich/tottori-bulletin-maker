@@ -4,17 +4,20 @@ import {
   AlertTriangle,
   CalendarPlus,
   Check,
+  Download,
   FileText,
   FolderOpen,
   FolderSync,
   Loader2,
   Printer,
+  RefreshCw,
   Undo2,
   WifiOff,
   X,
 } from 'lucide-react'
 import { CarryOverModal } from './components/CarryOverModal'
 import { DataArchiveDrawer } from './components/DataArchiveDrawer'
+import { LegacyMigrationBanner } from './components/LegacyMigrationBanner'
 import { PageDensityControl } from './components/PageDensityControl'
 import { Page1Editor } from './components/editor/Page1Editor'
 import { Page2Editor } from './components/editor/Page2Editor'
@@ -54,22 +57,28 @@ import {
 import { getLongOrderLabelItems } from './utils/worshipOrder'
 import {
   applyMasterDataToBulletin,
+  createEmptyMasterData,
   detectAndParseExcelFile,
-  loadMasterDataCache,
-  saveMasterDataCache,
   type MasterApplyScope,
   type MasterDataCache,
 } from './utils/excelMasterData'
 import {
+  detectLegacyLocalStorageData,
+  exportLegacyBackupJson,
+  purgeLegacyLocalStorageData,
+  type LegacyCacheSnapshot,
+} from './utils/legacyMigration'
+import {
+  clearDraftFromSessionStorage,
   exportBulletinJson,
   getBulletinPrintTitle,
-  loadFromLocalStorage,
+  loadDraftFromSessionStorage,
   mergeWithPreset,
-  saveToLocalStorage,
+  saveDraftToSessionStorage,
 } from './utils/storage'
 import { formatJapaneseDate } from './utils/textSanitize'
+import { loadPreviewMode, savePreviewMode } from './utils/uiStorage'
 
-const PREVIEW_MODE_STORAGE_KEY = 'church-bulletin-maker:previewMode:v1'
 const DEFAULT_DOCUMENT_TITLE = '主日礼拝週報エディタ'
 
 const PAGE_TABS: Array<{
@@ -99,20 +108,13 @@ const PAGE_TABS: Array<{
   },
 ]
 
-function loadPreviewMode(): PreviewMode {
-  try {
-    const saved = localStorage.getItem(PREVIEW_MODE_STORAGE_KEY)
-    if (saved === 'single' || saved === 'sequential' || saved === 'imposition') {
-      return saved
-    }
-  } catch {
-    // Ignore storage read failures
-  }
-  return 'sequential'
-}
-
 export function App() {
-  const [doc, setDoc] = useState<BulletinDocument>(() => loadFromLocalStorage())
+  const [customDefaults, setCustomDefaults] = useState<CustomDefaultsStore>(() =>
+    loadCustomDefaults(),
+  )
+  const [doc, setDoc] = useState<BulletinDocument>(() =>
+    loadDraftFromSessionStorage(customDefaults),
+  )
   const [activePage, setActivePage] = useState<PageKey>('page1')
   const [previewMode, setPreviewMode] = useState<PreviewMode>(() =>
     loadPreviewMode(),
@@ -137,11 +139,11 @@ export function App() {
     typeof navigator !== 'undefined' ? !navigator.onLine : false,
   )
   const [masterData, setMasterData] = useState<MasterDataCache>(() =>
-    loadMasterDataCache(),
+    createEmptyMasterData(),
   )
-  const [customDefaults, setCustomDefaults] = useState<CustomDefaultsStore>(() =>
-    loadCustomDefaults(),
-  )
+  const [legacySnapshot, setLegacySnapshot] =
+    useState<LegacyCacheSnapshot | null>(() => detectLegacyLocalStorageData())
+  const [legacyBackupSaved, setLegacyBackupSaved] = useState(false)
   const [highlightedSection, setHighlightedSection] =
     useState<EditorSectionId | null>(null)
   const [expandRequest, setExpandRequest] = useState<{
@@ -151,6 +153,7 @@ export function App() {
 
   const pageRefs = useRef<Partial<Record<PageKey, PageDOMRefs>>>({})
   const highlightTimerRef = useRef<number | null>(null)
+  const suppressNextSessionSaveRef = useRef(false)
 
   const showToast = useCallback(
     (message: string, tone: 'info' | 'error' = 'info') => {
@@ -171,19 +174,7 @@ export function App() {
   }, [toast])
 
   useEffect(() => {
-    saveToLocalStorage(doc)
-  }, [doc])
-
-  useEffect(() => {
-    saveMasterDataCache(masterData)
-  }, [masterData])
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(PREVIEW_MODE_STORAGE_KEY, previewMode)
-    } catch {
-      // Ignore storage write failures
-    }
+    savePreviewMode(previewMode)
   }, [previewMode])
 
   useEffect(() => {
@@ -458,22 +449,29 @@ export function App() {
   )
 
   const handleWorkspaceExcelFiles = useCallback(
-    async (excelFiles: Array<{ name: string; handle: { getFile: () => Promise<File> } }>) => {
+    async (
+      excelFiles: Array<{
+        name: string
+        relativePath: string
+        handle: { getFile: () => Promise<File> }
+      }>,
+    ) => {
       let parsedSchedule: MasterDataCache['schedule'] = null
       let parsedAnniversaries: MasterDataCache['anniversaries'] = null
       const detected: string[] = []
 
       for (const item of excelFiles) {
+        if (parsedSchedule && parsedAnniversaries) break
         try {
           const file = await item.handle.getFile()
           const buf = await file.arrayBuffer()
           const parsed = detectAndParseExcelFile(buf, item.name)
-          if (parsed.kind === 'schedule') {
+          if (parsed.kind === 'schedule' && !parsedSchedule) {
             parsedSchedule = parsed.data
-            detected.push(`月予定表(${item.name})`)
-          } else {
+            detected.push(`月予定表(${item.relativePath})`)
+          } else if (parsed.kind === 'anniversaries' && !parsedAnniversaries) {
             parsedAnniversaries = parsed.data
-            detected.push(`記念日(${item.name})`)
+            detected.push(`記念日(${item.relativePath})`)
           }
         } catch {
           // Skip unrecognized Excel workbooks silently during folder scan
@@ -486,19 +484,76 @@ export function App() {
           anniversaries: parsedAnniversaries ?? prev.anniversaries,
         }))
         showToast(
-          `作業フォルダからマスターExcelを自動読込しました: ${detected.join('・')}`,
+          `作業フォルダからマスターExcelをメモリへ自動読込しました: ${detected.join('・')}`,
         )
       }
     },
     [showToast],
   )
 
+  const handleClearPersonalMemory = useCallback(() => {
+    suppressNextSessionSaveRef.current = true
+    clearDraftFromSessionStorage()
+    setMasterData(createEmptyMasterData())
+    setDoc(createSamplePreset(customDefaults))
+    setUndoSnapshot(null)
+    setMeasurements({})
+  }, [customDefaults])
+
   const workspace = useWorkspaceFolder({
     doc,
     onLoadDocument: handleLoadFromWorkspace,
     onWorkspaceExcelFiles: handleWorkspaceExcelFiles,
+    onDisconnectCleanup: handleClearPersonalMemory,
     onToast: showToast,
   })
+
+  const isWorkspaceConnected =
+    workspace.supported &&
+    Boolean(workspace.dirHandle) &&
+    !workspace.needsReconnect
+
+  useEffect(() => {
+    if (!workspace.initialized) return
+    if (isWorkspaceConnected) {
+      clearDraftFromSessionStorage()
+      return
+    }
+    if (suppressNextSessionSaveRef.current) {
+      suppressNextSessionSaveRef.current = false
+      return
+    }
+    saveDraftToSessionStorage(doc)
+  }, [doc, isWorkspaceConnected, workspace.initialized])
+
+  const handleDownloadLegacyBackup = useCallback(() => {
+    if (!legacySnapshot) return
+    const filename = exportLegacyBackupJson(legacySnapshot)
+    setLegacyBackupSaved(true)
+    showToast(`旧データのバックアップ「${filename}」を保存しました`)
+  }, [legacySnapshot, showToast])
+
+  const handleRestoreLegacyDoc = useCallback(() => {
+    const parsedDoc = legacySnapshot?.docSummary?.parsedDoc
+    if (!parsedDoc) return
+    setUndoSnapshot({
+      doc,
+      label: `旧データ読込前の状態（No.${doc.issueNumber}）`,
+    })
+    setDoc(parsedDoc)
+    setMeasurements({})
+    showToast(
+      `旧キャッシュの週報（No.${parsedDoc.issueNumber}）を編集画面へ読み込みました`,
+    )
+  }, [doc, legacySnapshot, showToast])
+
+  const handlePurgeLegacyCache = useCallback(() => {
+    if (!legacySnapshot) return
+    const count = purgeLegacyLocalStorageData(legacySnapshot)
+    setLegacySnapshot(null)
+    setLegacyBackupSaved(false)
+    showToast(`旧バージョンの localStorage キャッシュ（${count}件）を消去しました`)
+  }, [legacySnapshot, showToast])
 
   const handleApplyMasterData = useCallback(
     (scope: MasterApplyScope) => {
@@ -603,24 +658,41 @@ export function App() {
       return (
         <span
           className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600"
-          title="編集内容はブラウザ内に自動保存されています（フォルダ自動保存は「データ・保管庫」から接続）"
+          title="作業フォルダ未接続のため、編集内容は現在のタブのみ（sessionStorage）に一時保持されます。タブを閉じると消去されますので、長期保存は「データ・保管庫」からフォルダ接続またはJSON保存をご利用ください。"
         >
-          <Check className="h-3 w-3 text-emerald-600" />
-          ローカル自動保存
+          <Check className="h-3 w-3 text-slate-500" />
+          一時保存（タブ終了で消去）
         </span>
       )
     }
 
     if (workspace.needsReconnect) {
+      const isDenied = workspace.permissionState === 'denied'
       return (
         <button
           type="button"
-          onClick={workspace.handleReconnect}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-900 transition hover:bg-amber-100"
-          title={`保存済みの作業フォルダ「${workspace.dirHandle.name}」へのアクセスを再許可します`}
+          onClick={() =>
+            isDenied ? setDrawerOpen(true) : workspace.handleReconnect()
+          }
+          className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+            isDenied
+              ? 'border-red-300 bg-red-50 text-red-800 hover:bg-red-100'
+              : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
+          }`}
+          title={
+            isDenied
+              ? `保存済みの作業フォルダ「${workspace.dirHandle.name}」への権限が拒否されています（「データ・保管庫」から確認・解除できます）`
+              : `保存済みの作業フォルダ「${workspace.dirHandle.name}」へのアクセスを再許可します`
+          }
         >
-          <FolderSync className="h-3 w-3" />
-          再接続: {workspace.dirHandle.name}
+          {isDenied ? (
+            <AlertCircle className="h-3 w-3" />
+          ) : (
+            <FolderSync className="h-3 w-3" />
+          )}
+          {isDenied
+            ? `権限エラー: ${workspace.dirHandle.name}`
+            : `再接続: ${workspace.dirHandle.name}`}
         </button>
       )
     }
@@ -653,11 +725,11 @@ export function App() {
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-700 hover:bg-red-100"
+          className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-red-400 bg-red-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-2xs transition hover:bg-red-700"
           title={st.message}
         >
           <AlertCircle className="h-3 w-3" />
-          自動保存失敗
+          自動保存失敗（要確認）
         </button>
       )
     }
@@ -758,6 +830,68 @@ export function App() {
             </button>
           </div>
         </header>
+
+        {legacySnapshot && (
+          <LegacyMigrationBanner
+            snapshot={legacySnapshot}
+            backupSaved={legacyBackupSaved}
+            onDownloadBackup={handleDownloadLegacyBackup}
+            onRestoreLegacyDoc={handleRestoreLegacyDoc}
+            onPurgeLegacy={handlePurgeLegacyCache}
+          />
+        )}
+
+        {workspace.autoSaveStatus.state === 'error' && (
+          <div
+            role="alert"
+            className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-red-300 bg-red-50 px-4 py-2 text-xs text-red-950"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
+              <span className="font-bold text-red-800">
+                作業フォルダへの自動保存に失敗しました:
+              </span>
+              <span className="truncate text-red-900">
+                {workspace.autoSaveStatus.message}（保存先:{' '}
+                {workspace.targetRelativePath}）
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={workspace.handleSaveToFolder}
+                disabled={workspace.saving}
+                className="inline-flex cursor-pointer items-center gap-1 rounded border border-red-400 bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-red-700 disabled:opacity-60"
+              >
+                <RefreshCw className="h-3 w-3" />
+                再試行
+              </button>
+              <button
+                type="button"
+                onClick={handleExportJson}
+                className="inline-flex cursor-pointer items-center gap-1 rounded border border-red-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-800 transition hover:bg-red-100"
+              >
+                <Download className="h-3 w-3" />
+                JSONバックアップ保存
+              </button>
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(true)}
+                className="inline-flex cursor-pointer items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100"
+              >
+                データ・保管庫を開く
+              </button>
+              <button
+                type="button"
+                onClick={workspace.dismissAutoSaveError}
+                className="cursor-pointer rounded p-1 text-red-600 hover:bg-red-100"
+                aria-label="エラー警告を閉じる"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Main 2-Pane Split Workspace */}
         <main className="flex min-h-0 flex-1 overflow-hidden">
@@ -1046,6 +1180,10 @@ export function App() {
           onResetSample={handleResetSample}
           hasCustomDefaults={hasAnyCustomDefaults(customDefaults)}
           onResetCustomDefaults={handleResetCustomDefaults}
+          onClearMemory={() => {
+            handleClearPersonalMemory()
+            showToast('メモリ上およびsessionStorageの個人情報を消去しました')
+          }}
           onToast={showToast}
         />
 

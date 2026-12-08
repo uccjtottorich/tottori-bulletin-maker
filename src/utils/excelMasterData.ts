@@ -56,28 +56,8 @@ export interface MasterDataCache {
   schedule: ScheduleMasterData | null
 }
 
-const MASTER_CACHE_KEY = 'church-bulletin-maker:master:v1'
-
-export function loadMasterDataCache(): MasterDataCache {
-  try {
-    const raw = localStorage.getItem(MASTER_CACHE_KEY)
-    if (!raw) return { anniversaries: null, schedule: null }
-    const parsed = JSON.parse(raw) as Partial<MasterDataCache>
-    return {
-      anniversaries: parsed.anniversaries ?? null,
-      schedule: parsed.schedule ?? null,
-    }
-  } catch {
-    return { anniversaries: null, schedule: null }
-  }
-}
-
-export function saveMasterDataCache(cache: MasterDataCache): void {
-  try {
-    localStorage.setItem(MASTER_CACHE_KEY, JSON.stringify(cache))
-  } catch {
-    // Ignore storage quota errors cleanly
-  }
+export function createEmptyMasterData(): MasterDataCache {
+  return { anniversaries: null, schedule: null }
 }
 
 function toHalfwidthDigits(str: string): string {

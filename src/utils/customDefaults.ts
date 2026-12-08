@@ -22,8 +22,12 @@ import {
   PAGE_BLOCK_SPECS,
   SERVICE_TITLE_STYLE_BOUNDS,
 } from './autoFit'
+import {
+  LEGACY_CUSTOM_DEFAULTS_KEY,
+  UI_CUSTOM_DEFAULTS_KEY,
+} from './uiStorage'
 
-export const CUSTOM_DEFAULTS_STORAGE_KEY = 'tottori_bulletin_custom_defaults'
+export const CUSTOM_DEFAULTS_STORAGE_KEY = UI_CUSTOM_DEFAULTS_KEY
 
 function roundTo(val: number, decimals: number): number {
   const factor = 10 ** decimals
@@ -163,10 +167,23 @@ export function loadCustomDefaults(): CustomDefaultsStore {
     return createEmptyCustomDefaults()
   }
   try {
-    const rawText = localStorage.getItem(CUSTOM_DEFAULTS_STORAGE_KEY)
-    if (!rawText) return createEmptyCustomDefaults()
+    let rawText = localStorage.getItem(CUSTOM_DEFAULTS_STORAGE_KEY)
+    let migratedFromLegacy = false
+    if (!rawText) {
+      const legacyText = localStorage.getItem(LEGACY_CUSTOM_DEFAULTS_KEY)
+      if (!legacyText) return createEmptyCustomDefaults()
+      rawText = legacyText
+      migratedFromLegacy = true
+    }
     const raw = JSON.parse(rawText) as Record<string, unknown> | null
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      if (migratedFromLegacy) {
+        try {
+          localStorage.removeItem(LEGACY_CUSTOM_DEFAULTS_KEY)
+        } catch {
+          // Ignore cleanup errors
+        }
+      }
       return createEmptyCustomDefaults()
     }
 
@@ -243,6 +260,15 @@ export function loadCustomDefaults(): CustomDefaultsStore {
       store.offeringLongLabel = sanitizedOffering
     }
 
+    if (migratedFromLegacy) {
+      try {
+        localStorage.setItem(CUSTOM_DEFAULTS_STORAGE_KEY, JSON.stringify(store))
+        localStorage.removeItem(LEGACY_CUSTOM_DEFAULTS_KEY)
+      } catch {
+        // Ignore migration write/cleanup errors
+      }
+    }
+
     return store
   } catch {
     return createEmptyCustomDefaults()
@@ -262,6 +288,7 @@ export function clearCustomDefaults(): CustomDefaultsStore {
   if (typeof localStorage !== 'undefined') {
     try {
       localStorage.removeItem(CUSTOM_DEFAULTS_STORAGE_KEY)
+      localStorage.removeItem(LEGACY_CUSTOM_DEFAULTS_KEY)
     } catch {
       // Ignore storage removal errors cleanly
     }

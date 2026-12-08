@@ -1,0 +1,92 @@
+import type { PreviewMode } from '../types/bulletin'
+
+export const UI_STORAGE_PREFIX = 'tottori-bulletin-ui:'
+
+export const UI_CUSTOM_DEFAULTS_KEY = `${UI_STORAGE_PREFIX}custom-defaults:v1`
+export const UI_PREVIEW_MODE_KEY = `${UI_STORAGE_PREFIX}preview-mode:v1`
+export const UI_PREVIEW_ZOOM_KEY = `${UI_STORAGE_PREFIX}preview-zoom:v1`
+
+// Legacy UI-only keys (contain no personal data; auto-migrated and cleaned up)
+export const LEGACY_CUSTOM_DEFAULTS_KEY = 'tottori_bulletin_custom_defaults'
+export const LEGACY_PREVIEW_MODE_KEY = 'church-bulletin-maker:previewMode:v1'
+
+const ALLOWED_PREVIEW_MODES = new Set<PreviewMode>([
+  'single',
+  'sequential',
+  'imposition',
+])
+
+const ALLOWED_ZOOM_VALUES = [0.6, 0.75, 0.9, 1, 1.1] as const
+
+function isPreviewMode(value: unknown): value is PreviewMode {
+  return typeof value === 'string' && ALLOWED_PREVIEW_MODES.has(value as PreviewMode)
+}
+
+export function loadPreviewMode(): PreviewMode {
+  if (typeof localStorage === 'undefined') return 'sequential'
+  try {
+    const current = localStorage.getItem(UI_PREVIEW_MODE_KEY)
+    if (isPreviewMode(current)) {
+      return current
+    }
+    const legacy = localStorage.getItem(LEGACY_PREVIEW_MODE_KEY)
+    if (isPreviewMode(legacy)) {
+      try {
+        localStorage.setItem(UI_PREVIEW_MODE_KEY, legacy)
+        localStorage.removeItem(LEGACY_PREVIEW_MODE_KEY)
+      } catch {
+        // Ignore migration write errors
+      }
+      return legacy
+    }
+    if (legacy !== null) {
+      try {
+        localStorage.removeItem(LEGACY_PREVIEW_MODE_KEY)
+      } catch {
+        // Ignore cleanup errors
+      }
+    }
+  } catch {
+    // Ignore storage read failures
+  }
+  return 'sequential'
+}
+
+export function savePreviewMode(mode: PreviewMode): void {
+  if (typeof localStorage === 'undefined') return
+  try {
+    localStorage.setItem(UI_PREVIEW_MODE_KEY, mode)
+  } catch {
+    // Ignore storage write failures
+  }
+}
+
+export function loadPreviewZoom(): 'auto' | number {
+  if (typeof localStorage === 'undefined') return 'auto'
+  try {
+    const raw = localStorage.getItem(UI_PREVIEW_ZOOM_KEY)
+    if (!raw || raw === 'auto') return 'auto'
+    const num = Number(raw)
+    if (
+      Number.isFinite(num) &&
+      ALLOWED_ZOOM_VALUES.some((allowed) => Math.abs(allowed - num) < 1e-6)
+    ) {
+      return num
+    }
+  } catch {
+    // Ignore storage read failures
+  }
+  return 'auto'
+}
+
+export function savePreviewZoom(zoom: 'auto' | number): void {
+  if (typeof localStorage === 'undefined') return
+  try {
+    localStorage.setItem(
+      UI_PREVIEW_ZOOM_KEY,
+      zoom === 'auto' ? 'auto' : String(zoom),
+    )
+  } catch {
+    // Ignore storage write failures
+  }
+}

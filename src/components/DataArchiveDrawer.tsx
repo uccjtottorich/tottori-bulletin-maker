@@ -4,6 +4,8 @@ import {
   FileJson,
   FolderOpen,
   RotateCcw,
+  ShieldAlert,
+  Trash2,
   Type,
   Upload,
   X,
@@ -34,6 +36,7 @@ interface DataArchiveDrawerProps {
   onResetSample: () => void
   hasCustomDefaults: boolean
   onResetCustomDefaults: () => void
+  onClearMemory: () => void
   onToast: (message: string, tone?: 'info' | 'error') => void
 }
 
@@ -51,9 +54,16 @@ export function DataArchiveDrawer({
   onResetSample,
   hasCustomDefaults,
   onResetCustomDefaults,
+  onClearMemory,
   onToast,
 }: DataArchiveDrawerProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const { refreshPermissionState } = workspace
+
+  useEffect(() => {
+    if (!open) return
+    void refreshPermissionState()
+  }, [open, refreshPermissionState])
 
   useEffect(() => {
     if (!open) return
@@ -188,6 +198,20 @@ export function DataArchiveDrawer({
             </div>
 
             <div className="space-y-2 border-t border-slate-200 pt-2.5">
+              {!workspace.dirHandle && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClearMemory()
+                    onClose()
+                  }}
+                  className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 transition hover:bg-red-100"
+                  title="編集中の週報・読み込んだExcelマスター・sessionStorageの一時バッファを即座に消去します"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  メモリ上の個人情報を消去（共有PC終了用）
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -214,6 +238,17 @@ export function DataArchiveDrawer({
                 微調整の基準値を初期値に戻す
               </button>
             </div>
+          </section>
+
+          {/* 5. Privacy notice */}
+          <section className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-[10px] leading-relaxed text-slate-600">
+            <p className="flex items-center gap-1 font-bold text-slate-700">
+              <ShieldAlert className="h-3.5 w-3.5 text-indigo-600" />
+              プライバシー保護ポリシー
+            </p>
+            <p className="mt-1">
+              教会員記念日・月予定表・週報本文は外部サーバーへ送信されず、localStorage にも永続保存されません（表示倍率や微調整初期値などのUI設定のみ保存）。
+            </p>
           </section>
         </div>
       </aside>

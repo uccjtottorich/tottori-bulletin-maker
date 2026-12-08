@@ -49,6 +49,8 @@ export interface WorkspaceJsonListing {
 
 export interface WorkspaceExcelFileInfo {
   name: string
+  relativePath: string
+  location: 'master' | 'root'
   handle: WorkspaceFileHandle
   lastModified: number
 }
@@ -151,6 +153,34 @@ export async function clearSavedWorkspaceHandle(): Promise<void> {
       tx.onerror = () => reject(tx.error)
     })
     db.close()
+  } catch {
+    // Ignore cleanly
+  }
+
+  try {
+    await new Promise<void>((resolve) => {
+      let settled = false
+      const finish = () => {
+        if (!settled) {
+          settled = true
+          resolve()
+        }
+      }
+      const timer = window.setTimeout(finish, 400)
+      const req = indexedDB.deleteDatabase(IDB_NAME)
+      req.onsuccess = () => {
+        window.clearTimeout(timer)
+        finish()
+      }
+      req.onerror = () => {
+        window.clearTimeout(timer)
+        finish()
+      }
+      req.onblocked = () => {
+        window.clearTimeout(timer)
+        finish()
+      }
+    })
   } catch {
     // Ignore cleanly
   }
@@ -306,20 +336,47 @@ export async function listWorkspaceJsonFiles(
 export async function listWorkspaceExcelFiles(
   rootHandle: WorkspaceDirectoryHandle,
 ): Promise<WorkspaceExcelFileInfo[]> {
-  const items: WorkspaceExcelFileInfo[] = []
-  for await (const entry of rootHandle.values()) {
-    if (entry.kind !== 'file') continue
-    const lower = entry.name.toLowerCase()
-    if (entry.name.startsWith('~$')) continue
-    if (!lower.endsWith('.xlsx') && !lower.endsWith('.xls')) continue
-    items.push({
-      name: entry.name,
-      handle: entry,
-      lastModified: await readFileLastModified(entry),
-    })
+  const masterItems: WorkspaceExcelFileInfo[] = []
+  const rootItems: WorkspaceExcelFileInfo[] = []
+
+  const collectFromDir = async (
+    dir: WorkspaceDirectoryHandle,
+    location: 'master' | 'root',
+    prefix: string,
+    out: WorkspaceExcelFileInfo[],
+  ) => {
+    for await (const entry of dir.values()) {
+      if (entry.kind !== 'file') continue
+      const lower = entry.name.toLowerCase()
+      if (entry.name.startsWith('~$')) continue
+      if (!lower.endsWith('.xlsx') && !lower.endsWith('.xls')) continue
+      out.push({
+        name: entry.name,
+        relativePath: `${prefix}${entry.name}`,
+        location,
+        handle: entry,
+        lastModified: await readFileLastModified(entry),
+      })
+    }
   }
 
-  return items.sort((a, b) => b.lastModified - a.lastModified)
+  // 1. Scan <workspace>/master/ first (preferred location)
+  try {
+    const masterDir = await rootHandle.getDirectoryHandle('master', {
+      create: false,
+    })
+    await collectFromDir(masterDir, 'master', 'master/', masterItems)
+  } catch {
+    // master/ subfolder does not exist
+  }
+
+  // 2. Scan <workspace> root for backward compatibility
+  await collectFromDir(rootHandle, 'root', '', rootItems)
+
+  masterItems.sort((a, b) => b.lastModified - a.lastModified)
+  rootItems.sort((a, b) => b.lastModified - a.lastModified)
+
+  return [...masterItems, ...rootItems]
 }
 
 export async function readWorkspaceJsonFile(

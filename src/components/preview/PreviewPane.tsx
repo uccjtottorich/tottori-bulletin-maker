@@ -16,6 +16,7 @@ import type {
   PreviewMode,
 } from '../../types/bulletin'
 import { getFontOption } from '../../utils/fonts'
+import { loadPreviewZoom, savePreviewZoom } from '../../utils/uiStorage'
 import { A5PageFrame, type PageDOMRefs } from './A5PageFrame'
 import { Page1Preview } from './Page1Preview'
 import { Page2Preview } from './Page2Preview'
@@ -66,7 +67,9 @@ export function PreviewPane({
   const sheet2Ref = useRef<HTMLDivElement | null>(null)
 
   const [containerWidth, setContainerWidth] = useState(720)
-  const [zoomSetting, setZoomSetting] = useState<'auto' | number>('auto')
+  const [zoomSetting, setZoomSetting] = useState<'auto' | number>(() =>
+    loadPreviewZoom(),
+  )
 
   useEffect(() => {
     const el = containerRef.current
@@ -341,7 +344,9 @@ export function PreviewPane({
               value={zoomSetting === 'auto' ? 'auto' : String(zoomSetting)}
               onChange={(e) => {
                 const v = e.target.value
-                setZoomSetting(v === 'auto' ? 'auto' : parseFloat(v))
+                const next = v === 'auto' ? 'auto' : parseFloat(v)
+                setZoomSetting(next)
+                savePreviewZoom(next)
               }}
               className="cursor-pointer rounded border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none"
             >
