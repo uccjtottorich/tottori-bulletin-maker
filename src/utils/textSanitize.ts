@@ -83,6 +83,12 @@ export function formatAnniversaryDay(day: string): string {
   return formatted
 }
 
+const toFullwidthDigits = (s: string) =>
+  s.replace(/[0-9]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0xfee0))
+
+const toHalfwidthDigits = (s: string) =>
+  s.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+
 /**
  * 1桁の半角数字（1〜9）で表される人数（〜名）の直前に
  * フィギュアスペース（\u2007）を挿入し、2桁の人数と位置を揃える。
@@ -96,15 +102,29 @@ export function formatFigureSpaceCount(text: string): string {
 }
 
 /**
- * 3面「【集会報告】」の人数欄（例: 5名 → \u20075名、5 → \u20075）を整形する。
+ * 3面「【集会報告】」の人数入力値を正規化する（onBlur / プレビュー共通）。
+ * 半角・全角数字（末尾の「名」任意）のみで構成される場合は半角数字＋「名」に揃える。
+ * 空欄は空文字のまま返し、数字以外の文字を含む注記等は元の文字列を保持する。
+ */
+export function normalizeMeetingReportCount(raw: string): string {
+  const trimmed = raw.replace(/^[\s\u3000]+|[\s\u3000]+$/g, '')
+  if (!trimmed) return ''
+
+  const half = toHalfwidthDigits(trimmed)
+  const match = half.match(/^(\d+)[ \t\u3000]*名*$/)
+  if (!match) return raw
+
+  const digits = match[1].replace(/^0+(?=\d)/, '')
+  return `${digits}名`
+}
+
+/**
+ * 3面「【集会報告】」の人数欄（例: 45 / 45名 → 45名、5 / 5名 → \u20075名）を整形する。
  */
 export function formatMeetingReportCount(count: string): string {
-  if (!count) return count
-  const formatted = formatFigureSpaceCount(count)
-  if (/^[ \u2007]*[1-9]$/.test(formatted)) {
-    return `${FIGURE_SPACE}${formatted.trim()}`
-  }
-  return formatted
+  const normalized = normalizeMeetingReportCount(count)
+  if (!normalized) return ''
+  return formatFigureSpaceCount(normalized)
 }
 
 /**
@@ -138,12 +158,6 @@ export function formatFigureSpaceText(text: string): string {
     formatFigureSpaceCount(formatFigureSpaceDate(text)),
   )
 }
-
-const toFullwidthDigits = (s: string) =>
-  s.replace(/[0-9]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0xfee0))
-
-const toHalfwidthDigits = (s: string) =>
-  s.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
 
 /**
  * 4面「定例集会」等の時刻表記に含まれる半角数字（0-9）および半角コロン（:）を全角（０-９、：）に統一する。

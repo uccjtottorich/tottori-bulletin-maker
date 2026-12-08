@@ -22,7 +22,10 @@ import {
   getEffectiveOfferingLongLabelDefault,
   isBlockLayoutModified,
 } from '../../utils/customDefaults'
-import { formatOfferingAmount } from '../../utils/textSanitize'
+import {
+  formatOfferingAmount,
+  normalizeMeetingReportCount,
+} from '../../utils/textSanitize'
 import { PlainInput, PlainTextarea } from '../PlainInputs'
 import {
   BlockOffsetsEditor,
@@ -582,16 +585,22 @@ export function Page3Editor({
             <button
               type="button"
               onClick={() =>
-                updateReports([
-                  ...page3.meetingReports,
-                  {
-                    id: `mr-${Date.now()}`,
-                    dateText: '',
-                    sameAsAbove: page3.meetingReports.length > 0,
-                    title: '',
-                    count: '',
+                onUpdateDoc((prev) => ({
+                  ...prev,
+                  page3: {
+                    ...prev.page3,
+                    meetingReports: [
+                      {
+                        id: `mr-${Date.now()}-${prev.page3.meetingReports.length}`,
+                        dateText: '',
+                        sameAsAbove: false,
+                        title: '',
+                        count: '',
+                      },
+                      ...prev.page3.meetingReports,
+                    ],
                   },
-                ])
+                }))
               }
               className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
             >
@@ -697,6 +706,20 @@ export function Page3Editor({
                       ),
                     )
                   }
+                  onBlur={() => {
+                    const formatted = normalizeMeetingReportCount(rep.count)
+                    if (formatted !== rep.count) {
+                      onUpdateDoc((prev) => ({
+                        ...prev,
+                        page3: {
+                          ...prev.page3,
+                          meetingReports: prev.page3.meetingReports.map((r) =>
+                            r.id === rep.id ? { ...r, count: formatted } : r,
+                          ),
+                        },
+                      }))
+                    }
+                  }}
                   placeholder="10名"
                   className="text-right"
                 />
