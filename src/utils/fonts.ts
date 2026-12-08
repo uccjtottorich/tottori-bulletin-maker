@@ -12,12 +12,12 @@ export interface FontOption {
 export const FONT_OPTIONS: FontOption[] = [
   {
     key: 'ud-kyokasho',
-    label: 'UD デジタル 教科書体',
-    description: '標準（N-R / 見出し N-B）',
+    label: 'Klee One（標準・OS共通同梱）',
+    description: 'macOS・Windows共通のアプリ同梱フォント（Regular 400 / SemiBold 600）',
     cssFamily:
-      '"UD デジタル 教科書体 N-R", "UD Digi Kyokasho N-R", "UD デジタル 教科書体 NK-R", "UD Digi Kyokasho NK-R", "Klee One", "BIZ UDPGothic", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif',
+      "'Klee One', \"UD デジタル 教科書体 N-R\", \"UD Digi Kyokasho N-R\", \"UD デジタル 教科書体 NK-R\", \"UD Digi Kyokasho NK-R\", \"BIZ UDPGothic\", \"Hiragino Maru Gothic ProN\", \"Yu Gothic\", sans-serif",
     cssBoldFamily:
-      '"UD デジタル 教科書体 N-B", "UD Digi Kyokasho N-B", "UD デジタル 教科書体 NK-B", "UD Digi Kyokasho NK-B", "UD デジタル 教科書体 N-R", "UD Digi Kyokasho N-R", "UD デジタル 教科書体 NK-R", "UD Digi Kyokasho NK-R", "Klee One", "BIZ UDPGothic", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif',
+      "'Klee One', \"UD デジタル 教科書体 N-B\", \"UD Digi Kyokasho N-B\", \"UD デジタル 教科書体 NK-B\", \"UD Digi Kyokasho NK-B\", \"UD デジタル 教科書体 N-R\", \"UD Digi Kyokasho N-R\", \"UD デジタル 教科書体 NK-R\", \"UD Digi Kyokasho NK-R\", \"BIZ UDPGothic\", \"Hiragino Maru Gothic ProN\", \"Yu Gothic\", sans-serif",
     useSeparateBoldFace: true,
   },
   {

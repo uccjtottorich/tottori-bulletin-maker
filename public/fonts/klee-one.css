@@ -1,0 +1,23 @@
+@font-face {
+  font-family: 'Klee One';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./KleeOne-Regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Klee One';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./KleeOne-SemiBold.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Klee One';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./KleeOne-SemiBold.woff2') format('woff2');
+}

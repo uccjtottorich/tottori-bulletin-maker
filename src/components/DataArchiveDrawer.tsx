@@ -36,6 +36,8 @@ interface DataArchiveDrawerProps {
   onResetSample: () => void
   hasCustomDefaults: boolean
   onResetCustomDefaults: () => void
+  sharedPcMode: boolean
+  onToggleSharedPcMode: (enabled: boolean) => void
   onClearMemory: () => void
   onToast: (message: string, tone?: 'info' | 'error') => void
 }
@@ -54,6 +56,8 @@ export function DataArchiveDrawer({
   onResetSample,
   hasCustomDefaults,
   onResetCustomDefaults,
+  sharedPcMode,
+  onToggleSharedPcMode,
   onClearMemory,
   onToast,
 }: DataArchiveDrawerProps) {
@@ -240,14 +244,37 @@ export function DataArchiveDrawer({
             </div>
           </section>
 
-          {/* 5. Privacy notice */}
-          <section className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-[10px] leading-relaxed text-slate-600">
-            <p className="flex items-center gap-1 font-bold text-slate-700">
-              <ShieldAlert className="h-3.5 w-3.5 text-indigo-600" />
-              プライバシー保護ポリシー
-            </p>
-            <p className="mt-1">
-              教会員記念日・月予定表・週報本文は外部サーバーへ送信されず、localStorage にも永続保存されません（表示倍率や微調整初期値などのUI設定のみ保存）。
+          {/* 5. Shared PC Mode & Privacy notice */}
+          <section className="space-y-2.5 rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                  <ShieldAlert className="h-4 w-4 text-indigo-600" />
+                  共有PCモード（一時保存オフ）
+                </p>
+                <p className="mt-1 text-[10px] leading-relaxed text-slate-600">
+                  有効時はタブ内の一時保存（sessionStorage）も一切行わず、既存の一時データも即座に消去します（この設定のみUI設定として保存）。
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={sharedPcMode}
+                aria-label="共有PCモード（一時保存オフ）"
+                onClick={() => onToggleSharedPcMode(!sharedPcMode)}
+                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-1 ${
+                  sharedPcMode ? 'bg-indigo-600' : 'bg-slate-300'
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
+                    sharedPcMode ? 'translate-x-4' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+            <p className="border-t border-slate-100 pt-2 text-[10px] leading-relaxed text-slate-500">
+              教会員記念日・月予定表・週報本文は外部サーバーへ送信されず、localStorage にも永続保存されません。作業フォルダ保存完了時も不要な一時データは自動消去されます。
             </p>
           </section>
         </div>

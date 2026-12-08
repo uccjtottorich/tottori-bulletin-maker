@@ -11,6 +11,7 @@ import {
   Loader2,
   Printer,
   RefreshCw,
+  Shield,
   Undo2,
   WifiOff,
   X,
@@ -77,7 +78,12 @@ import {
   saveDraftToSessionStorage,
 } from './utils/storage'
 import { formatJapaneseDate } from './utils/textSanitize'
-import { loadPreviewMode, savePreviewMode } from './utils/uiStorage'
+import {
+  loadPreviewMode,
+  loadSharedPcMode,
+  savePreviewMode,
+  saveSharedPcMode,
+} from './utils/uiStorage'
 
 const DEFAULT_DOCUMENT_TITLE = '主日礼拝週報エディタ'
 
@@ -112,9 +118,16 @@ export function App() {
   const [customDefaults, setCustomDefaults] = useState<CustomDefaultsStore>(() =>
     loadCustomDefaults(),
   )
-  const [doc, setDoc] = useState<BulletinDocument>(() =>
-    loadDraftFromSessionStorage(customDefaults),
+  const [sharedPcMode, setSharedPcMode] = useState<boolean>(() =>
+    loadSharedPcMode(),
   )
+  const [doc, setDoc] = useState<BulletinDocument>(() => {
+    if (sharedPcMode) {
+      clearDraftFromSessionStorage()
+      return createSamplePreset(customDefaults)
+    }
+    return loadDraftFromSessionStorage(customDefaults)
+  })
   const [activePage, setActivePage] = useState<PageKey>('page1')
   const [previewMode, setPreviewMode] = useState<PreviewMode>(() =>
     loadPreviewMode(),
@@ -504,6 +517,7 @@ export function App() {
     doc,
     onLoadDocument: handleLoadFromWorkspace,
     onWorkspaceExcelFiles: handleWorkspaceExcelFiles,
+    onSaveSuccess: clearDraftFromSessionStorage,
     onDisconnectCleanup: handleClearPersonalMemory,
     onToast: showToast,
   })
@@ -514,6 +528,10 @@ export function App() {
     !workspace.needsReconnect
 
   useEffect(() => {
+    if (sharedPcMode) {
+      clearDraftFromSessionStorage()
+      return
+    }
     if (!workspace.initialized) return
     if (isWorkspaceConnected) {
       clearDraftFromSessionStorage()
@@ -524,7 +542,24 @@ export function App() {
       return
     }
     saveDraftToSessionStorage(doc)
-  }, [doc, isWorkspaceConnected, workspace.initialized])
+  }, [doc, isWorkspaceConnected, sharedPcMode, workspace.initialized])
+
+  const handleToggleSharedPcMode = useCallback(
+    (enabled: boolean) => {
+      setSharedPcMode(enabled)
+      saveSharedPcMode(enabled)
+      if (enabled) {
+        clearDraftFromSessionStorage()
+        showToast(
+          '共有PCモードを有効にしました（sessionStorageへの一時保存を停止・消去）',
+        )
+      } else {
+        saveDraftToSessionStorage(doc)
+        showToast('共有PCモードを解除しました（フォルダ未接続時はタブ内一時保存ON）')
+      }
+    },
+    [doc, showToast],
+  )
 
   const handleDownloadLegacyBackup = useCallback(() => {
     if (!legacySnapshot) return
@@ -655,6 +690,19 @@ export function App() {
 
   const renderAutoSaveBadge = () => {
     if (!workspace.supported || !workspace.dirHandle) {
+      if (sharedPcMode) {
+        return (
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-indigo-300 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-800 transition hover:bg-indigo-100"
+            title="共有PCモードが有効です。編集内容はブラウザメモリのみに保持され、sessionStorage等への一時保存は行いません。"
+          >
+            <Shield className="h-3 w-3" />
+            共有PCモード（一時保存オフ）
+          </button>
+        )
+      }
       return (
         <span
           className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600"
@@ -805,6 +853,18 @@ export function App() {
             </button>
 
             {renderAutoSaveBadge()}
+
+            {workspace.dirHandle && sharedPcMode && (
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(true)}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-1 text-[11px] font-semibold text-indigo-800 transition hover:bg-indigo-100"
+                title="共有PCモード（一時保存オフ）が有効です"
+              >
+                <Shield className="h-3 w-3" />
+                共有PC
+              </button>
+            )}
 
             <button
               type="button"
@@ -1180,6 +1240,8 @@ export function App() {
           onResetSample={handleResetSample}
           hasCustomDefaults={hasAnyCustomDefaults(customDefaults)}
           onResetCustomDefaults={handleResetCustomDefaults}
+          sharedPcMode={sharedPcMode}
+          onToggleSharedPcMode={handleToggleSharedPcMode}
           onClearMemory={() => {
             handleClearPersonalMemory()
             showToast('メモリ上およびsessionStorageの個人情報を消去しました')

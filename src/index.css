@@ -15,7 +15,7 @@
   box-sizing: border-box;
   background-color: #ffffff;
   color: #111111;
-  font-family: var(--bulletin-font, "UD デジタル 教科書体 N-R", "UD Digi Kyokasho N-R", "UD デジタル 教科書体 NK-R", "UD Digi Kyokasho NK-R", "Klee One", "BIZ UDPGothic", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif);
+  font-family: var(--bulletin-font, 'Klee One', "UD デジタル 教科書体 N-R", "UD Digi Kyokasho N-R", "UD デジタル 教科書体 NK-R", "UD Digi Kyokasho NK-R", "BIZ UDPGothic", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif);
   font-weight: 400;
   font-size: var(--page-font-size, 11pt);
   line-height: var(--page-line-height, 1.32);
@@ -33,19 +33,19 @@
   font-family: inherit;
 }
 
-/* Use native UD Digi Kyokasho N-B face for headings/bold without faux-bold thickening */
+/* Use native SemiBold / N-B face for headings/bold without faux-bold thickening */
 .a5-page[data-separate-bold="true"] .font-bold,
 .a5-page[data-separate-bold="true"] .bulletin-bold,
 .a5-page[data-separate-bold="true"] h2,
 .a5-page[data-separate-bold="true"] strong {
-  font-family: var(--bulletin-font-bold, "UD デジタル 教科書体 N-B", "UD Digi Kyokasho N-B", "UD デジタル 教科書体 NK-B", "UD Digi Kyokasho NK-B", "UD デジタル 教科書体 N-R", "UD Digi Kyokasho N-R", "UD デジタル 教科書体 NK-R", "UD Digi Kyokasho NK-R", "Klee One", "BIZ UDPGothic", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif);
+  font-family: var(--bulletin-font-bold, 'Klee One', "UD デジタル 教科書体 N-B", "UD Digi Kyokasho N-B", "UD デジタル 教科書体 NK-B", "UD Digi Kyokasho NK-B", "UD デジタル 教科書体 N-R", "UD Digi Kyokasho N-R", "UD デジタル 教科書体 NK-R", "UD Digi Kyokasho NK-R", "BIZ UDPGothic", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif);
   font-weight: 600;
   font-synthesis: none;
 }
 
 /* Dedicated brush-script font exclusively for the main "週報" title */
 .a5-page .bulletin-title-gyosho {
-  font-family: "HGP行書体", "HGP Gyoshotai", "HG行書体", "HG Gyoshotai", "DFGyoSho-W7", "Yuji Syuku", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif !important;
+  font-family: "HGP行書体", "HGP Gyoshotai", "HG行書体", "HG Gyoshotai", "DFGyoSho-W7", 'Klee One', "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif !important;
   font-weight: 400;
   font-synthesis: none;
 }
@@ -135,6 +135,7 @@
   }
 
   .a5-page {
+    font-family: var(--bulletin-font, 'Klee One', "UD デジタル 教科書体 N-R", "UD Digi Kyokasho N-R", "UD デジタル 教科書体 NK-R", "UD Digi Kyokasho NK-R", "BIZ UDPGothic", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif);
     box-shadow: none !important;
     outline: none !important;
     -webkit-print-color-adjust: exact;

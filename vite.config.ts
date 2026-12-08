@@ -10,10 +10,7 @@ function devCspPlugin(): Plugin {
     transformIndexHtml(html) {
       return html
         .replace("script-src 'self';", "script-src 'self' 'unsafe-inline';")
-        .replace(
-          "connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com;",
-          "connect-src 'self' ws: wss: https://fonts.googleapis.com https://fonts.gstatic.com;",
-        )
+        .replace("connect-src 'self';", "connect-src 'self' ws: wss:;")
     },
   }
 }
@@ -63,6 +60,7 @@ export default defineConfig({
         ],
       },
       workbox: {
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,woff2}'],
         globIgnores: [
           '**/*.json',
@@ -80,34 +78,6 @@ export default defineConfig({
           {
             urlPattern: /\.(?:json|xlsx?|docx?|pdf)(?:\?.*)?$/i,
             handler: 'NetworkOnly',
-          },
-          {
-            urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-            handler: 'StaleWhileRevalidate',
-            options: {
-              cacheName: 'google-fonts-stylesheets',
-              expiration: {
-                maxEntries: 10,
-                maxAgeSeconds: 60 * 60 * 24 * 365,
-              },
-              cacheableResponse: {
-                statuses: [0, 200],
-              },
-            },
-          },
-          {
-            urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'google-fonts-webfonts',
-              expiration: {
-                maxEntries: 300,
-                maxAgeSeconds: 60 * 60 * 24 * 365,
-              },
-              cacheableResponse: {
-                statuses: [0, 200],
-              },
-            },
           },
         ],
       },

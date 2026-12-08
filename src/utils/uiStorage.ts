@@ -5,6 +5,7 @@ export const UI_STORAGE_PREFIX = 'tottori-bulletin-ui:'
 export const UI_CUSTOM_DEFAULTS_KEY = `${UI_STORAGE_PREFIX}custom-defaults:v1`
 export const UI_PREVIEW_MODE_KEY = `${UI_STORAGE_PREFIX}preview-mode:v1`
 export const UI_PREVIEW_ZOOM_KEY = `${UI_STORAGE_PREFIX}preview-zoom:v1`
+export const UI_SHARED_PC_MODE_KEY = `${UI_STORAGE_PREFIX}shared-pc-mode:v1`
 
 // Legacy UI-only keys (contain no personal data; auto-migrated and cleaned up)
 export const LEGACY_CUSTOM_DEFAULTS_KEY = 'tottori_bulletin_custom_defaults'
@@ -86,6 +87,24 @@ export function savePreviewZoom(zoom: 'auto' | number): void {
       UI_PREVIEW_ZOOM_KEY,
       zoom === 'auto' ? 'auto' : String(zoom),
     )
+  } catch {
+    // Ignore storage write failures
+  }
+}
+
+export function loadSharedPcMode(): boolean {
+  if (typeof localStorage === 'undefined') return false
+  try {
+    return localStorage.getItem(UI_SHARED_PC_MODE_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
+export function saveSharedPcMode(enabled: boolean): void {
+  if (typeof localStorage === 'undefined') return
+  try {
+    localStorage.setItem(UI_SHARED_PC_MODE_KEY, enabled ? 'true' : 'false')
   } catch {
     // Ignore storage write failures
   }

@@ -38,6 +38,7 @@ export interface UseWorkspaceFolderOptions {
   doc: BulletinDocument
   onLoadDocument: (loaded: BulletinDocument, filename: string) => void
   onWorkspaceExcelFiles?: (files: WorkspaceExcelFileInfo[]) => Promise<void>
+  onSaveSuccess?: () => void
   onDisconnectCleanup?: () => void
   onToast: (message: string, tone?: 'info' | 'error') => void
 }
@@ -46,6 +47,7 @@ export function useWorkspaceFolder({
   doc,
   onLoadDocument,
   onWorkspaceExcelFiles,
+  onSaveSuccess,
   onDisconnectCleanup,
   onToast,
 }: UseWorkspaceFolderOptions) {
@@ -74,6 +76,8 @@ export function useWorkspaceFolder({
   const writeInFlightRef = useRef<boolean>(false)
   const latestDocRef = useRef<BulletinDocument>(doc)
   latestDocRef.current = doc
+  const onSaveSuccessRef = useRef(onSaveSuccess)
+  onSaveSuccessRef.current = onSaveSuccess
   const onDisconnectCleanupRef = useRef(onDisconnectCleanup)
   onDisconnectCleanupRef.current = onDisconnectCleanup
   const onToastRef = useRef(onToast)
@@ -203,6 +207,7 @@ export function useWorkspaceFolder({
       try {
         await writeWorkspaceJsonFile(dirHandle, filename, snapshotDoc)
         lastSavedJsonRef.current = snapshotJson
+        onSaveSuccessRef.current?.()
         const latestSerialized = JSON.stringify(latestDocRef.current)
         if (latestSerialized === snapshotJson) {
           setAutoSaveStatus({
@@ -370,6 +375,7 @@ export function useWorkspaceFolder({
         doc,
       )
       lastSavedJsonRef.current = serialized
+      onSaveSuccessRef.current?.()
       setAutoSaveStatus({
         state: 'saved',
         timeLabel: formatHHMM(new Date()),
