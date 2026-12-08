@@ -45,9 +45,14 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
     .map((p) => p.trimEnd())
     .filter((p) => p.length > 0)
 
+  const regularBoxSpacingClass =
+    regularMeetingsPosition === 'top'
+      ? 'mb-[var(--page-sec-gap,6pt)]'
+      : 'bulletin-sec-gap'
+
   const regularBox = (
     <div
-      className={`rounded-none border border-neutral-800 px-2.5 py-1.5 ${interactive ? 'preview-interactive-block' : ''}`}
+      className={`${regularBoxSpacingClass} rounded-none border border-neutral-800 px-2.5 py-1.5 ${interactive ? 'preview-interactive-block' : ''}`}
       style={getBlockContainerStyle('regularMeetings')}
       title={interactive ? 'クリックして「定例集会」を編集' : undefined}
       onClick={
@@ -97,9 +102,7 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
   return (
     <div className="flex flex-col text-neutral-900">
       {/* 定例集会ボックス（上部配置オプション時） */}
-      {regularMeetingsPosition === 'top' && (
-        <div className="mb-[var(--page-sec-gap,6pt)]">{regularBox}</div>
-      )}
+      {regularMeetingsPosition === 'top' && regularBox}
 
       {/* 1. 次週礼拝予告ボックス（角丸の実線枠） */}
       <div
@@ -261,9 +264,7 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
       </div>
 
       {/* 4. 下部 定例集会ボックス（角丸なしの細実線枠） */}
-      {regularMeetingsPosition === 'bottom' && (
-        <div className="bulletin-sec-gap">{regularBox}</div>
-      )}
+      {regularMeetingsPosition === 'bottom' && regularBox}
     </div>
   )
 }
