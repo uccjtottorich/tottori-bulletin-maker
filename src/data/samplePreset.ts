@@ -1,4 +1,8 @@
-import type { BulletinDocument, CustomDefaultsStore } from '../types/bulletin'
+import {
+  type BulletinDocument,
+  CURRENT_BULLETIN_SCHEMA_VERSION,
+  type CustomDefaultsStore,
+} from '../types/bulletin'
 import {
   cloneDefaultDensity,
   cloneDefaultServiceTitleStyle,
@@ -15,6 +19,7 @@ import {
 
 export function createFactorySamplePreset(): BulletinDocument {
   return {
+    schemaVersion: CURRENT_BULLETIN_SCHEMA_VERSION,
     version: 1,
     issueNumber: 1,
     date: '2026-12-06',

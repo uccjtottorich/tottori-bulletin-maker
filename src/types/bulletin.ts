@@ -320,7 +320,11 @@ export interface CustomDefaultsStore {
   offeringLongLabel?: LongLabelStyle
 }
 
+export const CURRENT_BULLETIN_SCHEMA_VERSION = 1 as const
+export type BulletinSchemaVersion = typeof CURRENT_BULLETIN_SCHEMA_VERSION
+
 export interface BulletinDocument {
+  schemaVersion: BulletinSchemaVersion
   version: 1
   issueNumber: number
   date: string

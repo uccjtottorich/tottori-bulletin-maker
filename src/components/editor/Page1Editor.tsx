@@ -392,7 +392,15 @@ export function Page1Editor({
         className={`rounded-lg border border-slate-200 bg-white px-3 py-3.5 shadow-2xs ${highlightClass('p1-order')}`}
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-slate-800">礼拝式順</h3>
+          <div className="flex items-baseline gap-2">
+            <h3 className="text-sm font-bold text-slate-800">礼拝式順</h3>
+            <span
+              data-testid="order-item-count"
+              className="text-xs font-medium text-slate-500 tabular-nums"
+            >
+              計 {orderItems.length}項目
+            </span>
+          </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"

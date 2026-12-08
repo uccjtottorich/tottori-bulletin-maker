@@ -1,5 +1,9 @@
 import type { BulletinDocument } from '../types/bulletin'
-import { getBulletinJsonFilename, parseBulletinJson } from './storage'
+import {
+  getBulletinJsonFilename,
+  parseBulletinJson,
+  serializeBulletinJson,
+} from './storage'
 
 export type WorkspacePermissionState = 'granted' | 'prompt' | 'denied'
 
@@ -405,7 +409,7 @@ export async function writeWorkspaceJsonFile(
   const fyDir = await jsonDir.getDirectoryHandle(fiscalYear, { create: true })
   const fileHandle = await fyDir.getFileHandle(filename, { create: true })
   const writable = await fileHandle.createWritable()
-  await writable.write(JSON.stringify(doc, null, 2))
+  await writable.write(serializeBulletinJson(doc, true))
   await writable.close()
 
   return {

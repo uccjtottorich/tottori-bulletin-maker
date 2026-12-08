@@ -3,9 +3,10 @@ import { cleanup, fireEvent, render, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Page1Editor } from '../components/editor/Page1Editor'
 import { Page1Preview } from '../components/preview/Page1Preview'
+import { PrintSheets } from '../components/preview/PrintSheets'
 import { createFactorySamplePreset } from '../data/samplePreset'
 import type { BulletinDocument } from '../types/bulletin'
-import { mergeWithPreset } from '../utils/storage'
+import { mergeWithPreset, serializeBulletinJson } from '../utils/storage'
 import { buildOrderOfWorshipRows } from '../utils/worshipOrder'
 
 function EditorAndPreviewHarness({
@@ -32,6 +33,9 @@ function EditorAndPreviewHarness({
       </div>
       <div data-testid="preview-pane">
         <Page1Preview doc={doc} />
+      </div>
+      <div data-testid="print-pane">
+        <PrintSheets doc={doc} />
       </div>
     </div>
   )
@@ -270,10 +274,11 @@ describe('1面 礼拝式順の統合リスト・追加フォーム・並び替�
     expect(draftLeaderWrap.classList.contains('shrink-0')).toBe(true)
   })
 
-  it('編集パネルの礼拝式順行のみ左端に連番(1, 2, 3...)が表示され、追加・移動・削除に追従しプレビューには表示されない', () => {
+  it('編集パネルの礼拝式順行のみ左端に連番(1, 2, 3...)と総項目数(計 N項目)が表示され、追加・移動・削除に追従しプレビュー・印刷・JSONには出力されない', () => {
     const view = render(<EditorAndPreviewHarness />)
     const editor = within(view.getByTestId('editor-pane'))
     const preview = within(view.getByTestId('preview-pane'))
+    const printPane = within(view.getByTestId('print-pane'))
 
     const getOrderNumbers = () =>
       editor
@@ -285,6 +290,15 @@ describe('1面 礼拝式順の統合リスト・追加フォーム・並び替�
       Array.from({ length: initialCount }, (_, i) => String(i + 1)),
     )
 
+    // 「礼拝式順」見出しの右側に総項目数が表示され、スタイルクラスを持つ
+    const headingEl = editor.getByRole('heading', { name: '礼拝式順' })
+    const countEl = editor.getByTestId('order-item-count')
+    expect(headingEl.nextElementSibling).toBe(countEl)
+    expect(countEl.textContent?.trim()).toBe(`計 ${initialCount}項目`)
+    expect(countEl.classList.contains('text-xs')).toBe(true)
+    expect(countEl.classList.contains('text-slate-500')).toBe(true)
+    expect(countEl.classList.contains('tabular-nums')).toBe(true)
+
     // 先頭行の連番要素の配置（◎ボタン直前）とスタイルクラスを確認
     const firstNumEl = editor.getAllByTestId('order-item-number')[0]
     const firstStandBtn = editor.getByRole('button', {
@@ -295,7 +309,7 @@ describe('1面 礼拝式順の統合リスト・追加フォーム・並び替�
     expect(firstNumEl.classList.contains('shrink-0')).toBe(true)
     expect(firstNumEl.classList.contains('tabular-nums')).toBe(true)
 
-    // 「+ 式順を追加」で末尾に追加すると連番が 1..N+1 に更新される
+    // 「+ 式順を追加」で末尾に追加すると連番が 1..N+1、総項目数が 計 N+1項目 に更新される
     fireEvent.click(editor.getByRole('button', { name: /式順を追加/ }))
     const select = editor.getByLabelText('挿入位置') as HTMLSelectElement
     fireEvent.change(select, { target: { value: String(initialCount) } })
@@ -307,30 +321,51 @@ describe('1面 礼拝式順の統合リスト・追加フォーム・並び替�
     expect(getOrderNumbers()).toEqual(
       Array.from({ length: initialCount + 1 }, (_, i) => String(i + 1)),
     )
+    expect(editor.getByTestId('order-item-count').textContent?.trim()).toBe(
+      `計 ${initialCount + 1}項目`,
+    )
 
-    // ↑ / ↓ で移動しても連番は常に現在の表示順（1..N+1）を維持する
+    // ↑ / ↓ で移動しても連番は常に現在の表示順（1..N+1）、総項目数は 計 N+1項目 を維持する
     fireEvent.click(editor.getByRole('button', { name: '招詞を上に移動' }))
     expect(getOrderNumbers()).toEqual(
       Array.from({ length: initialCount + 1 }, (_, i) => String(i + 1)),
+    )
+    expect(editor.getByTestId('order-item-count').textContent?.trim()).toBe(
+      `計 ${initialCount + 1}項目`,
     )
     fireEvent.click(editor.getByRole('button', { name: '招詞を下に移動' }))
     expect(getOrderNumbers()).toEqual(
       Array.from({ length: initialCount + 1 }, (_, i) => String(i + 1)),
     )
 
-    // × で削除すると連番が再び 1..N に詰め直される
+    // × で削除すると連番が再び 1..N、総項目数が 計 N項目 に更新される
     fireEvent.click(editor.getByRole('button', { name: '入堂賛美を削除' }))
     expect(getOrderNumbers()).toEqual(
       Array.from({ length: initialCount }, (_, i) => String(i + 1)),
     )
+    expect(editor.getByTestId('order-item-count').textContent?.trim()).toBe(
+      `計 ${initialCount}項目`,
+    )
 
-    // プレビュー（右パネル）には連番要素が存在せず、先頭行に番号が出力されない
+    // プレビュー（右パネル）および印刷シートには連番・項目数表示が出力されない
     expect(preview.queryAllByTestId('order-item-number')).toHaveLength(0)
+    expect(preview.queryByTestId('order-item-count')).toBeNull()
+    expect(preview.queryByText(new RegExp(`計\\s*${initialCount}項目`))).toBeNull()
+
+    expect(printPane.queryAllByTestId('order-item-number')).toHaveLength(0)
+    expect(printPane.queryByTestId('order-item-count')).toBeNull()
+    expect(printPane.queryByText(new RegExp(`計\\s*${initialCount}項目`))).toBeNull()
+
     const previewPreludeLabel = preview.getByText(
       (_, el) => el?.tagName === 'SPAN' && el.textContent === '前奏',
     )
     const previewPreludeRow = previewPreludeLabel.parentElement?.parentElement
     expect(previewPreludeRow?.textContent).not.toMatch(/^\s*1\b/)
     expect(previewPreludeRow?.textContent).toBe('前奏奏楽者')
+
+    // JSONにも連番や総項目数フィールドは保存されない
+    const serialized = JSON.parse(serializeBulletinJson(createFactorySamplePreset()))
+    expect(serialized).not.toHaveProperty('orderItemCount')
+    expect(serialized.page1).not.toHaveProperty('orderItemCount')
   })
 })

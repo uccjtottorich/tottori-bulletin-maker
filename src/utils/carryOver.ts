@@ -16,6 +16,7 @@ import {
   hasCustomPageDefault,
   loadCustomDefaults,
 } from './customDefaults'
+import { ensureBulletinSchemaVersion } from './storage'
 import { formatJapaneseDate, formatWorshipNumerals } from './textSanitize'
 import { isCommunionOrderItem } from './worshipOrder'
 
@@ -339,7 +340,7 @@ export function carryOverToNextWeek(
     ? getEffectiveServiceTitleDefault('page4.serviceTitleStyle', store)
     : { ...doc.page4.serviceTitleStyle }
 
-  return {
+  return ensureBulletinSchemaVersion({
     ...doc,
     issueNumber: doc.issueNumber + 1,
     date: nextDate,
@@ -505,5 +506,5 @@ export function carryOverToNextWeek(
       sermonMemoHeading: '≪説教メモ≫',
       sermonMemoBody: '',
     },
-  }
+  })
 }

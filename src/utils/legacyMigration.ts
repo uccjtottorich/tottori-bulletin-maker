@@ -1,6 +1,11 @@
 import type { BulletinDocument } from '../types/bulletin'
 import type { MasterDataCache } from './excelMasterData'
-import { mergeWithPreset, normalizeBulletinDateForFilename } from './storage'
+import {
+  CURRENT_BULLETIN_SCHEMA_VERSION,
+  ensureBulletinSchemaVersion,
+  mergeWithPreset,
+  normalizeBulletinDateForFilename,
+} from './storage'
 
 const LEGACY_DOC_KEY_RE = /^church-bulletin-maker:doc(?::|$)/
 const LEGACY_MASTER_KEY_RE = /^church-bulletin-maker:master(?::|$)/
@@ -188,7 +193,10 @@ export function exportLegacyBackupJson(snapshot: LegacyCacheSnapshot): string {
       normalizeBulletinDateForFilename(snapshot.docSummary.parsedDoc.date) ??
       '無題'
     const filename = `主日週報_${datePart}_旧キャッシュバックアップ.json`
-    downloadJsonBlob(snapshot.docSummary.parsedDoc, filename)
+    downloadJsonBlob(
+      ensureBulletinSchemaVersion(snapshot.docSummary.parsedDoc),
+      filename,
+    )
     return filename
   }
 
@@ -197,10 +205,13 @@ export function exportLegacyBackupJson(snapshot: LegacyCacheSnapshot): string {
   const filename = `鳥取教会週報_旧キャッシュバックアップ_${todayIso}.json`
 
   const payload = {
+    schemaVersion: CURRENT_BULLETIN_SCHEMA_VERSION,
     format: 'tottori-bulletin-legacy-backup',
     version: 1,
     exportedAt: now.toISOString(),
-    bulletin: snapshot.docSummary?.parsedDoc ?? null,
+    bulletin: snapshot.docSummary?.parsedDoc
+      ? ensureBulletinSchemaVersion(snapshot.docSummary.parsedDoc)
+      : null,
     masterData: snapshot.masterSummary?.parsedMaster ?? null,
     rawLegacyEntries: snapshot.rawEntries,
   }

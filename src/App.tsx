@@ -73,9 +73,10 @@ import {
   clearDraftFromSessionStorage,
   exportBulletinJson,
   getBulletinPrintTitle,
-  loadDraftFromSessionStorage,
-  mergeWithPreset,
+  loadDraftFromSessionStorageWithStatus,
+  parseBulletinJson,
   saveDraftToSessionStorage,
+  type SessionDraftLoadResult,
 } from './utils/storage'
 import { formatJapaneseDate } from './utils/textSanitize'
 import {
@@ -121,13 +122,21 @@ export function App() {
   const [sharedPcMode, setSharedPcMode] = useState<boolean>(() =>
     loadSharedPcMode(),
   )
-  const [doc, setDoc] = useState<BulletinDocument>(() => {
+  const [initialDraftLoad] = useState<SessionDraftLoadResult>(() => {
     if (sharedPcMode) {
       clearDraftFromSessionStorage()
-      return createSamplePreset(customDefaults)
+      return {
+        doc: createSamplePreset(customDefaults),
+        unsupportedSchemaError: null,
+      }
     }
-    return loadDraftFromSessionStorage(customDefaults)
+    return loadDraftFromSessionStorageWithStatus(customDefaults)
   })
+  const [doc, setDoc] = useState<BulletinDocument>(() => initialDraftLoad.doc)
+  const [
+    sessionSaveBlockedByUnsupportedSchema,
+    setSessionSaveBlockedByUnsupportedSchema,
+  ] = useState<boolean>(() => Boolean(initialDraftLoad.unsupportedSchemaError))
   const [activePage, setActivePage] = useState<PageKey>('page1')
   const [previewMode, setPreviewMode] = useState<PreviewMode>(() =>
     loadPreviewMode(),
@@ -174,6 +183,12 @@ export function App() {
     },
     [],
   )
+
+  useEffect(() => {
+    if (initialDraftLoad.unsupportedSchemaError) {
+      showToast(initialDraftLoad.unsupportedSchemaError.message, 'error')
+    }
+  }, [initialDraftLoad.unsupportedSchemaError, showToast])
 
   useEffect(() => {
     if (!toast) return
@@ -418,23 +433,21 @@ export function App() {
 
     try {
       const text = await file.text()
-      let raw: unknown
+      let parsed: BulletinDocument
       try {
-        raw = JSON.parse(text)
-      } catch {
-        showToast('JSONファイル（.json）を選択してください', 'error')
-        return false
+        parsed = parseBulletinJson(text)
+      } catch (err) {
+        if (err instanceof SyntaxError) {
+          showToast('JSONファイル（.json）を選択してください', 'error')
+          return false
+        }
+        throw err
       }
-      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-        showToast('JSONファイル（.json）を選択してください', 'error')
-        return false
-      }
-
-      const parsed = mergeWithPreset(raw)
       setUndoSnapshot({
         doc,
         label: `JSON読込前の状態（No.${doc.issueNumber}）`,
       })
+      setSessionSaveBlockedByUnsupportedSchema(false)
       setDoc(parsed)
       setMeasurements({})
       showToast(`${file.name} を読み込みました`)
@@ -454,6 +467,7 @@ export function App() {
         doc,
         label: `読込前の状態（No.${doc.issueNumber}）`,
       })
+      setSessionSaveBlockedByUnsupportedSchema(false)
       setDoc(loaded)
       setMeasurements({})
       showToast(`${filename} を作業フォルダから読み込みました`)
@@ -506,6 +520,7 @@ export function App() {
 
   const handleClearPersonalMemory = useCallback(() => {
     suppressNextSessionSaveRef.current = true
+    setSessionSaveBlockedByUnsupportedSchema(false)
     clearDraftFromSessionStorage()
     setMasterData(createEmptyMasterData())
     setDoc(createSamplePreset(customDefaults))
@@ -529,7 +544,11 @@ export function App() {
 
   useEffect(() => {
     if (sharedPcMode) {
+      setSessionSaveBlockedByUnsupportedSchema(false)
       clearDraftFromSessionStorage()
+      return
+    }
+    if (sessionSaveBlockedByUnsupportedSchema) {
       return
     }
     if (!workspace.initialized) return
@@ -542,7 +561,13 @@ export function App() {
       return
     }
     saveDraftToSessionStorage(doc)
-  }, [doc, isWorkspaceConnected, sharedPcMode, workspace.initialized])
+  }, [
+    doc,
+    isWorkspaceConnected,
+    sessionSaveBlockedByUnsupportedSchema,
+    sharedPcMode,
+    workspace.initialized,
+  ])
 
   const handleToggleSharedPcMode = useCallback(
     (enabled: boolean) => {

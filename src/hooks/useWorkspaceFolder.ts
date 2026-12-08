@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BulletinDocument } from '../types/bulletin'
-import { getBulletinJsonFilename } from '../utils/storage'
+import {
+  getBulletinJsonFilename,
+  serializeBulletinJson,
+} from '../utils/storage'
 import {
   clearSavedWorkspaceHandle,
   getJapaneseFiscalYearLabel,
@@ -154,7 +157,7 @@ export function useWorkspaceFolder({
         if (cancelled) return
         setPermissionState(perm)
         if (perm === 'granted') {
-          lastSavedJsonRef.current = JSON.stringify(latestDocRef.current)
+          lastSavedJsonRef.current = serializeBulletinJson(latestDocRef.current)
           setAutoSaveStatus({ state: 'idle' })
           setDirHandle(saved)
           setNeedsReconnect(false)
@@ -181,7 +184,7 @@ export function useWorkspaceFolder({
       return
     }
 
-    const serialized = JSON.stringify(doc)
+    const serialized = serializeBulletinJson(doc)
     if (lastSavedJsonRef.current === null) {
       lastSavedJsonRef.current = serialized
       return
@@ -199,7 +202,7 @@ export function useWorkspaceFolder({
         return
       }
       const snapshotDoc = latestDocRef.current
-      const snapshotJson = JSON.stringify(snapshotDoc)
+      const snapshotJson = serializeBulletinJson(snapshotDoc)
       const filename = getBulletinJsonFilename(snapshotDoc)
 
       writeInFlightRef.current = true
@@ -208,7 +211,7 @@ export function useWorkspaceFolder({
         await writeWorkspaceJsonFile(dirHandle, filename, snapshotDoc)
         lastSavedJsonRef.current = snapshotJson
         onSaveSuccessRef.current?.()
-        const latestSerialized = JSON.stringify(latestDocRef.current)
+        const latestSerialized = serializeBulletinJson(latestDocRef.current)
         if (latestSerialized === snapshotJson) {
           setAutoSaveStatus({
             state: 'saved',
@@ -304,7 +307,7 @@ export function useWorkspaceFolder({
         }
       }
       clearAutoSaveTimer()
-      lastSavedJsonRef.current = JSON.stringify(latestDocRef.current)
+      lastSavedJsonRef.current = serializeBulletinJson(latestDocRef.current)
       setAutoSaveStatus({ state: 'idle' })
       setPermissionState('granted')
       setSelectedTab(getJapaneseFiscalYearLabel(latestDocRef.current.date))
@@ -331,7 +334,7 @@ export function useWorkspaceFolder({
     setPermissionState(perm)
     if (perm === 'granted') {
       clearAutoSaveTimer()
-      lastSavedJsonRef.current = JSON.stringify(latestDocRef.current)
+      lastSavedJsonRef.current = serializeBulletinJson(latestDocRef.current)
       setAutoSaveStatus({ state: 'idle' })
       setSelectedTab(getJapaneseFiscalYearLabel(latestDocRef.current.date))
       setNeedsReconnect(false)
@@ -368,7 +371,7 @@ export function useWorkspaceFolder({
     setSaving(true)
     setAutoSaveStatus({ state: 'saving' })
     try {
-      const serialized = JSON.stringify(doc)
+      const serialized = serializeBulletinJson(doc)
       const { relativePath } = await writeWorkspaceJsonFile(
         dirHandle,
         targetFilename,
@@ -401,7 +404,7 @@ export function useWorkspaceFolder({
       try {
         clearAutoSaveTimer()
         const loaded = await readWorkspaceJsonFile(item.handle)
-        lastSavedJsonRef.current = JSON.stringify(loaded)
+        lastSavedJsonRef.current = serializeBulletinJson(loaded)
         setAutoSaveStatus({ state: 'idle' })
         setSelectedTab(
           item.fiscalYear ?? getJapaneseFiscalYearLabel(loaded.date),

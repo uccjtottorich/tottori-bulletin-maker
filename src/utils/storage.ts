@@ -1,14 +1,16 @@
-import type {
-  BlockLayoutOffsets,
-  BulletinDocument,
-  CustomDefaultsStore,
-  LongLabelStyle,
-  OfferingData,
-  Page1Data,
-  PageKey,
-  SpecialOfferingEntry,
-  SpecialOrderToggles,
-  WorshipOrderItem,
+import {
+  type BlockLayoutOffsets,
+  type BulletinDocument,
+  type BulletinSchemaVersion,
+  CURRENT_BULLETIN_SCHEMA_VERSION,
+  type CustomDefaultsStore,
+  type LongLabelStyle,
+  type OfferingData,
+  type Page1Data,
+  type PageKey,
+  type SpecialOfferingEntry,
+  type SpecialOrderToggles,
+  type WorshipOrderItem,
 } from '../types/bulletin'
 import {
   createFactorySamplePreset,
@@ -30,9 +32,76 @@ import {
   syncPage1FromOrderItems,
 } from './worshipOrder'
 
+export { CURRENT_BULLETIN_SCHEMA_VERSION }
 export const SESSION_DRAFT_STORAGE_KEY = 'tottori-bulletin-session:draft:v1'
 
+export class UnsupportedSchemaVersionError extends Error {
+  readonly foundVersion: number
+  readonly supportedVersion: number
+
+  constructor(
+    foundVersion: number,
+    supportedVersion: number = CURRENT_BULLETIN_SCHEMA_VERSION,
+  ) {
+    super(
+      `このJSONファイルは新しいデータ形式（schemaVersion: ${foundVersion}）のため読み込めません（対応バージョン: ${supportedVersion}以下）。アプリを更新してから開いてください。`,
+    )
+    this.name = 'UnsupportedSchemaVersionError'
+    this.foundVersion = foundVersion
+    this.supportedVersion = supportedVersion
+  }
+}
+
+export function assertSupportedSchemaVersion(
+  raw: unknown,
+): BulletinSchemaVersion {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return CURRENT_BULLETIN_SCHEMA_VERSION
+  }
+  const rec = raw as Record<string, unknown>
+  if (!('schemaVersion' in rec) || rec.schemaVersion === undefined) {
+    return CURRENT_BULLETIN_SCHEMA_VERSION
+  }
+  const value = rec.schemaVersion
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new Error('JSONデータの schemaVersion の形式が正しくありません。')
+  }
+  if (value > CURRENT_BULLETIN_SCHEMA_VERSION) {
+    throw new UnsupportedSchemaVersionError(
+      value,
+      CURRENT_BULLETIN_SCHEMA_VERSION,
+    )
+  }
+  if (!Number.isInteger(value) || value < 1) {
+    throw new Error('JSONデータの schemaVersion の形式が正しくありません。')
+  }
+  return CURRENT_BULLETIN_SCHEMA_VERSION
+}
+
+export function ensureBulletinSchemaVersion(
+  doc: BulletinDocument,
+): BulletinDocument {
+  assertSupportedSchemaVersion(doc)
+  const rest = { ...doc } as Record<string, unknown>
+  delete rest.schemaVersion
+  return {
+    schemaVersion: CURRENT_BULLETIN_SCHEMA_VERSION,
+    ...(rest as Omit<BulletinDocument, 'schemaVersion'>),
+  }
+}
+
+export function serializeBulletinJson(
+  doc: BulletinDocument,
+  pretty = false,
+): string {
+  const normalized = ensureBulletinSchemaVersion(doc)
+  return pretty
+    ? JSON.stringify(normalized, null, 2)
+    : JSON.stringify(normalized)
+}
+
 export function mergeWithPreset(partial: unknown): BulletinDocument {
+  assertSupportedSchemaVersion(partial)
   const base = createFactorySamplePreset()
   if (!partial || typeof partial !== 'object') return base
 
@@ -300,9 +369,13 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
     longLabelOverrides: resolvedLongLabelOverrides,
   }
 
+  const rawRest = { ...raw } as Record<string, unknown>
+  delete rawRest.schemaVersion
+
   return {
     ...base,
-    ...raw,
+    ...rawRest,
+    schemaVersion: CURRENT_BULLETIN_SCHEMA_VERSION,
     version: 1,
     churchHeader: { ...base.churchHeader, ...(raw.churchHeader ?? {}) },
     density: {
@@ -519,26 +592,59 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
   }
 }
 
-export function loadDraftFromSessionStorage(
+export interface SessionDraftLoadResult {
+  doc: BulletinDocument
+  unsupportedSchemaError: UnsupportedSchemaVersionError | null
+}
+
+export function loadDraftFromSessionStorageWithStatus(
   customDefaults?: CustomDefaultsStore,
-): BulletinDocument {
+): SessionDraftLoadResult {
   if (typeof sessionStorage === 'undefined') {
-    return createSamplePreset(customDefaults)
+    return {
+      doc: createSamplePreset(customDefaults),
+      unsupportedSchemaError: null,
+    }
   }
   try {
     const raw = sessionStorage.getItem(SESSION_DRAFT_STORAGE_KEY)
-    if (!raw) return createSamplePreset(customDefaults)
-    const parsed = JSON.parse(raw)
-    return mergeWithPreset(parsed)
-  } catch {
-    return createSamplePreset(customDefaults)
+    if (!raw) {
+      return {
+        doc: createSamplePreset(customDefaults),
+        unsupportedSchemaError: null,
+      }
+    }
+    return {
+      doc: parseBulletinJson(raw),
+      unsupportedSchemaError: null,
+    }
+  } catch (err) {
+    if (err instanceof UnsupportedSchemaVersionError) {
+      return {
+        doc: createSamplePreset(customDefaults),
+        unsupportedSchemaError: err,
+      }
+    }
+    return {
+      doc: createSamplePreset(customDefaults),
+      unsupportedSchemaError: null,
+    }
   }
+}
+
+export function loadDraftFromSessionStorage(
+  customDefaults?: CustomDefaultsStore,
+): BulletinDocument {
+  return loadDraftFromSessionStorageWithStatus(customDefaults).doc
 }
 
 export function saveDraftToSessionStorage(doc: BulletinDocument): void {
   if (typeof sessionStorage === 'undefined') return
   try {
-    sessionStorage.setItem(SESSION_DRAFT_STORAGE_KEY, JSON.stringify(doc))
+    sessionStorage.setItem(
+      SESSION_DRAFT_STORAGE_KEY,
+      serializeBulletinJson(doc),
+    )
   } catch {
     // Ignore storage quota errors cleanly
   }
@@ -594,7 +700,7 @@ export function getBulletinJsonFilename(
 
 export function exportBulletinJson(doc: BulletinDocument): string {
   const filename = getBulletinJsonFilename(doc)
-  const blob = new Blob([JSON.stringify(doc, null, 2)], {
+  const blob = new Blob([serializeBulletinJson(doc, true)], {
     type: 'application/json;charset=utf-8',
   })
   const url = URL.createObjectURL(blob)
@@ -613,6 +719,7 @@ export function parseBulletinJson(text: string): BulletinDocument {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error('JSONデータの形式が正しくありません。')
   }
+  assertSupportedSchemaVersion(parsed)
   if (
     !('page1' in parsed) &&
     'bulletin' in parsed &&
