@@ -600,6 +600,7 @@ export function App() {
       doc,
       label: `旧データ読込前の状態（No.${doc.issueNumber}）`,
     })
+    setSessionSaveBlockedByUnsupportedSchema(false)
     setDoc(parsedDoc)
     setMeasurements({})
     showToast(
@@ -644,6 +645,7 @@ export function App() {
         '現在の編集内容を破棄して、初期サンプルデータに戻しますか？',
       )
     ) {
+      setSessionSaveBlockedByUnsupportedSchema(false)
       setDoc(createSamplePreset(customDefaults))
       setMeasurements({})
       setUndoSnapshot(null)
@@ -656,6 +658,7 @@ export function App() {
       doc,
       label: `繰越前の状態（No.${doc.issueNumber}）`,
     })
+    setSessionSaveBlockedByUnsupportedSchema(false)
     const nextDoc = carryOverToNextWeek(doc, customDefaults)
     setDoc(nextDoc)
     setMeasurements({})

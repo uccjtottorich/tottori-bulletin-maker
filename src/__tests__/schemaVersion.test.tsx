@@ -594,4 +594,289 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
     expect(outResaved.print).not.toContain('order-item-count')
     expect(outResaved.print).not.toMatch(/計\s*\d+項目/)
   })
+
+  it('未対応の schemaVersion により自動保存が遮断された後でも、正常なJSONの明示的読込または新規週報作成（次週へ繰越・初期サンプル復元）で自動保存が再開する', async () => {
+    const futureDraft = JSON.stringify({
+      schemaVersion: 2,
+      version: 1,
+      issueNumber: 888,
+      date: '2026-12-27',
+    })
+
+    // (a) 正常JSONの明示的読込で自動保存が再開される
+    sessionStorage.setItem(SESSION_DRAFT_STORAGE_KEY, futureDraft)
+    const viewA = render(<App />)
+    await waitFor(() => {
+      expect(viewA.getByRole('status').textContent).toContain('schemaVersion: 2')
+    })
+    expect(sessionStorage.getItem(SESSION_DRAFT_STORAGE_KEY)).toBe(futureDraft)
+
+    fireEvent.click(viewA.getByRole('button', { name: /データ・保管庫/ }))
+    const fileInputA = document.querySelector(
+      'input[type="file"]:not([accept])',
+    ) as HTMLInputElement
+    const validText = serializeBulletinJson(
+      mergeWithPreset({
+        issueNumber: 333,
+        date: '2026-12-06',
+        churchHeader: { churchName: '架空再開教会' },
+      }),
+      true,
+    )
+    const validFile = new File([validText], 'valid.json', {
+      type: 'application/json',
+    })
+    Object.defineProperty(validFile, 'text', {
+      value: async () => validText,
+    })
+
+    await act(async () => {
+      fireEvent.change(fileInputA, { target: { files: [validFile] } })
+    })
+
+    await waitFor(() => {
+      const saved = sessionStorage.getItem(SESSION_DRAFT_STORAGE_KEY)
+      expect(saved).not.toBeNull()
+      expect(saved).not.toBe(futureDraft)
+      expect(JSON.parse(saved!).issueNumber).toBe(333)
+    })
+
+    // 続く編集も自動保存される
+    fireEvent.change(viewA.getByDisplayValue('333'), {
+      target: { value: '334' },
+    })
+    await waitFor(() => {
+      expect(
+        JSON.parse(sessionStorage.getItem(SESSION_DRAFT_STORAGE_KEY)!).issueNumber,
+      ).toBe(334)
+    })
+
+    cleanup()
+    sessionStorage.clear()
+
+    // (b) 「次週へ繰越」で新規週報を生成した場合も自動保存が再開される
+    sessionStorage.setItem(SESSION_DRAFT_STORAGE_KEY, futureDraft)
+    const viewB = render(<App />)
+    await waitFor(() => {
+      expect(viewB.getByRole('status').textContent).toContain('schemaVersion: 2')
+    })
+    fireEvent.click(viewB.getByRole('button', { name: /次週へ繰越/ }))
+    fireEvent.click(
+      viewB.getByRole('button', { name: /次週へ繰越を実行/ }),
+    )
+
+    await waitFor(() => {
+      const saved = sessionStorage.getItem(SESSION_DRAFT_STORAGE_KEY)
+      expect(saved).not.toBeNull()
+      expect(saved).not.toBe(futureDraft)
+      const parsed = JSON.parse(saved!)
+      expect(parsed.schemaVersion).toBe(1)
+      expect(parsed.issueNumber).toBe(2)
+    })
+
+    fireEvent.change(viewB.getByDisplayValue('2'), {
+      target: { value: '9' },
+    })
+    await waitFor(() => {
+      expect(
+        JSON.parse(sessionStorage.getItem(SESSION_DRAFT_STORAGE_KEY)!).issueNumber,
+      ).toBe(9)
+    })
+
+    cleanup()
+    sessionStorage.clear()
+
+    // (c) 「初期サンプルデータを復元」で新規週報を作成した場合も自動保存が再開される
+    sessionStorage.setItem(SESSION_DRAFT_STORAGE_KEY, futureDraft)
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const viewC = render(<App />)
+    await waitFor(() => {
+      expect(viewC.getByRole('status').textContent).toContain('schemaVersion: 2')
+    })
+    fireEvent.click(viewC.getByRole('button', { name: /データ・保管庫/ }))
+    fireEvent.click(
+      viewC.getByRole('button', { name: /初期サンプルデータを復元/ }),
+    )
+
+    await waitFor(() => {
+      const saved = sessionStorage.getItem(SESSION_DRAFT_STORAGE_KEY)
+      expect(saved).not.toBeNull()
+      expect(saved).not.toBe(futureDraft)
+      expect(JSON.parse(saved!).schemaVersion).toBe(1)
+    })
+
+    fireEvent.change(viewC.getByDisplayValue('1'), {
+      target: { value: '12' },
+    })
+    await waitFor(() => {
+      expect(
+        JSON.parse(sessionStorage.getItem(SESSION_DRAFT_STORAGE_KEY)!).issueNumber,
+      ).toBe(12)
+    })
+
+    cleanup()
+    sessionStorage.clear()
+
+    // (d) 作業フォルダでも、未来バージョン読込拒否後に正常ファイル読込・繰越・編集で自動保存が動作する
+    vi.useFakeTimers()
+    const v1Path = 'json/2026年度/主日週報_2026-12-06.json'
+    const v2Path = 'json/2026年度/主日週報_2026-12-20.json'
+    const mockFs = createMockWorkspace({
+      [v1Path]: serializeBulletinJson(
+        mergeWithPreset({ issueNumber: 10, date: '2026-12-06' }),
+        true,
+      ),
+      [v2Path]: futureDraft,
+    })
+    ;(
+      window as unknown as {
+        showDirectoryPicker?: () => Promise<WorkspaceDirectoryHandle>
+      }
+    ).showDirectoryPicker = async () => mockFs.rootHandle
+
+    let wsDoc = createFactorySamplePreset()
+    const onToast = vi.fn()
+    const { result, rerender } = renderHook(
+      ({ doc }: { doc: BulletinDocument }) =>
+        useWorkspaceFolder({
+          doc,
+          onLoadDocument: (loaded) => {
+            wsDoc = loaded
+          },
+          onToast,
+        }),
+      { initialProps: { doc: wsDoc } },
+    )
+
+    await act(async () => {
+      await result.current.handleConnect()
+    })
+    const futureItem = result.current.files.find(
+      (f) => f.relativePath === v2Path,
+    )!
+    await act(async () => {
+      expect(await result.current.handleOpenFile(futureItem)).toBe(false)
+    })
+
+    const validItem = result.current.files.find(
+      (f) => f.relativePath === v1Path,
+    )!
+    await act(async () => {
+      expect(await result.current.handleOpenFile(validItem)).toBe(true)
+    })
+    wsDoc = {
+      ...wsDoc,
+      churchHeader: { ...wsDoc.churchHeader, churchName: '架空再保存教会' },
+    }
+    rerender({ doc: wsDoc })
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1600)
+    })
+    expect(mockFs.writeCount.get(v1Path)).toBe(1)
+    expect(mockFs.diskFiles.get(v1Path)).toContain('架空再保存教会')
+  })
+
+  it('作業フォルダの保存先JSONが外部で未来バージョン（schemaVersion: 2）へ変更されていた場合、自動保存・手動保存の直前に検知し上書きを防止する', async () => {
+    vi.useFakeTimers()
+
+    const doc = createFactorySamplePreset()
+    doc.date = '2026-12-13'
+    const targetPath = 'json/2026年度/主日週報_2026-12-13.json'
+    const futureDiskContent = JSON.stringify(
+      {
+        schemaVersion: 2,
+        version: 1,
+        issueNumber: 777,
+        date: '2026-12-13',
+        churchHeader: { churchName: '外部更新未来教会' },
+      },
+      null,
+      2,
+    )
+
+    // 1. writeWorkspaceJsonFile 単体での上書き防止検証
+    const directMockFs = createMockWorkspace({ [targetPath]: futureDiskContent })
+    await expect(
+      writeWorkspaceJsonFile(
+        directMockFs.rootHandle,
+        '主日週報_2026-12-13.json',
+        doc,
+      ),
+    ).rejects.toThrow(UnsupportedSchemaVersionError)
+    expect(directMockFs.writeCount.get(targetPath) ?? 0).toBe(0)
+    expect(directMockFs.diskFiles.get(targetPath)).toBe(futureDiskContent)
+
+    // 2. useWorkspaceFolder の自動保存・手動保存での検知と保護
+    const mockFs = createMockWorkspace({
+      [targetPath]: serializeBulletinJson(doc, true),
+    })
+    ;(
+      window as unknown as {
+        showDirectoryPicker?: () => Promise<WorkspaceDirectoryHandle>
+      }
+    ).showDirectoryPicker = async () => mockFs.rootHandle
+
+    const onSaveSuccess = vi.fn()
+    const onToast = vi.fn()
+    const { result, rerender } = renderHook(
+      ({ current }: { current: BulletinDocument }) =>
+        useWorkspaceFolder({
+          doc: current,
+          onLoadDocument: vi.fn(),
+          onSaveSuccess,
+          onToast,
+        }),
+      { initialProps: { current: doc } },
+    )
+
+    await act(async () => {
+      await result.current.handleConnect()
+    })
+
+    // 外部（Google Drive 同期等）により対象ファイルが schemaVersion: 2 に更新された想定
+    mockFs.diskFiles.set(targetPath, futureDiskContent)
+    const writesBefore = mockFs.writeCount.get(targetPath) ?? 0
+
+    // エディタ上で編集 -> 1.5秒後の自動保存が走るが、保存直前チェックで上書き阻止
+    rerender({
+      current: {
+        ...doc,
+        churchHeader: {
+          ...doc.churchHeader,
+          churchName: 'ローカル編集中教会',
+        },
+      },
+    })
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1600)
+    })
+
+    expect(mockFs.writeCount.get(targetPath) ?? 0).toBe(writesBefore)
+    expect(mockFs.diskFiles.get(targetPath)).toBe(futureDiskContent)
+    expect(onSaveSuccess).not.toHaveBeenCalled()
+    expect(result.current.autoSaveStatus.state).toBe('error')
+    if (result.current.autoSaveStatus.state === 'error') {
+      expect(result.current.autoSaveStatus.message).toContain('schemaVersion: 2')
+      expect(result.current.autoSaveStatus.message).toContain('上書き保存を中止')
+    }
+    expect(onToast).toHaveBeenCalledWith(
+      expect.stringContaining('schemaVersion: 2'),
+      'error',
+    )
+
+    // 手動保存（今すぐフォルダ上書き保存）でも同様に上書きされない
+    onToast.mockClear()
+    await act(async () => {
+      await result.current.handleSaveToFolder()
+    })
+    expect(mockFs.writeCount.get(targetPath) ?? 0).toBe(writesBefore)
+    expect(mockFs.diskFiles.get(targetPath)).toBe(futureDiskContent)
+    expect(result.current.autoSaveStatus.state).toBe('error')
+    expect(onToast).toHaveBeenCalledWith(
+      expect.stringContaining('schemaVersion: 2'),
+      'error',
+    )
+  })
 })

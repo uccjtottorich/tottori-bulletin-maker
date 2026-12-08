@@ -1,5 +1,6 @@
 import type { BulletinDocument } from '../types/bulletin'
 import {
+  assertSupportedJsonTextForOverwrite,
   getBulletinJsonFilename,
   parseBulletinJson,
   serializeBulletinJson,
@@ -407,6 +408,19 @@ export async function writeWorkspaceJsonFile(
   const fiscalYear = getJapaneseFiscalYearLabel(doc.date)
   const jsonDir = await rootHandle.getDirectoryHandle('json', { create: true })
   const fyDir = await jsonDir.getDirectoryHandle(fiscalYear, { create: true })
+
+  let existingHandle: WorkspaceFileHandle | null = null
+  try {
+    existingHandle = await fyDir.getFileHandle(filename, { create: false })
+  } catch {
+    existingHandle = null
+  }
+  if (existingHandle) {
+    const existingFile = await existingHandle.getFile()
+    const existingText = await existingFile.text()
+    assertSupportedJsonTextForOverwrite(existingText)
+  }
+
   const fileHandle = await fyDir.getFileHandle(filename, { create: true })
   const writable = await fileHandle.createWritable()
   await writable.write(serializeBulletinJson(doc, true))

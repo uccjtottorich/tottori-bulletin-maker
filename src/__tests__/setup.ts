@@ -100,3 +100,38 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
     writable: true,
   })
 }
+
+if (typeof Blob !== 'undefined' && typeof Blob.prototype.text !== 'function') {
+  Object.defineProperty(Blob.prototype, 'text', {
+    configurable: true,
+    writable: true,
+    value: async function text(this: Blob) {
+      const implSym = Object.getOwnPropertySymbols(this).find(
+        (s) => s.description === 'impl',
+      )
+      const impl = implSym
+        ? (this as unknown as Record<symbol, { _buffer?: Uint8Array }>)[implSym]
+        : undefined
+      if (impl?._buffer) {
+        return new TextDecoder().decode(impl._buffer)
+      }
+      return new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(String(reader.result ?? ''))
+        reader.onerror = () => reject(reader.error)
+        reader.readAsText(this, 'utf-8')
+      })
+    },
+  })
+}
+
+if (
+  typeof Element !== 'undefined' &&
+  typeof Element.prototype.scrollIntoView !== 'function'
+) {
+  Object.defineProperty(Element.prototype, 'scrollIntoView', {
+    configurable: true,
+    writable: true,
+    value: () => {},
+  })
+}

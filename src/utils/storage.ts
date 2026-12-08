@@ -42,9 +42,12 @@ export class UnsupportedSchemaVersionError extends Error {
   constructor(
     foundVersion: number,
     supportedVersion: number = CURRENT_BULLETIN_SCHEMA_VERSION,
+    mode: 'read' | 'write' = 'read',
   ) {
     super(
-      `このJSONファイルは新しいデータ形式（schemaVersion: ${foundVersion}）のため読み込めません（対応バージョン: ${supportedVersion}以下）。アプリを更新してから開いてください。`,
+      mode === 'write'
+        ? `保存先のJSONファイルは新しいデータ形式（schemaVersion: ${foundVersion}）のため上書き保存を中止しました（対応バージョン: ${supportedVersion}以下）。アプリを更新してから操作してください。`
+        : `このJSONファイルは新しいデータ形式（schemaVersion: ${foundVersion}）のため読み込めません（対応バージョン: ${supportedVersion}以下）。アプリを更新してから開いてください。`,
     )
     this.name = 'UnsupportedSchemaVersionError'
     this.foundVersion = foundVersion
@@ -54,6 +57,7 @@ export class UnsupportedSchemaVersionError extends Error {
 
 export function assertSupportedSchemaVersion(
   raw: unknown,
+  mode: 'read' | 'write' = 'read',
 ): BulletinSchemaVersion {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return CURRENT_BULLETIN_SCHEMA_VERSION
@@ -70,12 +74,37 @@ export function assertSupportedSchemaVersion(
     throw new UnsupportedSchemaVersionError(
       value,
       CURRENT_BULLETIN_SCHEMA_VERSION,
+      mode,
     )
   }
   if (!Number.isInteger(value) || value < 1) {
     throw new Error('JSONデータの schemaVersion の形式が正しくありません。')
   }
   return CURRENT_BULLETIN_SCHEMA_VERSION
+}
+
+export function assertSupportedJsonTextForOverwrite(existingText: string): void {
+  if (!existingText.trim()) return
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(existingText)
+  } catch {
+    return
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return
+  }
+  assertSupportedSchemaVersion(parsed, 'write')
+  const rec = parsed as Record<string, unknown>
+  if (
+    !('page1' in rec) &&
+    'bulletin' in rec &&
+    rec.bulletin &&
+    typeof rec.bulletin === 'object' &&
+    !Array.isArray(rec.bulletin)
+  ) {
+    assertSupportedSchemaVersion(rec.bulletin, 'write')
+  }
 }
 
 export function ensureBulletinSchemaVersion(
