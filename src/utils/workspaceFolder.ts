@@ -204,7 +204,7 @@ export async function pickWorkspaceDirectory(): Promise<WorkspaceDirectoryHandle
   }
 }
 
-const ISO_JSON_RE = /^(\d{4}-\d{2}-\d{2})\.json$/i
+const ISO_JSON_RE = /^(?:主日週報_)?(\d{4}-\d{2}-\d{2})\.json$/i
 const FISCAL_YEAR_DIR_RE = /^(\d{4})年度$/
 
 async function readFileLastModified(handle: WorkspaceFileHandle): Promise<number> {

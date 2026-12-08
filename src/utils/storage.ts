@@ -423,10 +423,13 @@ export function saveToLocalStorage(doc: BulletinDocument): void {
   }
 }
 
+export const BULLETIN_JSON_FILENAME_PREFIX = '主日週報_'
+
 export function getBulletinJsonFilename(doc: BulletinDocument): string {
-  return /^\d{4}-\d{2}-\d{2}$/.test(doc.date)
-    ? `${doc.date}.json`
-    : 'bulletin-draft.json'
+  const dateStr = typeof doc.date === 'string' ? doc.date.trim() : ''
+  return /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
+    ? `${BULLETIN_JSON_FILENAME_PREFIX}${dateStr}.json`
+    : `${BULLETIN_JSON_FILENAME_PREFIX}無題.json`
 }
 
 export function exportBulletinJson(doc: BulletinDocument): string {

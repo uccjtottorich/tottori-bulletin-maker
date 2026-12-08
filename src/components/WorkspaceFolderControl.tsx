@@ -68,7 +68,7 @@ export function WorkspaceFolderControl({
           </div>
         </div>
         <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600">
-          Google Drive等の同期フォルダを選択すると、<code className="rounded bg-white px-1 py-0.5 text-[10px]">json/YYYY年度/YYYY-MM-DD.json</code> への1.5秒自動保存とフォルダ直下Excelの自動検知が行われます。
+          Google Drive等の同期フォルダを選択すると、<code className="rounded bg-white px-1 py-0.5 text-[10px]">json/YYYY年度/主日週報_YYYY-MM-DD.json</code> への1.5秒自動保存とフォルダ直下Excelの自動検知が行われます。
         </p>
         <button
           type="button"

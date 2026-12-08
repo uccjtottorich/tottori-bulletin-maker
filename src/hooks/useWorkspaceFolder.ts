@@ -145,7 +145,7 @@ export function useWorkspaceFolder({
     }
   }, [supported])
 
-  // Real-time debounced auto-save to json/<YYYY年度>/YYYY-MM-DD.json (1.5s)
+  // Real-time debounced auto-save to json/<YYYY年度>/主日週報_YYYY-MM-DD.json (1.5s)
   useEffect(() => {
     clearAutoSaveTimer()
     if (!supported || !dirHandle || needsReconnect) {
