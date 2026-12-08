@@ -952,8 +952,8 @@ export function Page2Editor({
                   <div className="inline-flex rounded-md border border-slate-300 bg-white p-0.5 text-[11px]">
                     {(
                       [
-                        { key: '●', label: '●' },
                         { key: '○', label: '○' },
+                        { key: '●', label: '●' },
                         { key: 'none', label: 'なし' },
                       ] as Array<{ key: NoticeBullet; label: string }>
                     ).map((bOpt) => (
