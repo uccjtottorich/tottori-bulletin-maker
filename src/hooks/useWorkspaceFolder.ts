@@ -119,6 +119,9 @@ export function useWorkspaceFolder({
     [applyListing, onToast, onWorkspaceExcelFiles],
   )
 
+  const refreshFilesRef = useRef(refreshFiles)
+  refreshFilesRef.current = refreshFiles
+
   useEffect(() => {
     if (!supported) return
     let cancelled = false
@@ -131,7 +134,7 @@ export function useWorkspaceFolder({
         setAutoSaveStatus({ state: 'idle' })
         setDirHandle(saved)
         setNeedsReconnect(false)
-        await refreshFiles(saved)
+        await refreshFilesRef.current(saved)
       } else if (perm === 'prompt') {
         setDirHandle(saved)
         setNeedsReconnect(true)
@@ -140,7 +143,7 @@ export function useWorkspaceFolder({
     return () => {
       cancelled = true
     }
-  }, [refreshFiles, supported])
+  }, [supported])
 
   // Real-time debounced auto-save to json/<YYYY年度>/YYYY-MM-DD.json (1.5s)
   useEffect(() => {
@@ -161,6 +164,7 @@ export function useWorkspaceFolder({
     setAutoSaveStatus({ state: 'pending' })
 
     const performAutoSave = async () => {
+      autoSaveTimerRef.current = null
       if (writeInFlightRef.current) {
         autoSaveTimerRef.current = window.setTimeout(performAutoSave, 400)
         return
@@ -174,12 +178,27 @@ export function useWorkspaceFolder({
       try {
         await writeWorkspaceJsonFile(dirHandle, filename, snapshotDoc)
         lastSavedJsonRef.current = snapshotJson
-        setAutoSaveStatus({
-          state: 'saved',
-          timeLabel: formatHHMM(new Date()),
-        })
-        const listing = await listWorkspaceJsonFiles(dirHandle)
-        applyListing(listing)
+        const latestSerialized = JSON.stringify(latestDocRef.current)
+        if (latestSerialized === snapshotJson) {
+          setAutoSaveStatus({
+            state: 'saved',
+            timeLabel: formatHHMM(new Date()),
+          })
+        } else {
+          setAutoSaveStatus({ state: 'pending' })
+          if (autoSaveTimerRef.current === null) {
+            autoSaveTimerRef.current = window.setTimeout(
+              performAutoSave,
+              AUTO_SAVE_DEBOUNCE_MS,
+            )
+          }
+        }
+        try {
+          const listing = await listWorkspaceJsonFiles(dirHandle)
+          applyListing(listing)
+        } catch {
+          // Ignore directory listing refresh error after successful write
+        }
       } catch (err) {
         setAutoSaveStatus({
           state: 'error',

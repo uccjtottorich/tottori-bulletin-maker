@@ -15,6 +15,7 @@ import {
   isBlockOverrideModified,
   OFFERING_LONG_LABEL_BOUNDS,
 } from '../../utils/autoFit'
+import { formatOfferingAmount } from '../../utils/textSanitize'
 import { PlainInput, PlainTextarea } from '../PlainInputs'
 import {
   BlockOffsetsEditor,
@@ -352,6 +353,14 @@ export function Page3Editor({
               <PlainInput
                 value={page3.offerings.worshipAmount}
                 onChange={(v) => updateOffering('worshipAmount', v)}
+                onBlur={() => {
+                  const formatted = formatOfferingAmount(
+                    page3.offerings.worshipAmount,
+                  )
+                  if (formatted !== page3.offerings.worshipAmount) {
+                    updateOffering('worshipAmount', formatted)
+                  }
+                }}
                 placeholder="例: 20,000円"
               />
             </div>
@@ -362,6 +371,14 @@ export function Page3Editor({
               <PlainInput
                 value={page3.offerings.monthlyAmount}
                 onChange={(v) => updateOffering('monthlyAmount', v)}
+                onBlur={() => {
+                  const formatted = formatOfferingAmount(
+                    page3.offerings.monthlyAmount,
+                  )
+                  if (formatted !== page3.offerings.monthlyAmount) {
+                    updateOffering('monthlyAmount', formatted)
+                  }
+                }}
                 placeholder="例: 100,000円"
               />
             </div>
@@ -476,6 +493,16 @@ export function Page3Editor({
                           onChange={(v) =>
                             updateSpecialOfferingItem(sp.id, { cumulative: v })
                           }
+                          onBlur={() => {
+                            const formatted = formatOfferingAmount(
+                              sp.cumulative,
+                            )
+                            if (formatted !== sp.cumulative) {
+                              updateSpecialOfferingItem(sp.id, {
+                                cumulative: formatted,
+                              })
+                            }
+                          }}
                           placeholder="例: 120,000円"
                         />
                       </div>

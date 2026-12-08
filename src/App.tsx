@@ -109,6 +109,7 @@ export function App() {
     Partial<Record<PageKey, PageMeasurement>>
   >({})
   const [toast, setToast] = useState<{
+    id: number
     message: string
     tone: 'info' | 'error'
   } | null>(null)
@@ -131,24 +132,25 @@ export function App() {
   } | null>(null)
 
   const pageRefs = useRef<Partial<Record<PageKey, PageDOMRefs>>>({})
-  const toastTimerRef = useRef<number | null>(null)
   const highlightTimerRef = useRef<number | null>(null)
 
   const showToast = useCallback(
     (message: string, tone: 'info' | 'error' = 'info') => {
-      setToast({ message, tone })
-      if (toastTimerRef.current) {
-        window.clearTimeout(toastTimerRef.current)
-      }
-      toastTimerRef.current = window.setTimeout(
-        () => {
-          setToast(null)
-        },
-        tone === 'error' ? 6500 : 3200,
-      )
+      setToast({ id: Date.now() + Math.random(), message, tone })
     },
     [],
   )
+
+  useEffect(() => {
+    if (!toast) return
+    const delayMs = toast.tone === 'error' ? 6500 : 2500
+    const timer = window.setTimeout(() => {
+      setToast(null)
+    }, delayMs)
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [toast])
 
   useEffect(() => {
     saveToLocalStorage(doc)
@@ -296,8 +298,8 @@ export function App() {
 
   const handleWorkspaceExcelFiles = useCallback(
     async (excelFiles: Array<{ name: string; handle: { getFile: () => Promise<File> } }>) => {
-      let nextSchedule = masterData.schedule
-      let nextAnniversaries = masterData.anniversaries
+      let parsedSchedule: MasterDataCache['schedule'] = null
+      let parsedAnniversaries: MasterDataCache['anniversaries'] = null
       const detected: string[] = []
 
       for (const item of excelFiles) {
@@ -306,10 +308,10 @@ export function App() {
           const buf = await file.arrayBuffer()
           const parsed = detectAndParseExcelFile(buf, item.name)
           if (parsed.kind === 'schedule') {
-            nextSchedule = parsed.data
+            parsedSchedule = parsed.data
             detected.push(`月予定表(${item.name})`)
           } else {
-            nextAnniversaries = parsed.data
+            parsedAnniversaries = parsed.data
             detected.push(`記念日(${item.name})`)
           }
         } catch {
@@ -318,16 +320,16 @@ export function App() {
       }
 
       if (detected.length > 0) {
-        setMasterData({
-          schedule: nextSchedule,
-          anniversaries: nextAnniversaries,
-        })
+        setMasterData((prev) => ({
+          schedule: parsedSchedule ?? prev.schedule,
+          anniversaries: parsedAnniversaries ?? prev.anniversaries,
+        }))
         showToast(
           `作業フォルダからマスターExcelを自動読込しました: ${detected.join('・')}`,
         )
       }
     },
-    [masterData.anniversaries, masterData.schedule, showToast],
+    [showToast],
   )
 
   const workspace = useWorkspaceFolder({
@@ -817,7 +819,10 @@ export function App() {
         {/* Toast Notification */}
         {toast && (
           <div
-            className={`fixed right-5 bottom-5 z-50 flex max-w-md items-start gap-2 rounded-lg px-4 py-2.5 text-xs font-medium shadow-lg ${
+            role="status"
+            onClick={() => setToast(null)}
+            title="クリックして閉じる"
+            className={`fixed right-5 bottom-5 z-50 flex max-w-md cursor-pointer items-start gap-2 rounded-lg px-4 py-2.5 text-xs font-medium shadow-lg transition hover:opacity-95 ${
               toast.tone === 'error'
                 ? 'bg-red-700 text-white'
                 : 'bg-slate-900/95 text-white'
@@ -827,7 +832,10 @@ export function App() {
             {toast.tone === 'error' && (
               <button
                 type="button"
-                onClick={() => setToast(null)}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setToast(null)
+                }}
                 className="mt-0.5 shrink-0 cursor-pointer rounded p-0.5 text-white/80 hover:bg-white/15 hover:text-white"
                 aria-label="閉じる"
               >
