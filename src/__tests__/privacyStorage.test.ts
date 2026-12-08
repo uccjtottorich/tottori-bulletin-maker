@@ -184,11 +184,20 @@ describe('個人情報の永続保存防止・UI設定分離・共有PCモード
     )
   })
 
-  it('標準フォント設定が macOS 游教科書体 (YuKyokasho) を最優先に指定している', () => {
+  it('標準フォント設定が UD デジタル 教科書体 N-R / N-B を最優先に指定している', () => {
     const def = getFontOption('ud-kyokasho')
-    expect(def.cssFamily.trimStart().startsWith("'YuKyokasho'")).toBe(true)
-    expect(def.cssBoldFamily.trimStart().startsWith("'YuKyokasho'")).toBe(true)
-    expect(def.cssFamily).toContain('游教科書体')
+    expect(def.cssFamily.trimStart().startsWith("'UD デジタル 教科書体 N-R'")).toBe(
+      true,
+    )
+    expect(def.cssFamily).toContain("'UD Digi Kyokasho N-R'")
+    expect(def.cssFamily).toContain("'UDDigiKyokashoN-R'")
     expect(def.cssFamily).not.toContain('Klee One')
+
+    expect(
+      def.cssBoldFamily.trimStart().startsWith("'UD デジタル 教科書体 N-B'"),
+    ).toBe(true)
+    expect(def.cssBoldFamily).toContain("'UD Digi Kyokasho N-B'")
+    expect(def.cssBoldFamily).toContain("'UDDigiKyokashoN-B'")
+    expect(def.cssBoldFamily).not.toContain('Klee One')
   })
 })

@@ -7,6 +7,11 @@
   }
 }
 
+:root {
+  --bulletin-font-regular: 'UD デジタル 教科書体 N-R', 'UD Digi Kyokasho N-R', 'UDDigiKyokashoN-R', 'YuKyokasho', serif;
+  --bulletin-font-bold: 'UD デジタル 教科書体 N-B', 'UD Digi Kyokasho N-B', 'UDDigiKyokashoN-B', 'UD デジタル 教科書体 N-R', 'UD Digi Kyokasho N-R', serif;
+}
+
 /* Base physical A5 sheet for both screen preview and print output */
 .a5-page {
   width: 148.5mm;
@@ -15,7 +20,7 @@
   box-sizing: border-box;
   background-color: #ffffff;
   color: #111111;
-  font-family: var(--bulletin-font, 'YuKyokasho', '游教科書体', 'YuKyokasho Yoko', '游教科書体 横用', "UD デジタル 教科書体 N-R", "UD Digi Kyokasho N-R", "UD デジタル 教科書体 NK-R", "UD Digi Kyokasho NK-R", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif);
+  font-family: var(--bulletin-font-regular, 'UD デジタル 教科書体 N-R', 'UD Digi Kyokasho N-R', 'UDDigiKyokashoN-R', 'YuKyokasho', serif);
   font-weight: 400;
   font-size: var(--page-font-size, 11pt);
   line-height: var(--page-line-height, 1.32);
@@ -33,14 +38,14 @@
   font-family: inherit;
 }
 
-/* Use native YuKyokasho Bold / N-B face for headings/bold without faux-bold thickening */
+/* Use native UD Digi Kyokasho N-B face for headings/bold without faux-bold thickening */
 .a5-page .bulletin-bold,
 .a5-page .bulletin-section-badge,
 .a5-page[data-separate-bold="true"] .font-bold,
 .a5-page[data-separate-bold="true"] .font-semibold,
 .a5-page[data-separate-bold="true"] h2,
 .a5-page[data-separate-bold="true"] strong {
-  font-family: var(--bulletin-font-bold, 'YuKyokasho', '游教科書体', 'YuKyokasho Yoko', '游教科書体 横用', "UD デジタル 教科書体 N-B", "UD Digi Kyokasho N-B", "UD デジタル 教科書体 NK-B", "UD Digi Kyokasho NK-B", "UD デジタル 教科書体 N-R", "UD Digi Kyokasho N-R", "UD デジタル 教科書体 NK-R", "UD Digi Kyokasho NK-R", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif);
+  font-family: var(--bulletin-font-bold, 'UD デジタル 教科書体 N-B', 'UD Digi Kyokasho N-B', 'UDDigiKyokashoN-B', 'UD デジタル 教科書体 N-R', 'UD Digi Kyokasho N-R', serif);
   font-weight: 700;
   font-synthesis: none;
 }
@@ -108,7 +113,7 @@
     background: #ffffff !important;
     height: auto !important;
     overflow: visible !important;
-    font-family: 'YuKyokasho', '游教科書体', 'YuKyokasho Yoko', '游教科書体 横用', "UD デジタル 教科書体 N-R", "UD Digi Kyokasho N-R", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif !important;
+    font-family: var(--bulletin-font-regular, 'UD デジタル 教科書体 N-R', 'UD Digi Kyokasho N-R', 'UDDigiKyokashoN-R', 'YuKyokasho', serif) !important;
   }
 
   .no-print {
@@ -117,7 +122,7 @@
 
   .print-only {
     display: block !important;
-    font-family: 'YuKyokasho', '游教科書体', 'YuKyokasho Yoko', '游教科書体 横用', "UD デジタル 教科書体 N-R", "UD Digi Kyokasho N-R", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif;
+    font-family: var(--bulletin-font-regular, 'UD デジタル 教科書体 N-R', 'UD Digi Kyokasho N-R', 'UDDigiKyokashoN-R', 'YuKyokasho', serif);
   }
 
   .print-sheet {
@@ -140,7 +145,7 @@
   }
 
   .print-only .a5-page {
-    font-family: var(--bulletin-font, 'YuKyokasho', '游教科書体', 'YuKyokasho Yoko', '游教科書体 横用', "UD デジタル 教科書体 N-R", "UD Digi Kyokasho N-R", "UD デジタル 教科書体 NK-R", "UD Digi Kyokasho NK-R", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif) !important;
+    font-family: var(--bulletin-font-regular, 'UD デジタル 教科書体 N-R', 'UD Digi Kyokasho N-R', 'UDDigiKyokashoN-R', 'YuKyokasho', serif) !important;
     font-weight: 400;
     font-feature-settings: "palt" 0, "tnum" 1;
     font-variant-numeric: tabular-nums;
@@ -160,7 +165,7 @@
   .print-only .a5-page .font-bold,
   .print-only .a5-page h2,
   .print-only .a5-page strong {
-    font-family: var(--bulletin-font-bold, 'YuKyokasho', '游教科書体', 'YuKyokasho Yoko', '游教科書体 横用', "UD デジタル 教科書体 N-B", "UD Digi Kyokasho N-B", "UD デジタル 教科書体 NK-B", "UD Digi Kyokasho NK-B", "UD デジタル 教科書体 N-R", "UD Digi Kyokasho N-R", "UD デジタル 教科書体 NK-R", "UD Digi Kyokasho NK-R", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif) !important;
+    font-family: var(--bulletin-font-bold, 'UD デジタル 教科書体 N-B', 'UD Digi Kyokasho N-B', 'UDDigiKyokashoN-B', 'UD デジタル 教科書体 N-R', 'UD Digi Kyokasho N-R', serif) !important;
     font-weight: 700 !important;
     font-synthesis: none !important;
   }

@@ -9,15 +9,19 @@ export interface FontOption {
   useSeparateBoldFace: boolean
 }
 
+export const BULLETIN_FONT_REGULAR_STACK =
+  "'UD デジタル 教科書体 N-R', 'UD Digi Kyokasho N-R', 'UDDigiKyokashoN-R', 'YuKyokasho', serif"
+
+export const BULLETIN_FONT_BOLD_STACK =
+  "'UD デジタル 教科書体 N-B', 'UD Digi Kyokasho N-B', 'UDDigiKyokashoN-B', 'UD デジタル 教科書体 N-R', 'UD Digi Kyokasho N-R', serif"
+
 export const FONT_OPTIONS: FontOption[] = [
   {
     key: 'ud-kyokasho',
-    label: '游教科書体 / UD デジタル 教科書体（標準）',
-    description: 'macOS 游教科書体（YuKyokasho）・UD デジタル 教科書体優先',
-    cssFamily:
-      "'YuKyokasho', '游教科書体', 'YuKyokasho Yoko', '游教科書体 横用', \"UD デジタル 教科書体 N-R\", \"UD Digi Kyokasho N-R\", \"UD デジタル 教科書体 NK-R\", \"UD Digi Kyokasho NK-R\", \"Hiragino Maru Gothic ProN\", \"Yu Gothic\", sans-serif",
-    cssBoldFamily:
-      "'YuKyokasho', '游教科書体', 'YuKyokasho Yoko', '游教科書体 横用', \"UD デジタル 教科書体 N-B\", \"UD Digi Kyokasho N-B\", \"UD デジタル 教科書体 NK-B\", \"UD Digi Kyokasho NK-B\", \"UD デジタル 教科書体 N-R\", \"UD Digi Kyokasho N-R\", \"UD デジタル 教科書体 NK-R\", \"UD Digi Kyokasho NK-R\", \"Hiragino Maru Gothic ProN\", \"Yu Gothic\", sans-serif",
+    label: 'UD デジタル 教科書体',
+    description: '標準（本文 N-R / 見出し N-B）',
+    cssFamily: BULLETIN_FONT_REGULAR_STACK,
+    cssBoldFamily: BULLETIN_FONT_BOLD_STACK,
     useSeparateBoldFace: true,
   },
   {

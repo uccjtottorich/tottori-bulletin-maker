@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import type { BulletinDocument } from '../../types/bulletin'
 import { getFontOption } from '../../utils/fonts'
 import { A5PageFrame } from './A5PageFrame'
@@ -17,11 +18,17 @@ interface PrintSheetsProps {
 export function PrintSheets({ doc }: PrintSheetsProps) {
   const fontOption = getFontOption(doc.fontFamily)
 
+  const printStyle = {
+    fontFamily: fontOption.cssFamily,
+    '--bulletin-font-regular': fontOption.cssFamily,
+    '--bulletin-font-bold': fontOption.cssBoldFamily,
+  } as CSSProperties
+
   return (
     <div
       className="print-only"
       aria-hidden="true"
-      style={{ fontFamily: fontOption.cssFamily }}
+      style={printStyle}
     >
       {/* Sheet 1: Outer side [Page 4 | Page 1] */}
       <div className="print-sheet" style={{ fontFamily: fontOption.cssFamily }}>

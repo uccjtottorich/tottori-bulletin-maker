@@ -6,20 +6,37 @@ import { Page3Preview } from '../components/preview/Page3Preview'
 import { Page4Preview } from '../components/preview/Page4Preview'
 import { PrintSheets } from '../components/preview/PrintSheets'
 import { createFactorySamplePreset } from '../data/samplePreset'
-import { getFontOption } from '../utils/fonts'
+import {
+  BULLETIN_FONT_BOLD_STACK,
+  BULLETIN_FONT_REGULAR_STACK,
+  getFontOption,
+} from '../utils/fonts'
 
-describe('YuKyokasho（游教科書体）構成とプレビュー・印刷タイポグラフィ', () => {
-  it('標準フォント設定が YuKyokasho / 游教科書体 を最優先とし、Klee One を含まない', () => {
+describe('UD デジタル 教科書体 N-R / N-B 構成とプレビュー・印刷タイポグラフィ', () => {
+  it('標準フォント設定が UD デジタル 教科書体 N-R / N-B（日本語・英語・PostScript名）を最優先とし、Klee One を含まない', () => {
     const def = getFontOption('ud-kyokasho')
-    expect(def.cssFamily.trimStart()).toMatch(/^['"]?YuKyokasho['"]?/)
-    expect(def.cssBoldFamily.trimStart()).toMatch(/^['"]?YuKyokasho['"]?/)
-    expect(def.cssFamily).toContain('游教科書体')
-    expect(def.cssBoldFamily).toContain('游教科書体')
+    expect(def.useSeparateBoldFace).toBe(true)
+    expect(def.cssFamily).toBe(BULLETIN_FONT_REGULAR_STACK)
+    expect(def.cssBoldFamily).toBe(BULLETIN_FONT_BOLD_STACK)
+
+    expect(def.cssFamily.trimStart()).toMatch(
+      /^['"]?UD デジタル 教科書体 N-R['"]?/,
+    )
+    expect(def.cssFamily).toContain("'UD Digi Kyokasho N-R'")
+    expect(def.cssFamily).toContain("'UDDigiKyokashoN-R'")
+    expect(def.cssFamily).toContain("'YuKyokasho'")
     expect(def.cssFamily).not.toContain('Klee One')
+
+    expect(def.cssBoldFamily.trimStart()).toMatch(
+      /^['"]?UD デジタル 教科書体 N-B['"]?/,
+    )
+    expect(def.cssBoldFamily).toContain("'UD Digi Kyokasho N-B'")
+    expect(def.cssBoldFamily).toContain("'UDDigiKyokashoN-B'")
+    expect(def.cssBoldFamily).toContain("'UD デジタル 教科書体 N-R'")
     expect(def.cssBoldFamily).not.toContain('Klee One')
   })
 
-  it('1〜4面プレビューの主要タイトル・チャプター見出しに bulletin-bold と font-bold が適用されている', () => {
+  it('1〜4面プレビューの主要タイトル・チャプター見出しに bulletin-bold と font-bold が適用され、週報タイトルは筆文字を維持する', () => {
     const doc = createFactorySamplePreset()
     doc.churchHeader.denomination = '日本基督教団'
     doc.churchHeader.churchName = '架空テスト教会'
@@ -32,6 +49,7 @@ describe('YuKyokasho（游教科書体）構成とプレビュー・印刷タイ
     const denomEl = p1.getByText('日本基督教団')
     const churchEl = p1.getByText('架空テスト教会')
     const orderTitleEl = p1.getByText('礼拝式順')
+    const bulletinTitleEl = p1.getByText('週報')
 
     expect(denomEl.className).toContain('bulletin-bold')
     expect(denomEl.className).toContain('font-bold')
@@ -39,6 +57,8 @@ describe('YuKyokasho（游教科書体）構成とプレビュー・印刷タイ
     expect(churchEl.className).toContain('font-bold')
     expect(orderTitleEl.className).toContain('bulletin-bold')
     expect(orderTitleEl.className).toContain('font-bold')
+    expect(bulletinTitleEl.className).toContain('bulletin-title-gyosho')
+    expect(bulletinTitleEl.className).not.toContain('bulletin-bold')
 
     const p2 = render(<Page2Preview doc={doc} />)
     for (const heading of [
@@ -77,17 +97,30 @@ describe('YuKyokasho（游教科書体）構成とプレビュー・印刷タイ
       expect(el.className).toContain('bulletin-bold')
       expect(el.className).toContain('font-bold')
     }
+
+    const regularMeetingsLabel = p4.getByText('定例').closest('.bulletin-bold')
+    expect(regularMeetingsLabel).not.toBeNull()
+    expect(regularMeetingsLabel?.className).toContain('font-bold')
   })
 
-  it('PrintSheets の印刷コンテナおよび全4面の A5 ページ枠が最優先フォントに YuKyokasho を設定している', () => {
+  it('PrintSheets の印刷コンテナおよび全4面の A5 ページ枠が --bulletin-font-regular / --bulletin-font-bold を設定し、見出しに bulletin-bold を適用している', () => {
     const doc = createFactorySamplePreset()
+    doc.churchHeader.denomination = '日本基督教団'
+    doc.churchHeader.churchName = '架空テスト教会'
+
     const { container } = render(<PrintSheets doc={doc} />)
 
     const printOnly = container.querySelector('.print-only') as HTMLElement | null
     expect(printOnly).not.toBeNull()
     expect(printOnly?.style.fontFamily.trimStart()).toMatch(
-      /^['"]?YuKyokasho['"]?/,
+      /^['"]?UD デジタル 教科書体 N-R['"]?/,
     )
+    expect(
+      printOnly?.style.getPropertyValue('--bulletin-font-regular').trimStart(),
+    ).toMatch(/^['"]?UD デジタル 教科書体 N-R['"]?/)
+    expect(
+      printOnly?.style.getPropertyValue('--bulletin-font-bold').trimStart(),
+    ).toMatch(/^['"]?UD デジタル 教科書体 N-B['"]?/)
 
     const sheets = container.querySelectorAll('.print-sheet')
     expect(sheets).toHaveLength(2)
@@ -96,12 +129,32 @@ describe('YuKyokasho（游教科書体）構成とプレビュー・印刷タイ
     expect(a5Pages).toHaveLength(4)
     for (const page of a5Pages) {
       const el = page as HTMLElement
-      expect(el.style.getPropertyValue('--bulletin-font').trimStart()).toMatch(
-        /^['"]?YuKyokasho['"]?/,
-      )
+      expect(
+        el.style.getPropertyValue('--bulletin-font-regular').trimStart(),
+      ).toMatch(/^['"]?UD デジタル 教科書体 N-R['"]?/)
       expect(
         el.style.getPropertyValue('--bulletin-font-bold').trimStart(),
-      ).toMatch(/^['"]?YuKyokasho['"]?/)
+      ).toMatch(/^['"]?UD デジタル 教科書体 N-B['"]?/)
+      expect(el.querySelectorAll('.bulletin-bold').length).toBeGreaterThan(0)
     }
+  })
+
+  it('index.css が --bulletin-font-regular / --bulletin-font-bold と @media print・筆文字設定を正しく定義している', async () => {
+    const fsPromises = (await import(/* @vite-ignore */ `node:${'fs/promises'}`)) as {
+      readFile: (path: string, encoding: 'utf8') => Promise<string>
+    }
+    const indexCss = await fsPromises.readFile('src/index.css', 'utf8')
+    expect(indexCss).toContain(
+      `--bulletin-font-regular: ${BULLETIN_FONT_REGULAR_STACK};`,
+    )
+    expect(indexCss).toContain(
+      `--bulletin-font-bold: ${BULLETIN_FONT_BOLD_STACK};`,
+    )
+    expect(indexCss).toContain('var(--bulletin-font-regular,')
+    expect(indexCss).toContain('var(--bulletin-font-bold,')
+    expect(indexCss).toContain('@media print')
+    expect(indexCss).toContain('.print-only .a5-page .bulletin-bold')
+    expect(indexCss).toContain('.bulletin-title-gyosho')
+    expect(indexCss).toContain('"HGP行書体"')
   })
 })

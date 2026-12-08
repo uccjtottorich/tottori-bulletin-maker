@@ -100,6 +100,7 @@ export function A5PageFrame({
 
   const style = {
     '--bulletin-font': fontOption.cssFamily,
+    '--bulletin-font-regular': fontOption.cssFamily,
     '--bulletin-font-bold': fontOption.cssBoldFamily,
     '--page-font-size': `${density.fontSizePt}pt`,
     '--page-line-height': `${density.lineHeight}`,
