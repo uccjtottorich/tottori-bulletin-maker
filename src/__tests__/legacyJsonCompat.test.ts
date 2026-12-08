@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'vitest'
+import { mergeWithPreset, parseBulletinJson } from '../utils/storage'
+
+describe('旧バージョンJSONデータの互換性・復元', () => {
+  it('旧 blockFontOffsets / longLabelScaleX / 文字列 personalNews / フラット献金形式を現行構造へ変換する', () => {
+    const legacyJsonObject = {
+      issueNumber: 42,
+      date: '2025-11-09',
+      churchHeader: {
+        churchName: '架空旧版教会',
+      },
+      density: {
+        page1: {
+          fontSizePt: 10.5,
+          lineHeight: 1.35,
+          paragraphSpacingPt: 2.5,
+          sectionSpacingPt: 5.5,
+          blockFontOffsets: {
+            header: -0.5,
+            orderOfWorship: 0.5,
+          },
+        },
+      },
+      page1: {
+        serviceTitle: '降誕前節礼拝',
+        longLabelScaleX: 78,
+        longLabelLetterSpacingEm: -0.05,
+        // 5文字以上のラベルを有効化して longLabelOverrides 生成対象にする
+        specialToggles: {
+          birthdayBlessing: {
+            enabled: true,
+            content: '讃547',
+            leader: '牧師',
+            stand: false,
+          },
+        },
+      },
+      page2: {
+        personalNews: '架空 三郎兄が入院されました（お祈りください）',
+      },
+      notices: [
+        {
+          id: 'n-legacy-1',
+          tag: '【伝道委員会】',
+          title: '旧形式お知らせ',
+          body: '本文テスト',
+          page: 2,
+          continueNextWeek: true,
+          // bullet 欠落
+        },
+      ],
+      page3: {
+        offerings: {
+          worshipAmount: '12,345円',
+          specialLabel: 'クリスマス献金',
+          specialNames: '架空 花子',
+          specialCumulative: '50,000円',
+        },
+      },
+    }
+
+    const migrated = mergeWithPreset(legacyJsonObject)
+
+    expect(migrated.version).toBe(1)
+    expect(migrated.issueNumber).toBe(42)
+    expect(migrated.date).toBe('2025-11-09')
+    expect(migrated.churchHeader.churchName).toBe('架空旧版教会')
+
+    // blockFontOffsets -> blockOverrides
+    expect(migrated.density.page1.blockOverrides.header.fontSizeOffsetPt).toBe(
+      -0.5,
+    )
+    expect(
+      migrated.density.page1.blockOverrides.orderOfWorship.fontSizeOffsetPt,
+    ).toBe(0.5)
+
+    // 欠落していた leaderLineStyle / communionDuty / seasonalNotice の補完
+    expect(migrated.page1.leaderLineStyle).toBe('none')
+    expect(migrated.page1.communionDuty).toBe('')
+    expect(migrated.page2.seasonalNotice).toEqual({
+      enabled: false,
+      title: '',
+      keepNextWeek: false,
+      items: [],
+    })
+
+    // longLabelScaleX -> longLabelOverrides (row key is 'special-birthday')
+    expect(migrated.page1.longLabelOverrides['special-birthday']).toEqual({
+      scaleX: 78,
+      letterSpacingEm: -0.05,
+    })
+
+    // 文字列 personalNews -> オブジェクト構造
+    expect(migrated.page2.personalNews).toEqual({
+      enabled: true,
+      items: [
+        {
+          id: 'pn-legacy-0',
+          text: '架空 三郎兄が入院されました（お祈りください）',
+        },
+      ],
+    })
+
+    // notices[].bullet デフォルト補完
+    expect(migrated.notices[0]?.bullet).toBe('●')
+
+    // 旧フラット特別献金 -> specialOfferings 配列
+    expect(migrated.page3.offerings.worshipAmount).toBe('12,345円')
+    expect(migrated.page3.offerings.specialOfferings).toEqual([
+      {
+        id: 'sp-legacy-0',
+        label: 'クリスマス献金',
+        names: '架空 花子',
+        cumulative: '50,000円',
+      },
+    ])
+  })
+
+  it('移行バックアップラッパー形式の JSON を parseBulletinJson で透過的に読み込める', () => {
+    const wrapperJson = JSON.stringify({
+      format: 'tottori-bulletin-legacy-backup',
+      version: 1,
+      exportedAt: '2026-12-08T00:00:00.000Z',
+      bulletin: {
+        issueNumber: 77,
+        date: '2026-11-29',
+        churchHeader: { churchName: '架空ラッパー教会' },
+      },
+      masterData: null,
+    })
+
+    const doc = parseBulletinJson(wrapperJson)
+    expect(doc.issueNumber).toBe(77)
+    expect(doc.date).toBe('2026-11-29')
+    expect(doc.churchHeader.churchName).toBe('架空ラッパー教会')
+  })
+
+  it('不正な形式の JSON 文字列や配列 JSON に対してエラーを送出する', () => {
+    expect(() => parseBulletinJson('not json')).toThrow()
+    expect(() => parseBulletinJson('[]')).toThrow()
+    expect(() => parseBulletinJson('"string"')).toThrow()
+  })
+})
