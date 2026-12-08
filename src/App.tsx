@@ -62,6 +62,7 @@ import {
 } from './utils/excelMasterData'
 import {
   exportBulletinJson,
+  getBulletinPrintTitle,
   loadFromLocalStorage,
   mergeWithPreset,
   saveToLocalStorage,
@@ -69,6 +70,7 @@ import {
 import { formatJapaneseDate } from './utils/textSanitize'
 
 const PREVIEW_MODE_STORAGE_KEY = 'church-bulletin-maker:previewMode:v1'
+const DEFAULT_DOCUMENT_TITLE = '主日礼拝週報エディタ'
 
 const PAGE_TABS: Array<{
   key: PageKey
@@ -194,6 +196,31 @@ export function App() {
       window.removeEventListener('offline', goOffline)
     }
   }, [])
+
+  useEffect(() => {
+    const handleBeforePrint = () => {
+      document.title = getBulletinPrintTitle({ date: doc.date })
+    }
+    const handleAfterPrint = () => {
+      document.title = DEFAULT_DOCUMENT_TITLE
+    }
+    window.addEventListener('beforeprint', handleBeforePrint)
+    window.addEventListener('afterprint', handleAfterPrint)
+    return () => {
+      window.removeEventListener('beforeprint', handleBeforePrint)
+      window.removeEventListener('afterprint', handleAfterPrint)
+      document.title = DEFAULT_DOCUMENT_TITLE
+    }
+  }, [doc.date])
+
+  const handlePrint = useCallback(() => {
+    document.title = getBulletinPrintTitle({ date: doc.date })
+    try {
+      window.print()
+    } catch {
+      document.title = DEFAULT_DOCUMENT_TITLE
+    }
+  }, [doc.date])
 
   useEffect(() => {
     return () => {
@@ -709,7 +736,7 @@ export function App() {
 
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={handlePrint}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-indigo-700"
               title="A4横・両面面付け（[4|1]・[2|3]）で印刷またはPDF保存します"
             >
