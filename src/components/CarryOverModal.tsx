@@ -79,13 +79,23 @@ export function CarryOverModal({
                 <strong>{summary.continuedNoticesCount}件</strong>{' '}
                 のみ引き継ぎます（{summary.removedNoticesCount}件は除外）。
               </li>
+              {summary.seasonalNoticeStatus === 'keep' && (
+                <li>
+                  <strong>2面 季節・特別案内：</strong>「
+                  {summary.seasonalNoticeTitle || '無題'}
+                  」を次週へそのまま引き継ぎます。
+                </li>
+              )}
             </ul>
           </div>
 
           <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-amber-900">
             <p className="font-bold">クリアされる項目</p>
             <p className="mt-1">
-              「個人消息」「報告」「今週の記念日」「献金報告」「次週礼拝予告」「説教メモ」「次週以降の主な集会」をクリアします。
+              「個人消息」「報告」「今週の記念日」「献金報告」「次週礼拝予告」「説教メモ」「次週以降の主な集会」
+              {summary.seasonalNoticeStatus === 'disable' &&
+                `、および「季節・特別案内（${summary.seasonalNoticeTitle || '無題'}）」`}
+              をクリアします。
               <span className="block pt-1 text-[11px] text-amber-800">
                 ※ 実行後でも上部ツールバーの「元に戻す (Undo)」ボタンで直前の状態に復元できます。
               </span>

@@ -16,6 +16,7 @@ import type {
   NoticeItem,
   PageDensitySettings,
   PersonalNewsSection,
+  SeasonalNoticeSection,
 } from '../../types/bulletin'
 import { isBlockOverrideModified } from '../../utils/autoFit'
 import { PlainInput, PlainTextarea } from '../PlainInputs'
@@ -33,6 +34,14 @@ interface Page2EditorProps {
   highlightedSection?: EditorSectionId | null
   expandRequest?: { sectionId: EditorSectionId; seq: number } | null
 }
+
+const SEASONAL_TITLE_PRESETS = [
+  'クリスマス',
+  'イースター',
+  '創立記念',
+  'ペンテコステ',
+  '収穫感謝',
+] as const
 
 const TAG_PRESETS = [
   '',
@@ -62,6 +71,7 @@ export function Page2Editor({
   const [reflectOpen, setReflectOpen] = useState(false)
   const [clearNextAfterReflect, setClearNextAfterReflect] = useState(true)
 
+  const [seasonalTuningOpen, setSeasonalTuningOpen] = useState(false)
   const [meetingsTuningOpen, setMeetingsTuningOpen] = useState(false)
   const [personalTuningOpen, setPersonalTuningOpen] = useState(false)
   const [noticesTuningOpen, setNoticesTuningOpen] = useState(false)
@@ -75,6 +85,61 @@ export function Page2Editor({
 
   const { page2, notices } = doc
   const density = doc.density.page2
+  const seasonalNotice: SeasonalNoticeSection = page2.seasonalNotice ?? {
+    enabled: false,
+    title: '',
+    keepNextWeek: false,
+    items: [],
+  }
+  const hasSeasonalDraft =
+    seasonalNotice.title.trim().length > 0 ||
+    seasonalNotice.items.some((item) => item.text.trim().length > 0)
+
+  const updateSeasonalNotice = (next: SeasonalNoticeSection) => {
+    onUpdateDoc((prev) => ({
+      ...prev,
+      page2: { ...prev.page2, seasonalNotice: next },
+    }))
+  }
+
+  const enableSeasonalNotice = () => {
+    updateSeasonalNotice({
+      ...seasonalNotice,
+      enabled: true,
+      items:
+        seasonalNotice.items.length > 0
+          ? seasonalNotice.items
+          : [{ id: `sn-${Date.now()}`, text: '' }],
+    })
+  }
+
+  const disableSeasonalNotice = () => {
+    updateSeasonalNotice({
+      ...seasonalNotice,
+      enabled: false,
+    })
+  }
+
+  const addSeasonalNoticeItem = () => {
+    updateSeasonalNotice({
+      ...seasonalNotice,
+      enabled: true,
+      items: [
+        ...seasonalNotice.items,
+        { id: `sn-${Date.now()}-${seasonalNotice.items.length}`, text: '' },
+      ],
+    })
+  }
+
+  const moveSeasonalNoticeItem = (idx: number, delta: -1 | 1) => {
+    const target = idx + delta
+    if (target < 0 || target >= seasonalNotice.items.length) return
+    const copy = [...seasonalNotice.items]
+    const [removed] = copy.splice(idx, 1)
+    copy.splice(target, 0, removed)
+    updateSeasonalNotice({ ...seasonalNotice, items: copy })
+  }
+
   const personalNews: PersonalNewsSection = page2.personalNews ?? {
     enabled: false,
     items: [],
@@ -187,6 +252,215 @@ export function Page2Editor({
 
   return (
     <div className="space-y-4">
+      {/* 季節・特別案内セクション（今週の集会と予定の直上・任意表示） */}
+      {!seasonalNotice.enabled ? (
+        <div
+          id="editor-section-p2-seasonal-notice"
+          data-editor-section="p2-seasonal-notice"
+          className="flex justify-center"
+        >
+          <button
+            type="button"
+            onClick={enableSeasonalNotice}
+            className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-indigo-400 hover:bg-indigo-50/50 hover:text-indigo-700"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>季節・特別案内を追加</span>
+            {hasSeasonalDraft && (
+              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
+                下書きあり
+              </span>
+            )}
+          </button>
+        </div>
+      ) : (
+        <section
+          id="editor-section-p2-seasonal-notice"
+          data-editor-section="p2-seasonal-notice"
+          className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${highlightClass('p2-seasonal-notice')}`}
+        >
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-slate-800">
+                季節・特別案内セクション
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                2面「今週の集会と予定」の直上に表示されます（【】・行頭○は自動付与）
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={seasonalNotice.enabled}
+                onClick={disableSeasonalNotice}
+                title="チェックを外すと非表示になります（入力内容は保持）"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
+              >
+                <span className="inline-block h-2 w-2 rounded-full bg-indigo-600" />
+                表示 ON
+              </button>
+              <CardTuningToggleButton
+                open={seasonalTuningOpen}
+                onToggle={() => setSeasonalTuningOpen((v) => !v)}
+                isModified={isBlockOverrideModified(
+                  density.blockOverrides?.seasonalNotice,
+                )}
+                label="季節・特別案内の文字サイズ・行間・間隔を微調整"
+                compact
+              />
+            </div>
+          </div>
+
+          <CollapsibleTuningDrawer open={seasonalTuningOpen}>
+            <div className="mb-3">
+              <BlockOffsetsEditor
+                title="季節・特別案内の調整（基準値からの差）"
+                density={density}
+                blockKey="seasonalNotice"
+                onChangeDensity={onChangeDensity}
+              />
+            </div>
+          </CollapsibleTuningDrawer>
+
+          <div className="space-y-3">
+            <div>
+              <div className="mb-1 flex flex-wrap items-center justify-between gap-1.5">
+                <label className="text-xs font-medium text-slate-600">
+                  セクションタイトル（直接入力）
+                </label>
+                <div className="flex flex-wrap items-center gap-1">
+                  {SEASONAL_TITLE_PRESETS.map((preset) => {
+                    const active = seasonalNotice.title.trim() === preset
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() =>
+                          updateSeasonalNotice({
+                            ...seasonalNotice,
+                            title: preset,
+                          })
+                        }
+                        className={`cursor-pointer rounded border px-2 py-0.5 text-[11px] font-semibold transition ${
+                          active
+                            ? 'border-indigo-500 bg-indigo-600 text-white'
+                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700'
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+              <PlainInput
+                value={seasonalNotice.title}
+                onChange={(v) =>
+                  updateSeasonalNotice({ ...seasonalNotice, title: v })
+                }
+                placeholder="例: クリスマス、イースター（【】は自動で付きます）"
+              />
+            </div>
+
+            <label className="flex cursor-pointer items-center gap-1.5 text-xs text-slate-700">
+              <input
+                type="checkbox"
+                checked={seasonalNotice.keepNextWeek}
+                onChange={(e) =>
+                  updateSeasonalNotice({
+                    ...seasonalNotice,
+                    keepNextWeek: e.target.checked,
+                  })
+                }
+                className="accent-indigo-600"
+              />
+              <span className="font-medium">次週も継続</span>
+              <span className="text-[11px] text-slate-500">
+                （「次週へ繰越」実行時も内容を維持）
+              </span>
+            </label>
+
+            <div>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-slate-600">
+                  案内項目リスト
+                </span>
+                <button
+                  type="button"
+                  onClick={addSeasonalNoticeItem}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  項目を追加
+                </button>
+              </div>
+
+              {seasonalNotice.items.length === 0 ? (
+                <p className="text-xs text-slate-400">
+                  項目がありません。「＋ 項目を追加」から入力行を追加できます。
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {seasonalNotice.items.map((item, idx) => (
+                    <div key={item.id} className="flex items-start gap-1.5">
+                      <PlainTextarea
+                        rows={2}
+                        value={item.text}
+                        onChange={(v) =>
+                          updateSeasonalNotice({
+                            ...seasonalNotice,
+                            items: seasonalNotice.items.map((x) =>
+                              x.id === item.id ? { ...x, text: v } : x,
+                            ),
+                          })
+                        }
+                        placeholder="例: 12月24日(木) 19:00よりキャンドルサービスを行います。"
+                      />
+                      <div className="flex shrink-0 flex-col items-center gap-0.5 pt-0.5">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => moveSeasonalNoticeItem(idx, -1)}
+                          className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-30"
+                          title="上へ"
+                        >
+                          <ArrowUp className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === seasonalNotice.items.length - 1}
+                          onClick={() => moveSeasonalNoticeItem(idx, 1)}
+                          className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-30"
+                          title="下へ"
+                        >
+                          <ArrowDown className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateSeasonalNotice({
+                              ...seasonalNotice,
+                              items: seasonalNotice.items.filter(
+                                (x) => x.id !== item.id,
+                              ),
+                            })
+                          }
+                          className="cursor-pointer rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                          title="行を削除"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
       <MeetingListSection
         sectionId="p2-this-week"
         highlighted={highlightedSection === 'p2-this-week'}

@@ -248,6 +248,7 @@ export interface PageBlockSpec {
   key: string
   label: string
   isLongTextPriority?: boolean
+  onlyIfPresent?: boolean
 }
 
 export const PAGE_BLOCK_SPECS: Record<PageKey, PageBlockSpec[]> = {
@@ -257,6 +258,12 @@ export const PAGE_BLOCK_SPECS: Record<PageKey, PageBlockSpec[]> = {
     { key: 'ministersAndNote', label: '奉仕者欄・注記' },
   ],
   page2: [
+    {
+      key: 'seasonalNotice',
+      label: '季節・特別案内',
+      isLongTextPriority: true,
+      onlyIfPresent: true,
+    },
     { key: 'meetings', label: '集会予定' },
     { key: 'personalAndReports', label: '個人消息・報告', isLongTextPriority: true },
     { key: 'notices', label: 'お知らせ', isLongTextPriority: true },
@@ -579,6 +586,12 @@ export function computeAutoFit(
           changed = false
           for (const spec of longTextSpecs) {
             if (!isTooTall(m)) break
+            if (
+              spec.onlyIfPresent &&
+              !contentFlowEl.querySelector(`[data-block-key="${spec.key}"]`)
+            ) {
+              continue
+            }
             const cur = candidate.blockOverrides[spec.key] ?? ZERO_BLOCK_OFFSETS
             if (cur[pass.field] > pass.minOffset + 1e-6) {
               candidate = {

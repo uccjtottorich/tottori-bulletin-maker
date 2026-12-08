@@ -13,6 +13,7 @@ import {
 import {
   formatFigureSpaceDate,
   formatFigureSpaceText,
+  formatSeasonalSectionTitle,
   stripLeadingWhiteCircleBullet,
 } from '../../utils/textSanitize'
 
@@ -170,6 +171,26 @@ export function NoticeList({ notices }: { notices: NoticeItem[] }) {
 export function Page2Preview({ doc, onSelectSection }: Page2PreviewProps) {
   const { page2, notices } = doc
   const page2Notices = notices.filter((n) => n.page === 2)
+  const seasonalNotice = page2.seasonalNotice ?? {
+    enabled: false,
+    title: '',
+    keepNextWeek: false,
+    items: [],
+  }
+  const formattedSeasonalTitle = formatSeasonalSectionTitle(seasonalNotice.title)
+  const seasonalBadgeLabel = seasonalNotice.title
+    .replace(/^[\s\u3000]+|[\s\u3000]+$/g, '')
+    .replace(/^【+|】+$/g, '')
+    .trim()
+  const normalizedSeasonalItems = (seasonalNotice.items ?? [])
+    .map((item) => ({
+      id: item.id,
+      displayText: stripLeadingWhiteCircleBullet(item.text),
+    }))
+    .filter((item) => item.displayText.trim().length > 0)
+  const showSeasonalNotice =
+    Boolean(seasonalNotice.enabled) &&
+    (formattedSeasonalTitle.length > 0 || normalizedSeasonalItems.length > 0)
   const personalNews = page2.personalNews ?? { enabled: false, items: [] }
   const personalNewsItems = personalNews.items ?? []
   const normalizedPersonalNewsItems = personalNewsItems
@@ -191,6 +212,52 @@ export function Page2Preview({ doc, onSelectSection }: Page2PreviewProps) {
 
   return (
     <div className="flex flex-col text-neutral-900">
+      {/* 季節・特別案内（有効かつタイトルまたは項目あり時のみ表示） */}
+      {showSeasonalNotice && (
+        <div
+          data-block-key="seasonalNotice"
+          className={`bulletin-chapter-gap-bottom ${interactive ? 'preview-interactive-block' : ''}`}
+          style={getBlockContainerStyle('seasonalNotice')}
+          title={
+            interactive
+              ? `クリックして「${seasonalBadgeLabel || '季節・特別案内'}」を編集`
+              : undefined
+          }
+          onClick={
+            onSelectSection
+              ? (e) => {
+                  e.stopPropagation()
+                  onSelectSection('page2', 'p2-seasonal-notice')
+                }
+              : undefined
+          }
+        >
+          {renderBadge(seasonalBadgeLabel || '季節・特別案内')}
+          {formattedSeasonalTitle && (
+            <SectionBadge
+              title={formatFigureSpaceText(formattedSeasonalTitle)}
+            />
+          )}
+          {normalizedSeasonalItems.length > 0 && (
+            <div
+              className={`${formattedSeasonalTitle ? 'bulletin-p-gap ' : ''}flex flex-col`}
+              style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.42)' }}
+            >
+              {normalizedSeasonalItems.map((item) => (
+                <div key={item.id} className="flex items-start gap-1">
+                  <span className="w-[1.3em] shrink-0 text-center text-[0.95em]">
+                    ○
+                  </span>
+                  <div className="min-w-0 flex-1 text-justify whitespace-pre-wrap">
+                    {formatFigureSpaceText(item.displayText)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* 集会予定（今週・次週） */}
       <div style={getBlockContainerStyle('meetings')}>
         <div

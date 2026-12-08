@@ -30,6 +30,20 @@ export function stripLeadingWhiteCircleBullet(text: string): string {
 }
 
 /**
+ * 2面「季節・特別案内」のチャプター見出しを「【...】」形式で整形する。
+ * 前後の空白と手動入力された外側の【】を取り除き、二重括弧を防ぐ。
+ */
+export function formatSeasonalSectionTitle(rawTitle: string): string {
+  const inner = rawTitle
+    .replace(/^[\s\u3000]+|[\s\u3000]+$/g, '')
+    .replace(/^【+/, '')
+    .replace(/】+$/, '')
+    .replace(/^[\s\u3000]+|[\s\u3000]+$/g, '')
+  if (!inner) return ''
+  return `【${inner}】`
+}
+
+/**
  * Normalizes punctuation/digits if needed for tidy bulletin text.
  */
 export function formatJapaneseDate(isoDate: string): string {

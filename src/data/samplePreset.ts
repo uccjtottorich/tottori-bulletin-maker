@@ -249,6 +249,12 @@ export function createSamplePreset(): BulletinDocument {
         },
       ],
       personalNews: { enabled: false, items: [] },
+      seasonalNotice: {
+        enabled: false,
+        title: '',
+        keepNextWeek: false,
+        items: [],
+      },
       reports: '',
     },
     notices: [

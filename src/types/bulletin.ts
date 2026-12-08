@@ -14,6 +14,7 @@ export type EditorSectionId =
   | 'p1-order'
   | 'p1-ministers'
   | 'p1-note'
+  | 'p2-seasonal-notice'
   | 'p2-this-week'
   | 'p2-next-week'
   | 'p2-personal-news'
@@ -188,10 +189,23 @@ export interface PersonalNewsSection {
   items: PersonalNewsItem[]
 }
 
+export interface SeasonalNoticeItem {
+  id: string
+  text: string
+}
+
+export interface SeasonalNoticeSection {
+  enabled: boolean
+  title: string
+  keepNextWeek: boolean
+  items: SeasonalNoticeItem[]
+}
+
 export interface Page2Data {
   thisWeekMeetings: MeetingItem[]
   nextWeekMeetings: MeetingItem[]
   personalNews: PersonalNewsSection
+  seasonalNotice?: SeasonalNoticeSection
   reports: string
 }
 

@@ -2,6 +2,7 @@ import type {
   BulletinDocument,
   MeetingItem,
   MeetingReportItem,
+  SeasonalNoticeSection,
 } from '../types/bulletin'
 import { formatJapaneseDate, formatWorshipNumerals } from './textSanitize'
 
@@ -179,11 +180,25 @@ export interface CarryOverSummary {
   generatedReportTemplatesCount: number
   continuedNoticesCount: number
   removedNoticesCount: number
+  seasonalNoticeStatus: 'none' | 'keep' | 'disable'
+  seasonalNoticeTitle: string
 }
 
 export function getCarryOverSummary(doc: BulletinDocument): CarryOverSummary {
   const nextDate = addDaysIso(doc.date, 7)
   const continued = doc.notices.filter((n) => n.continueNextWeek).length
+  const seasonal = doc.page2.seasonalNotice
+  const seasonalNoticeStatus: CarryOverSummary['seasonalNoticeStatus'] =
+    seasonal?.enabled
+      ? seasonal.keepNextWeek
+        ? 'keep'
+        : 'disable'
+      : 'none'
+  const seasonalNoticeTitle = (seasonal?.title ?? '')
+    .replace(/^[\s\u3000]+|[\s\u3000]+$/g, '')
+    .replace(/^【+|】+$/g, '')
+    .trim()
+
   return {
     currentIssue: doc.issueNumber,
     nextIssue: doc.issueNumber + 1,
@@ -200,6 +215,8 @@ export function getCarryOverSummary(doc: BulletinDocument): CarryOverSummary {
     generatedReportTemplatesCount: doc.page2.thisWeekMeetings.length + 1,
     continuedNoticesCount: continued,
     removedNoticesCount: doc.notices.length - continued,
+    seasonalNoticeStatus,
+    seasonalNoticeTitle,
   }
 }
 
@@ -306,6 +323,26 @@ export function carryOverToNextWeek(doc: BulletinDocument): BulletinDocument {
       thisWeekMeetings: promotedThisWeekMeetings,
       nextWeekMeetings: [],
       personalNews: { enabled: false, items: [] },
+      seasonalNotice: ((): SeasonalNoticeSection => {
+        const prevSeasonal = doc.page2.seasonalNotice
+        if (prevSeasonal?.enabled && prevSeasonal.keepNextWeek) {
+          return {
+            enabled: true,
+            title: prevSeasonal.title,
+            keepNextWeek: true,
+            items: (prevSeasonal.items ?? []).map((item, idx) => ({
+              id: `sn-co-${ts}-${idx}`,
+              text: item.text,
+            })),
+          }
+        }
+        return {
+          enabled: false,
+          title: '',
+          keepNextWeek: false,
+          items: [],
+        }
+      })(),
       reports: '',
     },
     notices: continuedNotices,

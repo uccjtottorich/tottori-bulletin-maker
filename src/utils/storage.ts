@@ -230,6 +230,40 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
         }
         return { enabled: false, items: [] }
       })(),
+      seasonalNotice: (() => {
+        const rawSn = raw.page2?.seasonalNotice as unknown
+        if (rawSn && typeof rawSn === 'object') {
+          const obj = rawSn as {
+            enabled?: unknown
+            title?: unknown
+            keepNextWeek?: unknown
+            items?: unknown
+          }
+          return {
+            enabled: Boolean(obj.enabled),
+            title: typeof obj.title === 'string' ? obj.title : '',
+            keepNextWeek: Boolean(obj.keepNextWeek),
+            items: Array.isArray(obj.items)
+              ? obj.items.map((item, idx) => {
+                  const rec = (item ?? {}) as { id?: unknown; text?: unknown }
+                  return {
+                    id:
+                      typeof rec.id === 'string' && rec.id
+                        ? rec.id
+                        : `sn-${idx}`,
+                    text: typeof rec.text === 'string' ? rec.text : '',
+                  }
+                })
+              : [],
+          }
+        }
+        return {
+          enabled: false,
+          title: '',
+          keepNextWeek: false,
+          items: [],
+        }
+      })(),
     },
     notices: Array.isArray(raw.notices)
       ? raw.notices.map((n) => ({
