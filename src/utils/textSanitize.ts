@@ -373,3 +373,38 @@ export function layoutOfferingWithCumulative(
     cumulativeInlineOnLastLine,
   }
 }
+
+const COMMUNION_DUTY_PREFIX_RE =
+  /^(?:[\s\u3000]*当番[\s\u3000]*[:：][\s\u3000]*)+/
+
+/**
+ * 前後の空白を除去し、内部の連続する空白（半角スペース・タブ・全角スペース）を
+ * 単一の全角スペース（\u3000）へ正規化する。
+ */
+export function normalizeFullwidthSpaces(raw: string): string {
+  return raw
+    .replace(/^[\s\u3000]+|[\s\u3000]+$/g, '')
+    .replace(/[ \t\u3000]+/g, '\u3000')
+}
+
+/**
+ * 聖餐式当番入力欄の onBlur 用正規化。
+ * 氏名間の空白を全角スペース1つへ整え、先頭に「当番：」が入力されている場合は重複や余分な空白を取り除く。
+ */
+export function normalizeCommunionDutyInput(raw: string): string {
+  const hasPrefix = COMMUNION_DUTY_PREFIX_RE.test(raw)
+  const stripped = raw.replace(COMMUNION_DUTY_PREFIX_RE, '')
+  const normalized = normalizeFullwidthSpaces(stripped)
+  if (!normalized) return ''
+  return hasPrefix ? `当番：${normalized}` : normalized
+}
+
+/**
+ * 1面「聖餐式」下部に表示する「当番：...」行の文字列を整形する。
+ * 既に入力値に「当番：」が含まれていても二重にならず、空欄時は空文字を返す。
+ */
+export function formatCommunionDutyLine(raw: string): string {
+  const stripped = raw.replace(COMMUNION_DUTY_PREFIX_RE, '')
+  const normalized = normalizeFullwidthSpaces(stripped)
+  return normalized ? `当番：${normalized}` : ''
+}

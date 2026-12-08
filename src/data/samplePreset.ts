@@ -112,6 +112,7 @@ export function createSamplePreset(): BulletinDocument {
       presider: '青木 太郎',
       organist: '石井 花子',
       communionServers: '',
+      communionDuty: '',
       duties: '上田一郎　遠藤次郎　◇大野美咲　木村健太',
       bottomNote:
         '※礼拝はお座りのままでも結構です。\n　お差し支えのない方は「◎」マークのところでご起立ください。',

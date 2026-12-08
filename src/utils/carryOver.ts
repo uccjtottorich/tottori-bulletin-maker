@@ -299,6 +299,7 @@ export function carryOverToNextWeek(doc: BulletinDocument): BulletinDocument {
       presider: nextWeek.presider,
       organist: nextWeek.organist,
       communionServers: '',
+      communionDuty: '',
       duties: nextWeek.duties,
     },
     page2: {

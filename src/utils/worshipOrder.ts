@@ -1,5 +1,6 @@
 import type { CustomItemPosition, Page1Data } from '../types/bulletin'
 import { cleanWorshipLabel } from './autoFit'
+import { formatCommunionDutyLine } from './textSanitize'
 
 export interface OrderOfWorshipRow {
   key: string
@@ -7,6 +8,7 @@ export interface OrderOfWorshipRow {
   label: string
   content: string
   leader: string
+  subLine?: string
 }
 
 export interface LongOrderLabelItem {
@@ -136,6 +138,7 @@ export function buildOrderOfWorshipRows(page1: Page1Data): OrderOfWorshipRow[] {
             label: '聖餐式',
             content: specialToggles.communion.content,
             leader: specialToggles.communion.leader,
+            subLine: formatCommunionDutyLine(page1.communionDuty ?? ''),
           },
         ]
       : []),

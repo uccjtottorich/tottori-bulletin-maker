@@ -119,6 +119,10 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
     customItems: Array.isArray(raw.page1?.customItems)
       ? raw.page1.customItems
       : base.page1.customItems,
+    communionDuty:
+      typeof raw.page1?.communionDuty === 'string'
+        ? raw.page1.communionDuty
+        : '',
   }
 
   const resolvedLongLabelOverrides: Record<string, LongLabelStyle> = {}

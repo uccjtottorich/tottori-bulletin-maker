@@ -155,6 +155,7 @@ export interface Page1Data {
   presider: string
   organist: string
   communionServers: string
+  communionDuty: string
   duties: string
   bottomNote: string
 }

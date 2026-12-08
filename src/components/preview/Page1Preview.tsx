@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import churchIllustration from '../../assets/church-illustration.jpg'
 import type {
   BulletinDocument,
@@ -276,88 +277,98 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
                 )
 
               return (
-                <div key={row.key} className="flex items-center">
-                  {hasContent ? (
-                    <>
-                      {/* Fixed 7.8em left block (◎ + label + remaining front space) locks content start X */}
-                      <div className="flex w-[7.8em] shrink-0 items-center">
-                        <span className="inline-block w-[1.15em] shrink-0 text-center">
-                          {row.stand ? '◎' : ''}
-                        </span>
-                        {labelNode}
-                        <span className="flex min-w-[6px] flex-1 items-center self-center px-[3px]">
-                          {leaderStyle !== 'none' && (
-                            <span
-                              aria-hidden="true"
-                              className={`w-full border-t-[0.75px] ${getLeaderBorderClass(leaderStyle)}`}
-                            />
-                          )}
-                        </span>
-                      </div>
-
-                      {/* Content left-aligned + trailing leader line */}
-                      <div className="flex min-w-0 flex-1 items-center">
-                        {row.key === 'scripture' ? (
-                          (() => {
-                            const scriptureStyle =
-                              page1.scriptureStyle ??
-                              DEFAULT_SERVICE_TITLE_STYLE
-                            const useFullWidthBox =
-                              leaderStyle === 'none' &&
-                              scriptureStyle.scaleX < 100
-                            return (
-                              <span
-                                className={
-                                  useFullWidthBox
-                                    ? 'min-w-0 flex-1 text-left leading-snug'
-                                    : 'min-w-0 text-left leading-snug'
-                                }
-                              >
-                                <span
-                                  style={getServiceTitleInlineStyle(
-                                    scriptureStyle,
-                                    0,
-                                    {
-                                      allowWrapAtDefaultScale: true,
-                                      compensateWidth: useFullWidthBox,
-                                    },
-                                  )}
-                                >
-                                  {formatWorshipNumerals(row.content)}
-                                </span>
-                              </span>
-                            )
-                          })()
-                        ) : (
-                          <span className="min-w-0 text-left leading-snug">
-                            {formatWorshipNumerals(row.content)}
+                <Fragment key={row.key}>
+                  <div className="flex items-center">
+                    {hasContent ? (
+                      <>
+                        {/* Fixed 7.8em left block (◎ + label + remaining front space) locks content start X */}
+                        <div className="flex w-[7.8em] shrink-0 items-center">
+                          <span className="inline-block w-[1.15em] shrink-0 text-center">
+                            {row.stand ? '◎' : ''}
                           </span>
-                        )}
-                        {hasLeader && <TrailingLeaderLine style={leaderStyle} />}
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      {/* 2-element row: label + continuous leader line to right role */}
-                      <div className="flex shrink-0 items-center">
-                        <span className="inline-block w-[1.15em] shrink-0 text-center">
-                          {row.stand ? '◎' : ''}
-                        </span>
-                        {labelNode}
-                      </div>
-                      <div className="flex min-w-0 flex-1 items-center">
-                        {hasLeader && leaderStyle !== 'none' && (
-                          <TrailingLeaderLine style={leaderStyle} />
-                        )}
-                      </div>
-                    </>
-                  )}
+                          {labelNode}
+                          <span className="flex min-w-[6px] flex-1 items-center self-center px-[3px]">
+                            {leaderStyle !== 'none' && (
+                              <span
+                                aria-hidden="true"
+                                className={`w-full border-t-[0.75px] ${getLeaderBorderClass(leaderStyle)}`}
+                              />
+                            )}
+                          </span>
+                        </div>
 
-                  {/* Right Role */}
-                  <div className="flex w-[3.5em] shrink-0 justify-end whitespace-nowrap">
-                    <RoleCell role={row.leader} />
+                        {/* Content left-aligned + trailing leader line */}
+                        <div className="flex min-w-0 flex-1 items-center">
+                          {row.key === 'scripture' ? (
+                            (() => {
+                              const scriptureStyle =
+                                page1.scriptureStyle ??
+                                DEFAULT_SERVICE_TITLE_STYLE
+                              const useFullWidthBox =
+                                leaderStyle === 'none' &&
+                                scriptureStyle.scaleX < 100
+                              return (
+                                <span
+                                  className={
+                                    useFullWidthBox
+                                      ? 'min-w-0 flex-1 text-left leading-snug'
+                                      : 'min-w-0 text-left leading-snug'
+                                  }
+                                >
+                                  <span
+                                    style={getServiceTitleInlineStyle(
+                                      scriptureStyle,
+                                      0,
+                                      {
+                                        allowWrapAtDefaultScale: true,
+                                        compensateWidth: useFullWidthBox,
+                                      },
+                                    )}
+                                  >
+                                    {formatWorshipNumerals(row.content)}
+                                  </span>
+                                </span>
+                              )
+                            })()
+                          ) : (
+                            <span className="min-w-0 text-left leading-snug">
+                              {formatWorshipNumerals(row.content)}
+                            </span>
+                          )}
+                          {hasLeader && <TrailingLeaderLine style={leaderStyle} />}
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        {/* 2-element row: label + continuous leader line to right role */}
+                        <div className="flex shrink-0 items-center">
+                          <span className="inline-block w-[1.15em] shrink-0 text-center">
+                            {row.stand ? '◎' : ''}
+                          </span>
+                          {labelNode}
+                        </div>
+                        <div className="flex min-w-0 flex-1 items-center">
+                          {hasLeader && leaderStyle !== 'none' && (
+                            <TrailingLeaderLine style={leaderStyle} />
+                          )}
+                        </div>
+                      </>
+                    )}
+
+                    {/* Right Role */}
+                    <div className="flex w-[3.5em] shrink-0 justify-end whitespace-nowrap">
+                      <RoleCell role={row.leader} />
+                    </div>
                   </div>
-                </div>
+                  {row.subLine && (
+                    <div className="flex items-baseline">
+                      <div className="w-[7.8em] shrink-0" aria-hidden="true" />
+                      <div className="min-w-0 flex-1 text-left">
+                        {row.subLine}
+                      </div>
+                    </div>
+                  )}
+                </Fragment>
               )
             })}
           </div>

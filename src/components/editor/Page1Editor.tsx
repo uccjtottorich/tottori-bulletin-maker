@@ -18,7 +18,10 @@ import {
   isServiceTitleStyleModified,
   LONG_LABEL_BOUNDS,
 } from '../../utils/autoFit'
-import { formatWorshipNumerals } from '../../utils/textSanitize'
+import {
+  formatWorshipNumerals,
+  normalizeCommunionDutyInput,
+} from '../../utils/textSanitize'
 import { getLongOrderLabelItems } from '../../utils/worshipOrder'
 import { PlainInput, PlainTextarea } from '../PlainInputs'
 import {
@@ -45,7 +48,7 @@ const SPECIAL_TOGGLE_META: Array<{
   hint: string
 }> = [
   { key: 'anthem', label: '讃美奉唱', hint: '聖歌隊などの特別賛美' },
-  { key: 'communion', label: '聖餐式', hint: 'ON時に「配餐」欄も表示' },
+  { key: 'communion', label: '聖餐式', hint: 'ON時に「配餐」「当番」欄も表示' },
   { key: 'birthdayBlessing', label: '誕生者祝福', hint: '讃547「生まれるまえから」' },
   { key: 'elderBlessing', label: '敬老祝福祈祷', hint: '敬老の日など' },
   { key: 'childBlessing', label: '子ども祝福', hint: '子どもの日など' },
@@ -375,18 +378,40 @@ export function Page1Editor({
                 </div>
 
                 {entry.enabled && (
-                  <div className="mt-2 grid grid-cols-[1fr_5.5rem] gap-2">
-                    <PlainInput
-                      value={entry.content}
-                      onChange={(v) => updateSpecial(key, { content: v })}
-                      placeholder="讃美歌・内容"
-                    />
-                    <PlainInput
-                      value={entry.leader}
-                      onChange={(v) => updateSpecial(key, { leader: v })}
-                      placeholder="担当"
-                    />
-                  </div>
+                  <>
+                    <div className="mt-2 grid grid-cols-[1fr_5.5rem] gap-2">
+                      <PlainInput
+                        value={entry.content}
+                        onChange={(v) => updateSpecial(key, { content: v })}
+                        placeholder="讃美歌・内容"
+                      />
+                      <PlainInput
+                        value={entry.leader}
+                        onChange={(v) => updateSpecial(key, { leader: v })}
+                        placeholder="担当"
+                      />
+                    </div>
+                    {key === 'communion' && (
+                      <div className="mt-2">
+                        <label className="mb-1 block text-[11px] font-medium text-indigo-700">
+                          聖餐式 当番（讃美歌の下に表示・空欄で非表示）
+                        </label>
+                        <PlainInput
+                          value={page1.communionDuty}
+                          onChange={(v) => updatePage1('communionDuty', v)}
+                          onBlur={() => {
+                            const normalized = normalizeCommunionDutyInput(
+                              page1.communionDuty,
+                            )
+                            if (normalized !== page1.communionDuty) {
+                              updatePage1('communionDuty', normalized)
+                            }
+                          }}
+                          placeholder="例：鳥取太郎　鳥取太郎　鳥取太郎　鳥取太郎"
+                        />
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             )
