@@ -77,15 +77,24 @@ export function A5PageFrame({
     ro.observe(box)
 
     let active = true
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(() => {
-        if (active) runMeasure()
-      })
+    const fontSet = document.fonts
+    const handleFontsDone = () => {
+      if (active) runMeasure()
+    }
+
+    if (fontSet?.ready) {
+      fontSet.ready.then(handleFontsDone).catch(() => {})
+    }
+    if (fontSet && typeof fontSet.addEventListener === 'function') {
+      fontSet.addEventListener('loadingdone', handleFontsDone)
     }
 
     return () => {
       active = false
       ro.disconnect()
+      if (fontSet && typeof fontSet.removeEventListener === 'function') {
+        fontSet.removeEventListener('loadingdone', handleFontsDone)
+      }
     }
   }, [isPrint, runMeasure])
 

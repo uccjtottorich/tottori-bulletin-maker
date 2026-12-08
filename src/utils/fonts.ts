@@ -15,9 +15,9 @@ export const FONT_OPTIONS: FontOption[] = [
     label: 'UD デジタル 教科書体',
     description: '標準（N-R / 見出し N-B）',
     cssFamily:
-      '"UD デジタル 教科書体 N-R", "UD Digi Kyokasho N-R", "Hiragino Maru Gothic ProN", sans-serif',
+      '"UD デジタル 教科書体 N-R", "UD Digi Kyokasho N-R", "UD デジタル 教科書体 NK-R", "UD Digi Kyokasho NK-R", "Klee One", "BIZ UDPGothic", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif',
     cssBoldFamily:
-      '"UD デジタル 教科書体 N-B", "UD Digi Kyokasho N-B", "UD デジタル 教科書体 N-R", "UD Digi Kyokasho N-R", sans-serif',
+      '"UD デジタル 教科書体 N-B", "UD Digi Kyokasho N-B", "UD デジタル 教科書体 NK-B", "UD Digi Kyokasho NK-B", "UD デジタル 教科書体 N-R", "UD Digi Kyokasho N-R", "UD デジタル 教科書体 NK-R", "UD Digi Kyokasho NK-R", "Klee One", "BIZ UDPGothic", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif',
     useSeparateBoldFace: true,
   },
   {

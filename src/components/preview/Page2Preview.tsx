@@ -59,9 +59,11 @@ function AutoFitTimeCell({ text }: { text: string }) {
     if (observer && boxRef.current) observer.observe(boxRef.current)
 
     let active = true
-    document.fonts?.ready?.then(() => {
-      if (active) measure()
-    })
+    document.fonts?.ready
+      ?.then(() => {
+        if (active) measure()
+      })
+      .catch(() => {})
     window.addEventListener('beforeprint', measure)
 
     return () => {

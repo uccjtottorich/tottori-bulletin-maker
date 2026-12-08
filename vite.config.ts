@@ -54,7 +54,7 @@ export default defineConfig({
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-            handler: 'CacheFirst',
+            handler: 'StaleWhileRevalidate',
             options: {
               cacheName: 'google-fonts-stylesheets',
               expiration: {
@@ -72,7 +72,7 @@ export default defineConfig({
             options: {
               cacheName: 'google-fonts-webfonts',
               expiration: {
-                maxEntries: 20,
+                maxEntries: 300,
                 maxAgeSeconds: 60 * 60 * 24 * 365,
               },
               cacheableResponse: {
