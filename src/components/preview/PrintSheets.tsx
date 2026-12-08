@@ -18,9 +18,13 @@ export function PrintSheets({ doc }: PrintSheetsProps) {
   const fontOption = getFontOption(doc.fontFamily)
 
   return (
-    <div className="print-only" aria-hidden="true">
+    <div
+      className="print-only"
+      aria-hidden="true"
+      style={{ fontFamily: fontOption.cssFamily }}
+    >
       {/* Sheet 1: Outer side [Page 4 | Page 1] */}
-      <div className="print-sheet">
+      <div className="print-sheet" style={{ fontFamily: fontOption.cssFamily }}>
         <A5PageFrame
           pageKey="page4"
           density={doc.density.page4}
@@ -40,7 +44,7 @@ export function PrintSheets({ doc }: PrintSheetsProps) {
       </div>
 
       {/* Sheet 2: Inner side [Page 2 | Page 3] */}
-      <div className="print-sheet">
+      <div className="print-sheet" style={{ fontFamily: fontOption.cssFamily }}>
         <A5PageFrame
           pageKey="page2"
           density={doc.density.page2}

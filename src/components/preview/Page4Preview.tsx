@@ -66,7 +66,7 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
     >
       {renderBadge('定例集会')}
       <div className="flex items-center gap-2.5">
-        <div className="bulletin-bold flex shrink-0 flex-col items-center justify-center rounded-none border border-dashed border-neutral-700 px-1.5 py-1 text-[0.95em] leading-[1.18]">
+        <div className="bulletin-bold font-semibold flex shrink-0 flex-col items-center justify-center rounded-none border border-dashed border-neutral-700 px-1.5 py-1 text-[0.95em] leading-[1.18]">
           {regularMeetingsLabelStyle === 'vertical' ? (
             <span
               style={{ writingMode: 'vertical-rl', textOrientation: 'upright' }}
@@ -119,7 +119,7 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
         }
       >
         {renderBadge('次週礼拝予告')}
-        <div className="bulletin-bold flex items-baseline justify-between gap-2">
+        <div className="bulletin-bold font-semibold flex items-baseline justify-between gap-2">
           <span className="min-w-0 flex-1">
             <span
               style={getServiceTitleInlineStyle(
@@ -209,7 +209,7 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
         }
       >
         {renderBadge('説教メモ')}
-        <div className="bulletin-bold">{sermonMemoHeading}</div>
+        <div className="bulletin-bold font-semibold">{sermonMemoHeading}</div>
         <div
           className="mt-1 flex flex-col"
           style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.42)' }}
@@ -238,7 +238,7 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
       >
         {renderBadge('礼拝・信仰案内')}
         <div className="text-[0.94em]">
-          <div className="bulletin-bold">【礼拝のために】</div>
+          <div className="bulletin-bold font-semibold">【礼拝のために】</div>
           <div
             className="mt-0.5 flex flex-col"
             style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.34)' }}
@@ -253,7 +253,9 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
               ))}
           </div>
 
-          <div className="bulletin-bold mt-1.5">【信仰生活のために】</div>
+          <div className="bulletin-bold font-semibold mt-1.5">
+            【信仰生活のために】
+          </div>
           {forFaithLife.trim() && (
             <div className="mt-0.5 flex items-start">
               <span className="w-[1em] shrink-0">・</span>

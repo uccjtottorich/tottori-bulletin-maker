@@ -179,10 +179,10 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
             }
           >
             <div className="whitespace-nowrap">
-              <span className="text-[0.92em] tracking-[0.08em]">
+              <span className="bulletin-bold font-semibold text-[0.92em] tracking-[0.08em]">
                 {churchHeader.denomination}
               </span>
-              <span className="bulletin-bold ml-1 text-[1.45em] tracking-[0.16em]">
+              <span className="bulletin-bold font-semibold ml-1 text-[1.45em] tracking-[0.16em]">
                 {churchHeader.churchName}
               </span>
               <span className="ml-0.5 text-[0.72em]">
@@ -209,7 +209,7 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
           {renderBadge('礼拝式順')}
           <div className="flex items-baseline justify-between pl-[4.8em] text-left">
             <span
-              className="bulletin-bold tracking-[0.26em]"
+              className="bulletin-bold font-semibold tracking-[0.26em]"
               style={{ fontSize: 'calc(1em * 15 / 11)' }}
             >
               礼拝式順

@@ -87,3 +87,16 @@ if (typeof URL.revokeObjectURL !== 'function') {
     writable: true,
   })
 }
+
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  class ResizeObserverMock {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  Object.defineProperty(globalThis, 'ResizeObserver', {
+    value: ResizeObserverMock,
+    configurable: true,
+    writable: true,
+  })
+}
