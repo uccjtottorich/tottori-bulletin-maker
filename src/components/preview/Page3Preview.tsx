@@ -1,4 +1,3 @@
-import { Fragment } from 'react'
 import type {
   AnniversaryEntry,
   BulletinDocument,
@@ -40,39 +39,49 @@ function AnniversaryGroup({
 }) {
   if (entries.length === 0) return null
 
-  const tokens: Array<{ key: string; text: string }> = []
+  const tokens: Array<{ key: string; text: string; isDateStart: boolean }> = []
   for (const e of entries) {
     const dayPrefix = `（${formatAnniversaryDay(e.day)}）`
     const names = tokenizeAnniversaryNames(e.names)
     if (names.length === 0) {
-      tokens.push({ key: e.id, text: dayPrefix })
+      tokens.push({ key: e.id, text: dayPrefix, isDateStart: true })
       continue
     }
-    tokens.push({ key: `${e.id}-0`, text: `${dayPrefix}${names[0]}` })
+    tokens.push({
+      key: `${e.id}-0`,
+      text: `${dayPrefix}${names[0]}`,
+      isDateStart: true,
+    })
     for (let idx = 1; idx < names.length; idx += 1) {
-      tokens.push({ key: `${e.id}-${idx}`, text: names[idx] })
+      tokens.push({
+        key: `${e.id}-${idx}`,
+        text: names[idx],
+        isDateStart: false,
+      })
     }
   }
 
   return (
     <div className="flex items-baseline">
       <span className="w-[5.2em] shrink-0 whitespace-nowrap">{label}</span>
-      <div className="mr-[-1em] min-w-0 flex-1 pl-[1em] indent-[-1em]">
+      <div className="mr-[-1em] flex min-w-0 flex-1 flex-wrap items-baseline pl-[1em]">
         {tokens.map((token, idx) => {
+          const next = tokens[idx + 1]
           const isLong = calcFullwidthCharUnits(token.text) > 24
+          const mlClass = token.isDateStart ? 'ml-[-1em]' : 'ml-0'
+          const mrClass = next?.isDateStart ? 'mr-[2em]' : 'mr-[1em]'
+          const wrapClass = isLong
+            ? token.isDateStart
+              ? 'min-w-0 max-w-full break-words'
+              : 'min-w-0 max-w-[calc(100%-1em)] break-words'
+            : 'whitespace-nowrap'
           return (
-            <Fragment key={token.key}>
-              {idx > 0 && <wbr />}
-              <span
-                className={
-                  isLong
-                    ? 'inline-block max-w-full pr-[1em] indent-0 break-words align-baseline'
-                    : 'mr-[1em] inline-block indent-0 whitespace-nowrap align-baseline'
-                }
-              >
-                {token.text}
-              </span>
-            </Fragment>
+            <span
+              key={token.key}
+              className={`${mlClass} ${mrClass} ${wrapClass}`}
+            >
+              {token.text}
+            </span>
           )
         })}
       </div>
