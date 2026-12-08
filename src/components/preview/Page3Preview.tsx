@@ -17,6 +17,7 @@ import {
   formatFigureSpaceDate,
   formatFigureSpaceText,
   formatMeetingReportCount,
+  formatOfferingAmount,
   layoutOfferingWithCumulative,
   OFFERING_NAMES_MAX_FULLWIDTH_CHARS,
 } from '../../utils/textSanitize'
@@ -292,8 +293,8 @@ export function Page3Preview({ doc, onSelectSection }: Page3PreviewProps) {
           style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.38)' }}
         >
           <div className="flex flex-wrap gap-x-5 tabular-nums">
-            <span>礼拝 {offerings.worshipAmount}</span>
-            <span>月定 {offerings.monthlyAmount}</span>
+            <span>礼拝 {formatOfferingAmount(offerings.worshipAmount)}</span>
+            <span>月定 {formatOfferingAmount(offerings.monthlyAmount)}</span>
           </div>
 
           {combineBirthAndBaptism ? (

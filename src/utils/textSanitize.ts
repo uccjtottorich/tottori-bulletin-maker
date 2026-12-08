@@ -190,6 +190,31 @@ export function formatNextWeekHeading(
   return `${cleanDate}\u3000${cleanTitle}`
 }
 
+/**
+ * 3面「【献金報告】」の金額（礼拝献金・月定献金・特別献金累計額）を整形する。
+ * 純粋な半角/全角数字（カンマ・末尾の「円」任意）のみで構成される場合は、
+ * 半角3桁カンマ区切り＋「円」（例: "2000" / "２０００" → "2,000円"）に変換する。
+ * 空欄は空欄のまま維持し、数字以外のテキストを含む場合は元の文字列を保持する。
+ */
+export function formatOfferingAmount(raw: string): string {
+  const trimmed = raw.replace(/^[\s\u3000]+|[\s\u3000]+$/g, '')
+  if (!trimmed) return ''
+
+  const normalized = toHalfwidthDigits(trimmed).replace(/，/g, ',')
+  if (!/^[0-9,]+円?$/.test(normalized)) {
+    return raw
+  }
+
+  const digits = normalized.replace(/[,円]/g, '')
+  if (!/^\d+$/.test(digits)) {
+    return raw
+  }
+
+  const stripped = digits.replace(/^0+(?=\d)/, '')
+  const formatted = stripped.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return `${formatted}円`
+}
+
 export const OFFERING_NAMES_MAX_FULLWIDTH_CHARS = 28
 
 export function calcFullwidthCharUnits(text: string): number {
@@ -329,7 +354,7 @@ export function layoutOfferingWithCumulative(
   maxUnits = OFFERING_NAMES_MAX_FULLWIDTH_CHARS,
 ): OfferingValueLayout {
   const nameLines = wrapOfferingEntries(namesRaw, maxUnits)
-  const trimmedCum = cumulativeRaw.trim()
+  const trimmedCum = formatOfferingAmount(cumulativeRaw).trim()
   const cumulativeText = trimmedCum ? `（累計：${trimmedCum}）` : ''
 
   let cumulativeInlineOnLastLine = false

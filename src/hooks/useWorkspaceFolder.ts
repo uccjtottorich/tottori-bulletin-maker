@@ -164,6 +164,7 @@ export function useWorkspaceFolder({
     setAutoSaveStatus({ state: 'pending' })
 
     const performAutoSave = async () => {
+      autoSaveTimerRef.current = null
       if (writeInFlightRef.current) {
         autoSaveTimerRef.current = window.setTimeout(performAutoSave, 400)
         return
@@ -177,12 +178,27 @@ export function useWorkspaceFolder({
       try {
         await writeWorkspaceJsonFile(dirHandle, filename, snapshotDoc)
         lastSavedJsonRef.current = snapshotJson
-        setAutoSaveStatus({
-          state: 'saved',
-          timeLabel: formatHHMM(new Date()),
-        })
-        const listing = await listWorkspaceJsonFiles(dirHandle)
-        applyListing(listing)
+        const latestSerialized = JSON.stringify(latestDocRef.current)
+        if (latestSerialized === snapshotJson) {
+          setAutoSaveStatus({
+            state: 'saved',
+            timeLabel: formatHHMM(new Date()),
+          })
+        } else {
+          setAutoSaveStatus({ state: 'pending' })
+          if (autoSaveTimerRef.current === null) {
+            autoSaveTimerRef.current = window.setTimeout(
+              performAutoSave,
+              AUTO_SAVE_DEBOUNCE_MS,
+            )
+          }
+        }
+        try {
+          const listing = await listWorkspaceJsonFiles(dirHandle)
+          applyListing(listing)
+        } catch {
+          // Ignore directory listing refresh error after successful write
+        }
       } catch (err) {
         setAutoSaveStatus({
           state: 'error',
