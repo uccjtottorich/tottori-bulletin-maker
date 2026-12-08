@@ -423,11 +423,41 @@ export function saveToLocalStorage(doc: BulletinDocument): void {
   }
 }
 
-export const BULLETIN_JSON_FILENAME_PREFIX = '主日週報_'
+export const BULLETIN_FILENAME_BASE = '主日週報'
+export const BULLETIN_JSON_FILENAME_PREFIX = `${BULLETIN_FILENAME_BASE}_`
 
-export function getBulletinJsonFilename(doc: BulletinDocument): string {
-  const dateStr = typeof doc.date === 'string' ? doc.date.trim() : ''
-  return /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
+export function normalizeBulletinDateForFilename(rawDate: unknown): string | null {
+  if (typeof rawDate !== 'string') return null
+  const trimmed = rawDate.trim()
+  if (!trimmed) return null
+
+  const match = trimmed.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/)
+  if (!match) return null
+
+  const year = match[1]
+  const monthNum = Number(match[2])
+  const dayNum = Number(match[3])
+  if (monthNum < 1 || monthNum > 12 || dayNum < 1 || dayNum > 31) {
+    return null
+  }
+
+  const month = String(monthNum).padStart(2, '0')
+  const day = String(dayNum).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+export function getBulletinPrintTitle(
+  doc: Pick<BulletinDocument, 'date'>,
+): string {
+  const dateStr = normalizeBulletinDateForFilename(doc.date)
+  return dateStr ? `${BULLETIN_JSON_FILENAME_PREFIX}${dateStr}` : BULLETIN_FILENAME_BASE
+}
+
+export function getBulletinJsonFilename(
+  doc: Pick<BulletinDocument, 'date'>,
+): string {
+  const dateStr = normalizeBulletinDateForFilename(doc.date)
+  return dateStr
     ? `${BULLETIN_JSON_FILENAME_PREFIX}${dateStr}.json`
     : `${BULLETIN_JSON_FILENAME_PREFIX}無題.json`
 }
