@@ -239,7 +239,7 @@ export function Page2Editor({
       title: '',
       tag: '',
       body: '',
-      bullet: '●',
+      bullet: '○',
       page,
       continueNextWeek: false,
     }
