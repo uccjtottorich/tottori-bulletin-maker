@@ -1,21 +1,21 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  AlertCircle,
   AlertTriangle,
   CalendarPlus,
-  Download,
+  Check,
   FileText,
+  FolderOpen,
+  FolderSync,
+  Loader2,
   Printer,
-  RotateCcw,
-  Type,
   Undo2,
-  Upload,
   WifiOff,
   X,
 } from 'lucide-react'
 import { CarryOverModal } from './components/CarryOverModal'
-import { MasterDataControl } from './components/MasterDataControl'
+import { DataArchiveDrawer } from './components/DataArchiveDrawer'
 import { PageDensityControl } from './components/PageDensityControl'
-import { WorkspaceFolderControl } from './components/WorkspaceFolderControl'
 import { Page1Editor } from './components/editor/Page1Editor'
 import { Page2Editor } from './components/editor/Page2Editor'
 import { Page3Editor } from './components/editor/Page3Editor'
@@ -24,15 +24,20 @@ import type { PageDOMRefs } from './components/preview/A5PageFrame'
 import { PreviewPane } from './components/preview/PreviewPane'
 import { PrintSheets } from './components/preview/PrintSheets'
 import { createSamplePreset } from './data/samplePreset'
+import { useWorkspaceFolder } from './hooks/useWorkspaceFolder'
 import type {
   BulletinDocument,
+  EditorSectionId,
   FontFamilyKey,
   PageDensitySettings,
   PageKey,
   PageMeasurement,
   PreviewMode,
 } from './types/bulletin'
-import { computeAutoFit } from './utils/autoFit'
+import {
+  cloneDefaultServiceTitleStyle,
+  computeAutoFit,
+} from './utils/autoFit'
 import { carryOverToNextWeek } from './utils/carryOver'
 import {
   applyMasterDataToBulletin,
@@ -42,8 +47,6 @@ import {
   type MasterApplyScope,
   type MasterDataCache,
 } from './utils/excelMasterData'
-import { FONT_OPTIONS } from './utils/fonts'
-import type { WorkspaceExcelFileInfo } from './utils/workspaceFolder'
 import {
   exportBulletinJson,
   loadFromLocalStorage,
@@ -52,17 +55,56 @@ import {
 } from './utils/storage'
 import { formatJapaneseDate } from './utils/textSanitize'
 
-const PAGE_TABS: Array<{ key: PageKey; short: string; label: string }> = [
-  { key: 'page1', short: '1面 表紙', label: '1面（表紙・礼拝式順）' },
-  { key: 'page2', short: '2面 予定・お知らせ', label: '2面（集会予定・お知らせ前半）' },
-  { key: 'page3', short: '3面 記念日・報告', label: '3面（お知らせ後半・記念日・報告）' },
-  { key: 'page4', short: '4面 裏表紙', label: '4面（裏表紙・次週予告・説教メモ）' },
+const PREVIEW_MODE_STORAGE_KEY = 'church-bulletin-maker:previewMode:v1'
+
+const PAGE_TABS: Array<{
+  key: PageKey
+  num: string
+  short: string
+  label: string
+}> = [
+  { key: 'page1', num: '1', short: '表紙・式順', label: '1面（表紙・礼拝式順）' },
+  {
+    key: 'page2',
+    num: '2',
+    short: '予定・お知らせ',
+    label: '2面（集会予定・お知らせ前半）',
+  },
+  {
+    key: 'page3',
+    num: '3',
+    short: '記念日・報告',
+    label: '3面（お知らせ後半・記念日・報告）',
+  },
+  {
+    key: 'page4',
+    num: '4',
+    short: '裏表紙・予告',
+    label: '4面（裏表紙・次週予告・説教メモ）',
+  },
 ]
+
+function loadPreviewMode(): PreviewMode {
+  try {
+    const saved = localStorage.getItem(PREVIEW_MODE_STORAGE_KEY)
+    if (saved === 'single' || saved === 'sequential' || saved === 'imposition') {
+      return saved
+    }
+  } catch {
+    // Ignore storage read failures
+  }
+  return 'sequential'
+}
 
 export function App() {
   const [doc, setDoc] = useState<BulletinDocument>(() => loadFromLocalStorage())
   const [activePage, setActivePage] = useState<PageKey>('page1')
-  const [previewMode, setPreviewMode] = useState<PreviewMode>('sequential')
+  const [previewMode, setPreviewMode] = useState<PreviewMode>(() =>
+    loadPreviewMode(),
+  )
+  const [tabScrollSeq, setTabScrollSeq] = useState(0)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+
   const [measurements, setMeasurements] = useState<
     Partial<Record<PageKey, PageMeasurement>>
   >({})
@@ -81,10 +123,16 @@ export function App() {
   const [masterData, setMasterData] = useState<MasterDataCache>(() =>
     loadMasterDataCache(),
   )
+  const [highlightedSection, setHighlightedSection] =
+    useState<EditorSectionId | null>(null)
+  const [expandRequest, setExpandRequest] = useState<{
+    sectionId: EditorSectionId
+    seq: number
+  } | null>(null)
 
   const pageRefs = useRef<Partial<Record<PageKey, PageDOMRefs>>>({})
-  const fileInputRef = useRef<HTMLInputElement>(null)
   const toastTimerRef = useRef<number | null>(null)
+  const highlightTimerRef = useRef<number | null>(null)
 
   const showToast = useCallback(
     (message: string, tone: 'info' | 'error' = 'info') => {
@@ -111,6 +159,14 @@ export function App() {
   }, [masterData])
 
   useEffect(() => {
+    try {
+      localStorage.setItem(PREVIEW_MODE_STORAGE_KEY, previewMode)
+    } catch {
+      // Ignore storage write failures
+    }
+  }, [previewMode])
+
+  useEffect(() => {
     const goOnline = () => setIsOffline(false)
     const goOffline = () => setIsOffline(true)
     window.addEventListener('online', goOnline)
@@ -118,6 +174,14 @@ export function App() {
     return () => {
       window.removeEventListener('online', goOnline)
       window.removeEventListener('offline', goOffline)
+    }
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current) {
+        window.clearTimeout(highlightTimerRef.current)
+      }
     }
   }, [])
 
@@ -207,6 +271,7 @@ export function App() {
         label: `JSON読込前の状態（No.${doc.issueNumber}）`,
       })
       setDoc(parsed)
+      setMeasurements({})
       showToast(`${file.name} を読み込みました`)
     } catch (err) {
       showToast(
@@ -223,13 +288,14 @@ export function App() {
         label: `読込前の状態（No.${doc.issueNumber}）`,
       })
       setDoc(loaded)
+      setMeasurements({})
       showToast(`${filename} を作業フォルダから読み込みました`)
     },
     [doc, showToast],
   )
 
   const handleWorkspaceExcelFiles = useCallback(
-    async (excelFiles: WorkspaceExcelFileInfo[]) => {
+    async (excelFiles: Array<{ name: string; handle: { getFile: () => Promise<File> } }>) => {
       let nextSchedule = masterData.schedule
       let nextAnniversaries = masterData.anniversaries
       const detected: string[] = []
@@ -264,6 +330,13 @@ export function App() {
     [masterData.anniversaries, masterData.schedule, showToast],
   )
 
+  const workspace = useWorkspaceFolder({
+    doc,
+    onLoadDocument: handleLoadFromWorkspace,
+    onWorkspaceExcelFiles: handleWorkspaceExcelFiles,
+    onToast: showToast,
+  })
+
   const handleApplyMasterData = useCallback(
     (scope: MasterApplyScope) => {
       setUndoSnapshot({
@@ -276,6 +349,7 @@ export function App() {
         scope,
       )
       setDoc(nextDoc)
+      setMeasurements({})
       if (appliedItems.length > 0) {
         const suffix = warnings.length > 0 ? `（※${warnings.join(' / ')}）` : ''
         showToast(`補完完了: ${appliedItems.join('・')}${suffix}`)
@@ -293,6 +367,7 @@ export function App() {
       )
     ) {
       setDoc(createSamplePreset())
+      setMeasurements({})
       setUndoSnapshot(null)
       showToast('初期サンプルデータを復元しました')
     }
@@ -305,8 +380,10 @@ export function App() {
     })
     const nextDoc = carryOverToNextWeek(doc)
     setDoc(nextDoc)
+    setMeasurements({})
     setCarryOverOpen(false)
     setActivePage('page1')
+    setTabScrollSeq((s) => s + 1)
     showToast(
       `No.${nextDoc.issueNumber}（${formatJapaneseDate(nextDoc.date)}）へ繰り越しました`,
     )
@@ -320,23 +397,124 @@ export function App() {
   const handleUndoSnapshot = () => {
     if (!undoSnapshot) return
     setDoc(undoSnapshot.doc)
+    setMeasurements({})
     showToast(`${undoSnapshot.label} に戻しました`)
     setUndoSnapshot(null)
   }
 
-  const activeTabMeta =
-    PAGE_TABS.find((t) => t.key === activePage) ?? PAGE_TABS[0]
+  const handleLeftTabClick = (page: PageKey) => {
+    setActivePage(page)
+    setTabScrollSeq((s) => s + 1)
+  }
+
+  const handleSelectPreviewSection = useCallback(
+    (page: PageKey, sectionId: EditorSectionId) => {
+      setActivePage(page)
+      setExpandRequest({ sectionId, seq: Date.now() })
+
+      if (highlightTimerRef.current) {
+        window.clearTimeout(highlightTimerRef.current)
+      }
+      setHighlightedSection(sectionId)
+      highlightTimerRef.current = window.setTimeout(() => {
+        setHighlightedSection(null)
+      }, 1650)
+
+      // Wait two animation frames so CSS hidden->block toggle & collapsible expansion settle
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          const target = document.getElementById(`editor-section-${sectionId}`)
+          target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        })
+      })
+    },
+    [],
+  )
 
   const overflowPages = (Object.keys(measurements) as PageKey[]).filter(
     (k) => measurements[k]?.isOverflowing,
   )
 
+  const renderAutoSaveBadge = () => {
+    if (!workspace.supported || !workspace.dirHandle) {
+      return (
+        <span
+          className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600"
+          title="編集内容はブラウザ内に自動保存されています（フォルダ自動保存は「データ・保管庫」から接続）"
+        >
+          <Check className="h-3 w-3 text-emerald-600" />
+          ローカル自動保存
+        </span>
+      )
+    }
+
+    if (workspace.needsReconnect) {
+      return (
+        <button
+          type="button"
+          onClick={workspace.handleReconnect}
+          className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-900 transition hover:bg-amber-100"
+          title={`保存済みの作業フォルダ「${workspace.dirHandle.name}」へのアクセスを再許可します`}
+        >
+          <FolderSync className="h-3 w-3" />
+          再接続: {workspace.dirHandle.name}
+        </button>
+      )
+    }
+
+    const st = workspace.autoSaveStatus
+    if (st.state === 'pending' || st.state === 'saving') {
+      return (
+        <span
+          className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-medium text-teal-800"
+          title={`${workspace.targetRelativePath} へ自動保存しています`}
+        >
+          <Loader2 className="h-3 w-3 animate-spin" />
+          自動保存中...
+        </span>
+      )
+    }
+    if (st.state === 'saved') {
+      return (
+        <span
+          className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-800"
+          title={`${workspace.targetRelativePath} へ自動保存済み`}
+        >
+          <Check className="h-3 w-3" />
+          自動保存済み ({st.timeLabel})
+        </span>
+      )
+    }
+    if (st.state === 'error') {
+      return (
+        <button
+          type="button"
+          onClick={() => setDrawerOpen(true)}
+          className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-700 hover:bg-red-100"
+          title={st.message}
+        >
+          <AlertCircle className="h-3 w-3" />
+          自動保存失敗
+        </button>
+      )
+    }
+    return (
+      <span
+        className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50/70 px-2.5 py-1 text-[11px] font-medium text-teal-800"
+        title={`編集後1.5秒で ${workspace.dirHandle.name}/${workspace.targetRelativePath} へ自動保存されます`}
+      >
+        <Check className="h-3 w-3 text-teal-600" />
+        自動保存ON
+      </span>
+    )
+  }
+
   return (
     <>
       <div className="no-print flex h-screen flex-col overflow-hidden bg-slate-100 text-slate-900">
-        {/* Global Top Header */}
+        {/* Simplified Global Top Header */}
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-300 bg-white px-4 py-2 shadow-2xs">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2">
               <FileText className="h-5 w-5 text-indigo-600" />
               <div>
@@ -344,7 +522,7 @@ export function App() {
                   主日礼拝週報エディタ
                 </h1>
                 <p className="text-[11px] text-slate-500">
-                  No.{doc.issueNumber} / {formatJapaneseDate(doc.date)}（A5×4面・A4横両面面付け）
+                  No.{doc.issueNumber} / {formatJapaneseDate(doc.date)}
                 </p>
               </div>
             </div>
@@ -369,79 +547,17 @@ export function App() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Global Font Selector */}
-            <div className="flex items-center gap-1.5 rounded-md border border-slate-300 bg-slate-50 px-2 py-1">
-              <Type className="h-3.5 w-3.5 text-slate-500" />
-              <span className="text-[11px] font-medium text-slate-600">
-                統一フォント:
-              </span>
-              <select
-                value={doc.fontFamily}
-                onChange={(e) =>
-                  setDoc((prev) => ({
-                    ...prev,
-                    fontFamily: e.target.value as FontFamilyKey,
-                  }))
-                }
-                className="cursor-pointer bg-transparent text-xs font-bold text-slate-800 focus:outline-none"
+            {undoSnapshot && (
+              <button
+                type="button"
+                onClick={handleUndoSnapshot}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100"
+                title={`${undoSnapshot.label} に戻します`}
               >
-                {FONT_OPTIONS.map((opt) => (
-                  <option key={opt.key} value={opt.key}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <WorkspaceFolderControl
-              doc={doc}
-              onLoadDocument={handleLoadFromWorkspace}
-              onWorkspaceExcelFiles={handleWorkspaceExcelFiles}
-              onToast={showToast}
-            />
-
-            <MasterDataControl
-              doc={doc}
-              master={masterData}
-              onUpdateMaster={setMasterData}
-              onApplyMaster={handleApplyMasterData}
-              onToast={showToast}
-            />
-
-            <button
-              type="button"
-              onClick={handleExportJson}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-            >
-              <Download className="h-3.5 w-3.5" />
-              JSON保存
-            </button>
-
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-            >
-              <Upload className="h-3.5 w-3.5" />
-              JSON読込
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="application/json,.json"
-              onChange={handleImportJson}
-              className="hidden"
-            />
-
-            <button
-              type="button"
-              onClick={handleResetSample}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50"
-              title="初期サンプルデータに戻す"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              サンプル復元
-            </button>
+                <Undo2 className="h-3.5 w-3.5" />
+                元に戻す
+              </button>
+            )}
 
             <button
               type="button"
@@ -453,17 +569,7 @@ export function App() {
               次週へ繰越
             </button>
 
-            {undoSnapshot && (
-              <button
-                type="button"
-                onClick={handleUndoSnapshot}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100"
-                title={`${undoSnapshot.label} に戻します`}
-              >
-                <Undo2 className="h-3.5 w-3.5" />
-                元に戻す (Undo)
-              </button>
-            )}
+            {renderAutoSaveBadge()}
 
             <button
               type="button"
@@ -474,6 +580,19 @@ export function App() {
               <Printer className="h-3.5 w-3.5" />
               印刷 / PDF保存
             </button>
+
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              title="作業フォルダ連動・Excelマスター・年度別JSON保管庫・全体設定を開く"
+            >
+              <FolderOpen className="h-3.5 w-3.5 text-indigo-600" />
+              データ・保管庫
+              {workspace.dirHandle && !workspace.needsReconnect && (
+                <span className="h-2 w-2 rounded-full bg-teal-500" />
+              )}
+            </button>
           </div>
         </header>
 
@@ -481,147 +600,181 @@ export function App() {
         <main className="flex min-h-0 flex-1 overflow-hidden">
           {/* Left Pane: Section-Based Editor */}
           <div className="flex w-[47%] min-w-[420px] max-w-[650px] flex-col border-r border-slate-300 bg-slate-100">
-            {/* Page Tabs */}
-            <nav className="grid grid-cols-4 border-b border-slate-300 bg-white">
+            {/* Refined 1-4 Page Tabs */}
+            <nav
+              aria-label="編集ページ切替"
+              className="grid grid-cols-4 gap-1 border-b border-slate-300 bg-slate-50 px-2 pt-2 pb-1.5"
+            >
               {PAGE_TABS.map((tab) => {
                 const isActive = activePage === tab.key
-                const isOver = Boolean(measurements[tab.key]?.isOverflowing)
+                const m = measurements[tab.key]
+                const isOver = Boolean(m?.isOverflowing)
+                const pct = m ? Math.round(m.occupancy * 100) : null
                 return (
                   <button
                     key={tab.key}
                     type="button"
-                    onClick={() => setActivePage(tab.key)}
-                    className={`relative flex cursor-pointer items-center justify-center gap-1 border-b-2 px-2 py-2.5 text-xs font-bold transition ${
+                    onClick={() => handleLeftTabClick(tab.key)}
+                    className={`relative flex cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 py-2 text-xs font-bold transition ${
                       isActive
-                        ? 'border-indigo-600 bg-indigo-50/60 text-indigo-700'
-                        : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                        ? 'bg-white text-indigo-700 shadow-2xs ring-1 ring-indigo-300'
+                        : 'text-slate-600 hover:bg-white/70 hover:text-slate-900'
                     }`}
                   >
+                    <span
+                      className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
+                        isActive
+                          ? 'bg-indigo-600 text-white'
+                          : 'bg-slate-200 text-slate-700'
+                      }`}
+                    >
+                      {tab.num}
+                    </span>
                     <span className="truncate">{tab.short}</span>
-                    {isOver && (
+                    {isOver ? (
                       <span
                         className="h-2 w-2 shrink-0 rounded-full bg-red-600"
-                        title="A5サイズから溢れています"
+                        title={`A5サイズから溢れています（${pct ?? ''}%）`}
                       />
-                    )}
+                    ) : null}
                   </button>
                 )
               })}
             </nav>
 
-            {/* Editor Body */}
-            <div className="flex-1 space-y-4 overflow-y-auto p-3.5">
-              <PageDensityControl
-                pageKey={activePage}
-                pageLabel={activeTabMeta.label}
-                density={doc.density[activePage]}
-                measurement={measurements[activePage]}
-                onChange={(next) => handleDensityChange(activePage, next)}
-                onAutoFit={() => handleAutoFit(activePage)}
-                leaderLineStyle={
-                  activePage === 'page1' ? doc.page1.leaderLineStyle : undefined
+            {/* Editor Body: keep all 4 pages mounted and toggle visibility via CSS */}
+            <div className="flex-1 overflow-y-auto p-3.5">
+              {/* Page 1 */}
+              <div
+                className={
+                  activePage === 'page1' ? 'block space-y-3.5' : 'hidden'
                 }
-                onLeaderLineStyleChange={
-                  activePage === 'page1'
-                    ? (style) =>
-                        setDoc((prev) => ({
-                          ...prev,
-                          page1: { ...prev.page1, leaderLineStyle: style },
-                        }))
-                    : undefined
-                }
-                longLabelScaleX={
-                  activePage === 'page1' ? doc.page1.longLabelScaleX : undefined
-                }
-                longLabelLetterSpacingEm={
-                  activePage === 'page1'
-                    ? doc.page1.longLabelLetterSpacingEm
-                    : undefined
-                }
-                onLongLabelChange={
-                  activePage === 'page1'
-                    ? (patch) =>
-                        setDoc((prev) => ({
-                          ...prev,
-                          page1: { ...prev.page1, ...patch },
-                        }))
-                    : undefined
-                }
-                offeringLongLabelScaleX={
-                  activePage === 'page3'
-                    ? doc.page3.offeringLongLabelScaleX
-                    : undefined
-                }
-                offeringLongLabelLetterSpacingEm={
-                  activePage === 'page3'
-                    ? doc.page3.offeringLongLabelLetterSpacingEm
-                    : undefined
-                }
-                onOfferingLongLabelChange={
-                  activePage === 'page3'
-                    ? (patch) =>
-                        setDoc((prev) => ({
-                          ...prev,
-                          page3: { ...prev.page3, ...patch },
-                        }))
-                    : undefined
-                }
-                serviceTitleStyle={
-                  activePage === 'page1'
-                    ? doc.page1.serviceTitleStyle
-                    : activePage === 'page4'
-                      ? doc.page4.serviceTitleStyle
-                      : undefined
-                }
-                onServiceTitleStyleChange={
-                  activePage === 'page1'
-                    ? (next) =>
-                        setDoc((prev) => ({
-                          ...prev,
-                          page1: { ...prev.page1, serviceTitleStyle: next },
-                        }))
-                    : activePage === 'page4'
-                      ? (next) =>
-                          setDoc((prev) => ({
-                            ...prev,
-                            page4: { ...prev.page4, serviceTitleStyle: next },
-                          }))
-                      : undefined
-                }
-                scriptureStyle={
-                  activePage === 'page1' ? doc.page1.scriptureStyle : undefined
-                }
-                onScriptureStyleChange={
-                  activePage === 'page1'
-                    ? (next) =>
-                        setDoc((prev) => ({
-                          ...prev,
-                          page1: { ...prev.page1, scriptureStyle: next },
-                        }))
-                    : undefined
-                }
-              />
+              >
+                <PageDensityControl
+                  pageKey="page1"
+                  pageLabel={PAGE_TABS[0].label}
+                  density={doc.density.page1}
+                  measurement={measurements.page1}
+                  onChange={(next) => handleDensityChange('page1', next)}
+                  onAutoFit={() => handleAutoFit('page1')}
+                  onLongLabelChange={(patch) =>
+                    setDoc((prev) => ({
+                      ...prev,
+                      page1: { ...prev.page1, ...patch },
+                    }))
+                  }
+                  onServiceTitleStyleReset={() =>
+                    setDoc((prev) => ({
+                      ...prev,
+                      page1: {
+                        ...prev.page1,
+                        serviceTitleStyle: cloneDefaultServiceTitleStyle(),
+                      },
+                    }))
+                  }
+                  onScriptureStyleReset={() =>
+                    setDoc((prev) => ({
+                      ...prev,
+                      page1: {
+                        ...prev.page1,
+                        scriptureStyle: cloneDefaultServiceTitleStyle(),
+                      },
+                    }))
+                  }
+                />
+                <Page1Editor
+                  doc={doc}
+                  onUpdateDoc={setDoc}
+                  onChangeDensity={(next) => handleDensityChange('page1', next)}
+                  highlightedSection={highlightedSection}
+                  expandRequest={expandRequest}
+                />
+              </div>
 
-              {activePage === 'page1' && (
-                <Page1Editor doc={doc} onUpdateDoc={setDoc} />
-              )}
-              {activePage === 'page2' && (
+              {/* Page 2 */}
+              <div
+                className={
+                  activePage === 'page2' ? 'block space-y-3.5' : 'hidden'
+                }
+              >
+                <PageDensityControl
+                  pageKey="page2"
+                  pageLabel={PAGE_TABS[1].label}
+                  density={doc.density.page2}
+                  measurement={measurements.page2}
+                  onChange={(next) => handleDensityChange('page2', next)}
+                  onAutoFit={() => handleAutoFit('page2')}
+                />
                 <Page2Editor
                   doc={doc}
                   onUpdateDoc={setDoc}
+                  onChangeDensity={(next) => handleDensityChange('page2', next)}
                   onBeforeBulkChange={handleBeforeBulkChange}
+                  highlightedSection={highlightedSection}
+                  expandRequest={expandRequest}
                 />
-              )}
-              {activePage === 'page3' && (
+              </div>
+
+              {/* Page 3 */}
+              <div
+                className={
+                  activePage === 'page3' ? 'block space-y-3.5' : 'hidden'
+                }
+              >
+                <PageDensityControl
+                  pageKey="page3"
+                  pageLabel={PAGE_TABS[2].label}
+                  density={doc.density.page3}
+                  measurement={measurements.page3}
+                  onChange={(next) => handleDensityChange('page3', next)}
+                  onAutoFit={() => handleAutoFit('page3')}
+                  onOfferingLongLabelChange={(patch) =>
+                    setDoc((prev) => ({
+                      ...prev,
+                      page3: { ...prev.page3, ...patch },
+                    }))
+                  }
+                />
                 <Page3Editor
                   doc={doc}
                   onUpdateDoc={setDoc}
-                  onJumpToPage2Notices={() => setActivePage('page2')}
+                  onChangeDensity={(next) => handleDensityChange('page3', next)}
+                  onJumpToPage2Notices={() => handleLeftTabClick('page2')}
+                  highlightedSection={highlightedSection}
                 />
-              )}
-              {activePage === 'page4' && (
-                <Page4Editor doc={doc} onUpdateDoc={setDoc} />
-              )}
+              </div>
+
+              {/* Page 4 */}
+              <div
+                className={
+                  activePage === 'page4' ? 'block space-y-3.5' : 'hidden'
+                }
+              >
+                <PageDensityControl
+                  pageKey="page4"
+                  pageLabel={PAGE_TABS[3].label}
+                  density={doc.density.page4}
+                  measurement={measurements.page4}
+                  onChange={(next) => handleDensityChange('page4', next)}
+                  onAutoFit={() => handleAutoFit('page4')}
+                  onServiceTitleStyleReset={() =>
+                    setDoc((prev) => ({
+                      ...prev,
+                      page4: {
+                        ...prev.page4,
+                        serviceTitleStyle: cloneDefaultServiceTitleStyle(),
+                      },
+                    }))
+                  }
+                />
+                <Page4Editor
+                  doc={doc}
+                  onUpdateDoc={setDoc}
+                  onChangeDensity={(next) => handleDensityChange('page4', next)}
+                  highlightedSection={highlightedSection}
+                  expandRequest={expandRequest}
+                />
+              </div>
             </div>
           </div>
 
@@ -631,8 +784,10 @@ export function App() {
               doc={doc}
               activePage={activePage}
               previewMode={previewMode}
+              tabScrollSeq={tabScrollSeq}
               onPreviewModeChange={setPreviewMode}
-              onSelectPage={setActivePage}
+              onSelectPage={handleLeftTabClick}
+              onSelectSection={handleSelectPreviewSection}
               measurements={measurements}
               onRegisterRefs={handleRegisterRefs}
               onMeasure={handleMeasure}
@@ -640,6 +795,24 @@ export function App() {
             />
           </div>
         </main>
+
+        {/* Management Drawer */}
+        <DataArchiveDrawer
+          open={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          doc={doc}
+          workspace={workspace}
+          masterData={masterData}
+          onUpdateMaster={setMasterData}
+          onApplyMaster={handleApplyMasterData}
+          onExportJson={handleExportJson}
+          onImportJson={handleImportJson}
+          onFontChange={(fontFamily: FontFamilyKey) =>
+            setDoc((prev) => ({ ...prev, fontFamily }))
+          }
+          onResetSample={handleResetSample}
+          onToast={showToast}
+        />
 
         {/* Toast Notification */}
         {toast && (

@@ -1,8 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type {
   BulletinDocument,
+  EditorSectionId,
   MeetingItem,
   NoticeItem,
+  PageKey,
 } from '../../types/bulletin'
 import {
   computeMeetingTimeScaleX,
@@ -16,6 +18,7 @@ import {
 
 interface Page2PreviewProps {
   doc: BulletinDocument
+  onSelectSection?: (page: PageKey, sectionId: EditorSectionId) => void
 }
 
 export function SectionBadge({ title }: { title: string }) {
@@ -164,7 +167,7 @@ export function NoticeList({ notices }: { notices: NoticeItem[] }) {
   )
 }
 
-export function Page2Preview({ doc }: Page2PreviewProps) {
+export function Page2Preview({ doc, onSelectSection }: Page2PreviewProps) {
   const { page2, notices } = doc
   const page2Notices = notices.filter((n) => n.page === 2)
   const personalNews = page2.personalNews ?? { enabled: false, items: [] }
@@ -177,15 +180,49 @@ export function Page2Preview({ doc }: Page2PreviewProps) {
     .filter((item) => item.displayText.trim().length > 0)
   const hasPersonalNews = Boolean(personalNews.enabled)
   const hasReports = page2.reports.trim().length > 0
+  const interactive = Boolean(onSelectSection)
+
+  const renderBadge = (label: string) =>
+    interactive ? (
+      <span className="preview-block-badge" aria-hidden="true">
+        {label}
+      </span>
+    ) : null
 
   return (
     <div className="flex flex-col text-neutral-900">
       {/* 集会予定（今週・次週） */}
       <div style={getBlockContainerStyle('meetings')}>
-        <SectionBadge title="【今週の集会と予定】" />
-        <MeetingTable items={page2.thisWeekMeetings} />
+        <div
+          className={interactive ? 'preview-interactive-block' : undefined}
+          title={interactive ? 'クリックして「今週の集会と予定」を編集' : undefined}
+          onClick={
+            onSelectSection
+              ? (e) => {
+                  e.stopPropagation()
+                  onSelectSection('page2', 'p2-this-week')
+                }
+              : undefined
+          }
+        >
+          {renderBadge('今週の集会')}
+          <SectionBadge title="【今週の集会と予定】" />
+          <MeetingTable items={page2.thisWeekMeetings} />
+        </div>
 
-        <div className="bulletin-chapter-gap">
+        <div
+          className={`bulletin-chapter-gap ${interactive ? 'preview-interactive-block' : ''}`}
+          title={interactive ? 'クリックして「次週以降の主な集会」を編集' : undefined}
+          onClick={
+            onSelectSection
+              ? (e) => {
+                  e.stopPropagation()
+                  onSelectSection('page2', 'p2-next-week')
+                }
+              : undefined
+          }
+        >
+          {renderBadge('次週以降の集会')}
           <SectionBadge title="【次週以降の主な集会】" />
           <MeetingTable items={page2.nextWeekMeetings} />
         </div>
@@ -195,7 +232,19 @@ export function Page2Preview({ doc }: Page2PreviewProps) {
       {(hasPersonalNews || hasReports) && (
         <div style={getBlockContainerStyle('personalAndReports')}>
           {hasPersonalNews && (
-            <div className="bulletin-chapter-gap">
+            <div
+              className={`bulletin-chapter-gap ${interactive ? 'preview-interactive-block' : ''}`}
+              title={interactive ? 'クリックして「個人消息」を編集' : undefined}
+              onClick={
+                onSelectSection
+                  ? (e) => {
+                      e.stopPropagation()
+                      onSelectSection('page2', 'p2-personal-news')
+                    }
+                  : undefined
+              }
+            >
+              {renderBadge('個人消息')}
               <SectionBadge title="【個 人 消 息】" />
               {normalizedPersonalNewsItems.length > 0 && (
                 <div
@@ -218,7 +267,19 @@ export function Page2Preview({ doc }: Page2PreviewProps) {
           )}
 
           {hasReports && (
-            <div className="bulletin-chapter-gap">
+            <div
+              className={`bulletin-chapter-gap ${interactive ? 'preview-interactive-block' : ''}`}
+              title={interactive ? 'クリックして「報告」を編集' : undefined}
+              onClick={
+                onSelectSection
+                  ? (e) => {
+                      e.stopPropagation()
+                      onSelectSection('page2', 'p2-reports')
+                    }
+                  : undefined
+              }
+            >
+              {renderBadge('報告')}
               <SectionBadge title="【報　告】" />
               <div className="bulletin-p-gap text-justify whitespace-pre-wrap">
                 {formatFigureSpaceText(page2.reports)}
@@ -231,9 +292,19 @@ export function Page2Preview({ doc }: Page2PreviewProps) {
       {/* お知らせ（前半） */}
       {page2Notices.length > 0 && (
         <div
-          className="bulletin-chapter-gap"
+          className={`bulletin-chapter-gap ${interactive ? 'preview-interactive-block' : ''}`}
           style={getBlockContainerStyle('notices')}
+          title={interactive ? 'クリックして「お知らせ（前半）」を編集' : undefined}
+          onClick={
+            onSelectSection
+              ? (e) => {
+                  e.stopPropagation()
+                  onSelectSection('page2', 'p2-notices')
+                }
+              : undefined
+          }
         >
+          {renderBadge('お知らせ')}
           <SectionBadge title="【お 知 ら せ】" />
           <div className="bulletin-p-gap">
             <NoticeList notices={page2Notices} />

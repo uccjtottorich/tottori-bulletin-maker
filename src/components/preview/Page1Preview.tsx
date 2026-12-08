@@ -2,7 +2,9 @@ import churchIllustration from '../../assets/church-illustration.jpg'
 import type {
   BulletinDocument,
   CustomItemPosition,
+  EditorSectionId,
   LeaderLineStyle,
+  PageKey,
 } from '../../types/bulletin'
 import {
   DEFAULT_SERVICE_TITLE_STYLE,
@@ -18,6 +20,7 @@ import {
 
 interface Page1PreviewProps {
   doc: BulletinDocument
+  onSelectSection?: (page: PageKey, sectionId: EditorSectionId) => void
 }
 
 interface RenderOrderRow {
@@ -87,10 +90,30 @@ function RoleCell({ role }: { role: string }) {
   return <JustifiedLabel text={trimmed} className="w-[3.5em]" />
 }
 
-export function Page1Preview({ doc }: Page1PreviewProps) {
+export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
   const { churchHeader, page1, issueNumber, date } = doc
   const { specialToggles, customItems } = page1
   const leaderStyle = page1.leaderLineStyle ?? 'none'
+  const interactive = Boolean(onSelectSection)
+
+  const selectProps = (sectionId: EditorSectionId, label: string) =>
+    onSelectSection
+      ? {
+          className: 'preview-interactive-block',
+          title: `クリックして「${label}」を編集`,
+          onClick: (e: React.MouseEvent) => {
+            e.stopPropagation()
+            onSelectSection('page1', sectionId)
+          },
+        }
+      : {}
+
+  const renderBadge = (label: string) =>
+    interactive ? (
+      <span className="preview-block-badge" aria-hidden="true">
+        {label}
+      </span>
+    ) : null
 
   const customAt = (pos: CustomItemPosition): RenderOrderRow[] =>
     customItems
@@ -300,11 +323,29 @@ export function Page1Preview({ doc }: Page1PreviewProps) {
       {/* Top Church Header + Issue Banner (matches sample_outer.png) */}
       <div className="flex items-end justify-between gap-2.5">
         {churchHeader.showIllustration ? (
-          <img
-            src={churchIllustration}
-            alt="教会イラスト"
-            className="h-[43mm] w-auto shrink-0 object-contain mix-blend-multiply contrast-[1.22] brightness-[1.03]"
-          />
+          interactive ? (
+            <div
+              className="preview-interactive-block shrink-0"
+              title="クリックして「教会ヘッダー」を編集"
+              onClick={(e) => {
+                e.stopPropagation()
+                onSelectSection?.('page1', 'p1-church-header')
+              }}
+            >
+              <img
+                src={churchIllustration}
+                alt="教会イラスト"
+                className="block h-[43mm] w-auto object-contain mix-blend-multiply contrast-[1.22] brightness-[1.03]"
+              />
+              {renderBadge('教会ヘッダー')}
+            </div>
+          ) : (
+            <img
+              src={churchIllustration}
+              alt="教会イラスト"
+              className="h-[43mm] w-auto shrink-0 object-contain mix-blend-multiply contrast-[1.22] brightness-[1.03]"
+            />
+          )
         ) : (
           <div className="h-[34mm]" />
         )}
@@ -313,20 +354,36 @@ export function Page1Preview({ doc }: Page1PreviewProps) {
           className="flex min-w-0 flex-1 flex-col justify-between self-stretch"
           style={getBlockContainerStyle('header')}
         >
-          <div className="w-full border-b-[0.75px] border-neutral-500 pb-0.5 text-right text-[0.94em] tracking-[0.06em]">
-            {formatFigureSpaceDate(formatJapaneseDate(date))}
+          <div
+            {...selectProps('p1-issue', '号数・日付・礼拝名')}
+          >
+            <div className="w-full border-b-[0.75px] border-neutral-500 pb-0.5 text-right text-[0.94em] tracking-[0.06em]">
+              {formatFigureSpaceDate(formatJapaneseDate(date))}
+            </div>
+
+            <div className="mt-1.5 flex w-full items-baseline justify-start gap-3 pl-[0.5em]">
+              <span className="bulletin-title-gyosho text-[2.25em] leading-none tracking-[0.42em]">
+                週報
+              </span>
+              <span className="text-[0.95em] tracking-[0.06em]">
+                No.{formatIssueNumber(issueNumber)}
+              </span>
+            </div>
+            {renderBadge('号数・日付')}
           </div>
 
-          <div className="mt-1.5 flex w-full items-baseline justify-start gap-3 pl-[0.5em]">
-            <span className="bulletin-title-gyosho text-[2.25em] leading-none tracking-[0.42em]">
-              週報
-            </span>
-            <span className="text-[0.95em] tracking-[0.06em]">
-              No.{formatIssueNumber(issueNumber)}
-            </span>
-          </div>
-
-          <div className="mt-1.5 text-right leading-[1.32]">
+          <div
+            className={`mt-1.5 text-right leading-[1.32] ${interactive ? 'preview-interactive-block' : ''}`}
+            title={interactive ? 'クリックして「教会ヘッダー」を編集' : undefined}
+            onClick={
+              onSelectSection
+                ? (e) => {
+                    e.stopPropagation()
+                    onSelectSection('page1', 'p1-church-header')
+                  }
+                : undefined
+            }
+          >
             <div className="whitespace-nowrap">
               <span className="text-[0.92em] tracking-[0.08em]">
                 {churchHeader.denomination}
@@ -344,13 +401,18 @@ export function Page1Preview({ doc }: Page1PreviewProps) {
             <div className="text-[0.80em]">
               Homepage {churchHeader.homepage}
             </div>
+            {renderBadge('教会ヘッダー')}
           </div>
         </div>
       </div>
 
       {/* Rounded Box: Order of Worship & Duty List */}
       <div className="bulletin-sec-gap rounded-[10px] border border-neutral-800 px-3 py-2">
-        <div style={getBlockContainerStyle('orderOfWorship')}>
+        <div
+          style={getBlockContainerStyle('orderOfWorship')}
+          {...selectProps('p1-order', '礼拝式順')}
+        >
+          {renderBadge('礼拝式順')}
           <div className="flex items-baseline justify-between pl-[4.2em]">
             <span className="bulletin-bold text-[1.24em] tracking-[0.26em]">
               礼拝式順
@@ -504,12 +566,22 @@ export function Page1Preview({ doc }: Page1PreviewProps) {
         <div className="my-2 border-t border-dashed border-neutral-600" />
 
         <div
-          className="flex flex-col"
+          className={`flex flex-col ${interactive ? 'preview-interactive-block' : ''}`}
           style={{
             ...getBlockContainerStyle('ministersAndNote'),
             gap: 'calc(var(--page-p-gap, 2.5pt) * 0.42)',
           }}
+          title={interactive ? 'クリックして「奉仕者欄」を編集' : undefined}
+          onClick={
+            onSelectSection
+              ? (e) => {
+                  e.stopPropagation()
+                  onSelectSection('page1', 'p1-ministers')
+                }
+              : undefined
+          }
         >
+          {renderBadge('奉仕者欄')}
           <div className="flex items-baseline">
             <JustifiedLabel text="説教" className="w-[3.4em] shrink-0" />
             <span>：{page1.preacher}</span>
@@ -538,9 +610,19 @@ export function Page1Preview({ doc }: Page1PreviewProps) {
       {/* Bottom Standing Note */}
       {page1.bottomNote.trim() && (
         <div
-          className="bulletin-p-gap px-0.5 whitespace-pre-wrap"
+          className={`bulletin-p-gap px-0.5 whitespace-pre-wrap ${interactive ? 'preview-interactive-block' : ''}`}
           style={getBlockContainerStyle('ministersAndNote')}
+          title={interactive ? 'クリックして「下部注記」を編集' : undefined}
+          onClick={
+            onSelectSection
+              ? (e) => {
+                  e.stopPropagation()
+                  onSelectSection('page1', 'p1-note')
+                }
+              : undefined
+          }
         >
+          {renderBadge('下部注記')}
           <div className="text-[0.91em]">{page1.bottomNote}</div>
         </div>
       )}

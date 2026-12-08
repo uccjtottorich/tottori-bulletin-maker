@@ -1,4 +1,8 @@
-import type { BulletinDocument } from '../../types/bulletin'
+import type {
+  BulletinDocument,
+  EditorSectionId,
+  PageKey,
+} from '../../types/bulletin'
 import {
   DEFAULT_SERVICE_TITLE_STYLE,
   getBlockContainerStyle,
@@ -13,10 +17,18 @@ import { JustifiedLabel } from './Page1Preview'
 
 interface Page4PreviewProps {
   doc: BulletinDocument
+  onSelectSection?: (page: PageKey, sectionId: EditorSectionId) => void
 }
 
-export function Page4Preview({ doc }: Page4PreviewProps) {
+export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
   const { page4 } = doc
+  const interactive = Boolean(onSelectSection)
+  const renderBadge = (label: string) =>
+    interactive ? (
+      <span className="preview-block-badge" aria-hidden="true">
+        {label}
+      </span>
+    ) : null
   const {
     nextWeek,
     sermonMemoHeading,
@@ -35,9 +47,19 @@ export function Page4Preview({ doc }: Page4PreviewProps) {
 
   const regularBox = (
     <div
-      className="rounded-none border border-neutral-800 px-2.5 py-1.5"
+      className={`rounded-none border border-neutral-800 px-2.5 py-1.5 ${interactive ? 'preview-interactive-block' : ''}`}
       style={getBlockContainerStyle('regularMeetings')}
+      title={interactive ? 'クリックして「定例集会」を編集' : undefined}
+      onClick={
+        onSelectSection
+          ? (e) => {
+              e.stopPropagation()
+              onSelectSection('page4', 'p4-regular-meetings')
+            }
+          : undefined
+      }
     >
+      {renderBadge('定例集会')}
       <div className="flex items-center gap-2.5">
         <div className="bulletin-bold flex shrink-0 flex-col items-center justify-center rounded-none border border-dashed border-neutral-700 px-1.5 py-1 text-[0.95em] leading-[1.18]">
           {regularMeetingsLabelStyle === 'vertical' ? (
@@ -81,9 +103,19 @@ export function Page4Preview({ doc }: Page4PreviewProps) {
 
       {/* 1. 次週礼拝予告ボックス（角丸の実線枠） */}
       <div
-        className="rounded-[10px] border border-neutral-800 bg-white px-3 py-2"
+        className={`rounded-[10px] border border-neutral-800 bg-white px-3 py-2 ${interactive ? 'preview-interactive-block' : ''}`}
         style={getBlockContainerStyle('nextWeek')}
+        title={interactive ? 'クリックして「次週礼拝予告」を編集' : undefined}
+        onClick={
+          onSelectSection
+            ? (e) => {
+                e.stopPropagation()
+                onSelectSection('page4', 'p4-next-week')
+              }
+            : undefined
+        }
       >
+        {renderBadge('次週礼拝予告')}
         <div className="bulletin-bold flex items-baseline justify-between gap-2">
           <span className="min-w-0 flex-1">
             <span
@@ -161,9 +193,19 @@ export function Page4Preview({ doc }: Page4PreviewProps) {
 
       {/* 2. 説教メモボックス（角丸の破線枠） */}
       <div
-        className="bulletin-sec-gap rounded-[10px] border border-dashed border-neutral-700 px-3 py-2"
+        className={`bulletin-sec-gap rounded-[10px] border border-dashed border-neutral-700 px-3 py-2 ${interactive ? 'preview-interactive-block' : ''}`}
         style={getBlockContainerStyle('sermonMemo')}
+        title={interactive ? 'クリックして「説教メモ」を編集' : undefined}
+        onClick={
+          onSelectSection
+            ? (e) => {
+                e.stopPropagation()
+                onSelectSection('page4', 'p4-sermon-memo')
+              }
+            : undefined
+        }
       >
+        {renderBadge('説教メモ')}
         <div className="bulletin-bold">{sermonMemoHeading}</div>
         <div
           className="mt-1 flex flex-col"
@@ -179,9 +221,19 @@ export function Page4Preview({ doc }: Page4PreviewProps) {
 
       {/* 3. 礼拝のために・信仰生活のためにボックス（角丸の実線枠） */}
       <div
-        className="bulletin-sec-gap rounded-[10px] border border-neutral-800 px-3 py-2"
+        className={`bulletin-sec-gap rounded-[10px] border border-neutral-800 px-3 py-2 ${interactive ? 'preview-interactive-block' : ''}`}
         style={getBlockContainerStyle('worshipGuide')}
+        title={interactive ? 'クリックして「礼拝・信仰案内」を編集' : undefined}
+        onClick={
+          onSelectSection
+            ? (e) => {
+                e.stopPropagation()
+                onSelectSection('page4', 'p4-worship-guide')
+              }
+            : undefined
+        }
       >
+        {renderBadge('礼拝・信仰案内')}
         <div className="text-[0.94em]">
           <div className="bulletin-bold">【礼拝のために】</div>
           <div

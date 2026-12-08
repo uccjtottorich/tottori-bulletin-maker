@@ -1,18 +1,39 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import type {
   BulletinDocument,
   CustomItemPosition,
   CustomWorshipItem,
+  EditorSectionId,
   Page1Data,
+  PageDensitySettings,
   SpecialOrderToggles,
 } from '../../types/bulletin'
-import { PlainInput, PlainTextarea } from '../PlainInputs'
+import {
+  DEFAULT_LONG_LABEL_LETTER_SPACING_EM,
+  DEFAULT_LONG_LABEL_SCALE_X,
+  DEFAULT_SERVICE_TITLE_STYLE,
+  isBlockOverrideModified,
+  isServiceTitleStyleModified,
+  LONG_LABEL_BOUNDS,
+} from '../../utils/autoFit'
 import { formatWorshipNumerals } from '../../utils/textSanitize'
+import { PlainInput, PlainTextarea } from '../PlainInputs'
+import {
+  BlockOffsetsEditor,
+  CardTuningToggleButton,
+  CollapsibleTuningDrawer,
+  LeaderLineStyleEditor,
+  LongLabelStyleEditor,
+  ServiceTitleStyleEditor,
+} from './CardTuningPanel'
 
 interface Page1EditorProps {
   doc: BulletinDocument
   onUpdateDoc: (updater: (prev: BulletinDocument) => BulletinDocument) => void
+  onChangeDensity: (next: PageDensitySettings) => void
+  highlightedSection?: EditorSectionId | null
+  expandRequest?: { sectionId: EditorSectionId; seq: number } | null
 }
 
 const SPECIAL_TOGGLE_META: Array<{
@@ -35,10 +56,29 @@ const POSITION_LABELS: Record<CustomItemPosition, string> = {
   afterOffering: '感謝祈祷の後',
 }
 
-export function Page1Editor({ doc, onUpdateDoc }: Page1EditorProps) {
+export function Page1Editor({
+  doc,
+  onUpdateDoc,
+  onChangeDensity,
+  highlightedSection,
+  expandRequest,
+}: Page1EditorProps) {
   const [headerOpen, setHeaderOpen] = useState(false)
   const [noteOpen, setNoteOpen] = useState(false)
+
+  const [issueTuningOpen, setIssueTuningOpen] = useState(false)
+  const [orderTuningOpen, setOrderTuningOpen] = useState(false)
+  const [ministersTuningOpen, setMinistersTuningOpen] = useState(false)
+  const [headerTuningOpen, setHeaderTuningOpen] = useState(false)
+
+  useEffect(() => {
+    if (!expandRequest) return
+    if (expandRequest.sectionId === 'p1-church-header') setHeaderOpen(true)
+    if (expandRequest.sectionId === 'p1-note') setNoteOpen(true)
+  }, [expandRequest])
+
   const { page1, churchHeader } = doc
+  const density = doc.density.page1
 
   const updatePage1 = <K extends keyof Page1Data>(
     key: K,
@@ -97,13 +137,42 @@ export function Page1Editor({ doc, onUpdateDoc }: Page1EditorProps) {
     )
   }
 
+  const serviceTitleStyle = page1.serviceTitleStyle ?? DEFAULT_SERVICE_TITLE_STYLE
+  const scriptureStyle = page1.scriptureStyle ?? DEFAULT_SERVICE_TITLE_STYLE
+  const longLabelScaleX = page1.longLabelScaleX ?? DEFAULT_LONG_LABEL_SCALE_X
+  const longLabelLetterSpacingEm =
+    page1.longLabelLetterSpacingEm ?? DEFAULT_LONG_LABEL_LETTER_SPACING_EM
+
+  const isOrderModified =
+    isBlockOverrideModified(density.blockOverrides?.orderOfWorship) ||
+    longLabelScaleX !== DEFAULT_LONG_LABEL_SCALE_X ||
+    Math.abs(longLabelLetterSpacingEm - DEFAULT_LONG_LABEL_LETTER_SPACING_EM) >
+      1e-6 ||
+    (page1.leaderLineStyle ?? 'none') !== 'none' ||
+    isServiceTitleStyleModified(scriptureStyle)
+
+  const highlightClass = (id: EditorSectionId) =>
+    highlightedSection === id ? 'editor-section-highlight' : ''
+
   return (
     <div className="space-y-4">
       {/* 号数・日付・基本情報 */}
-      <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
-        <h3 className="mb-3 text-sm font-bold text-slate-800">
-          号数・日付・礼拝名
-        </h3>
+      <section
+        id="editor-section-p1-issue"
+        data-editor-section="p1-issue"
+        className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${highlightClass('p1-issue')}`}
+      >
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-slate-800">
+            号数・日付・礼拝名
+          </h3>
+          <CardTuningToggleButton
+            open={issueTuningOpen}
+            onToggle={() => setIssueTuningOpen((v) => !v)}
+            isModified={isServiceTitleStyleModified(serviceTitleStyle)}
+            label="主日・節気名の横幅・字間・文字サイズを微調整"
+          />
+        </div>
         <div className="grid grid-cols-3 gap-3">
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-600">
@@ -156,6 +225,14 @@ export function Page1Editor({ doc, onUpdateDoc }: Page1EditorProps) {
             placeholder="例: 降誕前節第3主日礼拝"
           />
         </div>
+
+        <CollapsibleTuningDrawer open={issueTuningOpen}>
+          <ServiceTitleStyleEditor
+            title="主日・節気名の調整（礼拝式順下）"
+            style={serviceTitleStyle}
+            onChange={(next) => updatePage1('serviceTitleStyle', next)}
+          />
+        </CollapsibleTuningDrawer>
       </section>
 
       {/* 特別項目トグル */}
@@ -306,39 +383,102 @@ export function Page1Editor({ doc, onUpdateDoc }: Page1EditorProps) {
       </section>
 
       {/* 礼拝式順項目 */}
-      <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
+      <section
+        id="editor-section-p1-order"
+        data-editor-section="p1-order"
+        className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${highlightClass('p1-order')}`}
+      >
         <div className="mb-3 flex items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-slate-800">礼拝式順</h3>
-          <button
-            type="button"
-            onClick={() =>
-              onUpdateDoc((prev) => ({
-                ...prev,
-                page1: {
-                  ...prev.page1,
-                  startTime: formatWorshipNumerals(prev.page1.startTime),
-                  serviceTitle: formatWorshipNumerals(prev.page1.serviceTitle),
-                  callToWorship: formatWorshipNumerals(prev.page1.callToWorship),
-                  openingHymn: formatWorshipNumerals(prev.page1.openingHymn),
-                  lordsPrayer: formatWorshipNumerals(prev.page1.lordsPrayer),
-                  responsivePsalm: formatWorshipNumerals(
-                    prev.page1.responsivePsalm,
-                  ),
-                  apostlesCreed: formatWorshipNumerals(prev.page1.apostlesCreed),
-                  scripture: formatWorshipNumerals(prev.page1.scripture),
-                  sermonHymn: formatWorshipNumerals(prev.page1.sermonHymn),
-                  sermonTitle: formatWorshipNumerals(prev.page1.sermonTitle),
-                  responseHymn: formatWorshipNumerals(prev.page1.responseHymn),
-                  sendingHymn: formatWorshipNumerals(prev.page1.sendingHymn),
-                },
-              }))
-            }
-            title="数字を全角（p.XX のみ半角）に整形"
-            className="cursor-pointer rounded-md border border-slate-300 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100"
-          >
-            数字表記を整える
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() =>
+                onUpdateDoc((prev) => ({
+                  ...prev,
+                  page1: {
+                    ...prev.page1,
+                    startTime: formatWorshipNumerals(prev.page1.startTime),
+                    serviceTitle: formatWorshipNumerals(
+                      prev.page1.serviceTitle,
+                    ),
+                    callToWorship: formatWorshipNumerals(
+                      prev.page1.callToWorship,
+                    ),
+                    openingHymn: formatWorshipNumerals(prev.page1.openingHymn),
+                    lordsPrayer: formatWorshipNumerals(prev.page1.lordsPrayer),
+                    responsivePsalm: formatWorshipNumerals(
+                      prev.page1.responsivePsalm,
+                    ),
+                    apostlesCreed: formatWorshipNumerals(
+                      prev.page1.apostlesCreed,
+                    ),
+                    scripture: formatWorshipNumerals(prev.page1.scripture),
+                    sermonHymn: formatWorshipNumerals(prev.page1.sermonHymn),
+                    sermonTitle: formatWorshipNumerals(prev.page1.sermonTitle),
+                    responseHymn: formatWorshipNumerals(
+                      prev.page1.responseHymn,
+                    ),
+                    sendingHymn: formatWorshipNumerals(prev.page1.sendingHymn),
+                  },
+                }))
+              }
+              title="数字を全角（p.XX のみ半角）に整形"
+              className="cursor-pointer rounded-md border border-slate-300 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100"
+            >
+              数字表記を整える
+            </button>
+            <CardTuningToggleButton
+              open={orderTuningOpen}
+              onToggle={() => setOrderTuningOpen((v) => !v)}
+              isModified={isOrderModified}
+              label="礼拝式順の間隔・5文字以上ラベル・聖書欄・リーダー線を微調整"
+            />
+          </div>
         </div>
+
+        <CollapsibleTuningDrawer open={orderTuningOpen}>
+          <div className="mb-3 space-y-2">
+            <BlockOffsetsEditor
+              title="礼拝式順ブロックの調整（基準値からの差）"
+              density={density}
+              blockKey="orderOfWorship"
+              onChangeDensity={onChangeDensity}
+            />
+            <LongLabelStyleEditor
+              title="5文字以上の式順ラベル調整（誕生者祝福 等）"
+              scaleX={longLabelScaleX}
+              letterSpacingEm={longLabelLetterSpacingEm}
+              defaultScaleX={DEFAULT_LONG_LABEL_SCALE_X}
+              defaultLetterSpacingEm={DEFAULT_LONG_LABEL_LETTER_SPACING_EM}
+              bounds={LONG_LABEL_BOUNDS}
+              onChange={(patch) =>
+                onUpdateDoc((prev) => ({
+                  ...prev,
+                  page1: {
+                    ...prev.page1,
+                    ...(patch.scaleX !== undefined
+                      ? { longLabelScaleX: patch.scaleX }
+                      : {}),
+                    ...(patch.letterSpacingEm !== undefined
+                      ? { longLabelLetterSpacingEm: patch.letterSpacingEm }
+                      : {}),
+                  },
+                }))
+              }
+            />
+            <LeaderLineStyleEditor
+              style={page1.leaderLineStyle ?? 'none'}
+              onChange={(style) => updatePage1('leaderLineStyle', style)}
+            />
+            <ServiceTitleStyleEditor
+              title="礼拝式順『聖書』欄の調整（長い新約聖書名等）"
+              style={scriptureStyle}
+              onChange={(next) => updatePage1('scriptureStyle', next)}
+            />
+          </div>
+        </CollapsibleTuningDrawer>
+
         <div className="space-y-2.5">
           <WorshipFieldRow
             label="招詞"
@@ -424,8 +564,22 @@ export function Page1Editor({ doc, onUpdateDoc }: Page1EditorProps) {
       </section>
 
       {/* 奉仕者欄 */}
-      <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
-        <h3 className="mb-3 text-sm font-bold text-slate-800">奉仕者欄</h3>
+      <section
+        id="editor-section-p1-ministers"
+        data-editor-section="p1-ministers"
+        className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${highlightClass('p1-ministers')}`}
+      >
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-slate-800">奉仕者欄</h3>
+          <CardTuningToggleButton
+            open={ministersTuningOpen}
+            onToggle={() => setMinistersTuningOpen((v) => !v)}
+            isModified={isBlockOverrideModified(
+              density.blockOverrides?.ministersAndNote,
+            )}
+            label="奉仕者欄・下部注記の文字サイズ・行間・間隔を微調整"
+          />
+        </div>
         <div className="space-y-2.5">
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-600">
@@ -480,22 +634,56 @@ export function Page1Editor({ doc, onUpdateDoc }: Page1EditorProps) {
             />
           </div>
         </div>
+
+        <CollapsibleTuningDrawer open={ministersTuningOpen}>
+          <BlockOffsetsEditor
+            title="奉仕者欄・注記の調整（基準値からの差）"
+            density={density}
+            blockKey="ministersAndNote"
+            onChangeDensity={onChangeDensity}
+          />
+        </CollapsibleTuningDrawer>
       </section>
 
       {/* 教会ヘッダー（折りたたみ） */}
-      <section className="rounded-lg border border-slate-200 bg-white shadow-2xs">
-        <button
-          type="button"
-          onClick={() => setHeaderOpen((v) => !v)}
-          className="flex w-full cursor-pointer items-center justify-between px-3.5 py-2.5 text-left text-xs font-bold text-slate-700 hover:bg-slate-50"
-        >
-          <span>教会ヘッダー設定（固定情報・イラスト）</span>
-          {headerOpen ? (
-            <ChevronDown className="h-4 w-4" />
-          ) : (
-            <ChevronRight className="h-4 w-4" />
-          )}
-        </button>
+      <section
+        id="editor-section-p1-church-header"
+        data-editor-section="p1-church-header"
+        className={`rounded-lg border border-slate-200 bg-white shadow-2xs ${highlightClass('p1-church-header')}`}
+      >
+        <div className="flex items-center justify-between gap-2 px-3.5 py-2">
+          <button
+            type="button"
+            onClick={() => setHeaderOpen((v) => !v)}
+            className="flex flex-1 cursor-pointer items-center gap-1.5 py-0.5 text-left text-xs font-bold text-slate-700 hover:text-indigo-700"
+          >
+            {headerOpen ? (
+              <ChevronDown className="h-4 w-4 shrink-0" />
+            ) : (
+              <ChevronRight className="h-4 w-4 shrink-0" />
+            )}
+            <span>教会ヘッダー設定（固定情報・イラスト）</span>
+          </button>
+          <CardTuningToggleButton
+            open={headerTuningOpen}
+            onToggle={() => setHeaderTuningOpen((v) => !v)}
+            isModified={isBlockOverrideModified(density.blockOverrides?.header)}
+            label="教会ヘッダーの文字サイズ・行間・間隔を微調整"
+            compact
+          />
+        </div>
+        {headerTuningOpen && (
+          <div className="border-t border-slate-200 px-3.5 pb-3">
+            <CollapsibleTuningDrawer open={headerTuningOpen}>
+              <BlockOffsetsEditor
+                title="教会ヘッダーの調整（基準値からの差）"
+                density={density}
+                blockKey="header"
+                onChangeDensity={onChangeDensity}
+              />
+            </CollapsibleTuningDrawer>
+          </div>
+        )}
         {headerOpen && (
           <div className="space-y-2.5 border-t border-slate-200 p-3.5">
             <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
@@ -624,7 +812,11 @@ export function Page1Editor({ doc, onUpdateDoc }: Page1EditorProps) {
       </section>
 
       {/* 下部注記（折りたたみ） */}
-      <section className="rounded-lg border border-slate-200 bg-white shadow-2xs">
+      <section
+        id="editor-section-p1-note"
+        data-editor-section="p1-note"
+        className={`rounded-lg border border-slate-200 bg-white shadow-2xs ${highlightClass('p1-note')}`}
+      >
         <button
           type="button"
           onClick={() => setNoteOpen((v) => !v)}

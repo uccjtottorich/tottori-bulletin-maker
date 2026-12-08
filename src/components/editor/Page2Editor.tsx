@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import {
   ArrowDown,
   ArrowDownToLine,
@@ -10,17 +10,28 @@ import {
 } from 'lucide-react'
 import type {
   BulletinDocument,
+  EditorSectionId,
   MeetingItem,
   NoticeBullet,
   NoticeItem,
+  PageDensitySettings,
   PersonalNewsSection,
 } from '../../types/bulletin'
+import { isBlockOverrideModified } from '../../utils/autoFit'
 import { PlainInput, PlainTextarea } from '../PlainInputs'
+import {
+  BlockOffsetsEditor,
+  CardTuningToggleButton,
+  CollapsibleTuningDrawer,
+} from './CardTuningPanel'
 
 interface Page2EditorProps {
   doc: BulletinDocument
   onUpdateDoc: (updater: (prev: BulletinDocument) => BulletinDocument) => void
+  onChangeDensity: (next: PageDensitySettings) => void
   onBeforeBulkChange?: (undoLabel: string, toastMessage?: string) => void
+  highlightedSection?: EditorSectionId | null
+  expandRequest?: { sectionId: EditorSectionId; seq: number } | null
 }
 
 const TAG_PRESETS = [
@@ -40,14 +51,30 @@ const TAG_PRESETS = [
 export function Page2Editor({
   doc,
   onUpdateDoc,
+  onChangeDensity,
   onBeforeBulkChange,
+  highlightedSection,
+  expandRequest,
 }: Page2EditorProps) {
   const [optionalOpen, setOptionalOpen] = useState(
     Boolean(doc.page2.reports.trim()),
   )
   const [reflectOpen, setReflectOpen] = useState(false)
   const [clearNextAfterReflect, setClearNextAfterReflect] = useState(true)
+
+  const [meetingsTuningOpen, setMeetingsTuningOpen] = useState(false)
+  const [personalTuningOpen, setPersonalTuningOpen] = useState(false)
+  const [noticesTuningOpen, setNoticesTuningOpen] = useState(false)
+
+  useEffect(() => {
+    if (!expandRequest) return
+    if (expandRequest.sectionId === 'p2-reports') {
+      setOptionalOpen(true)
+    }
+  }, [expandRequest])
+
   const { page2, notices } = doc
+  const density = doc.density.page2
   const personalNews: PersonalNewsSection = page2.personalNews ?? {
     enabled: false,
     items: [],
@@ -155,23 +182,50 @@ export function Page2Editor({
     updateNotices(copy)
   }
 
+  const highlightClass = (id: EditorSectionId) =>
+    highlightedSection === id ? 'editor-section-highlight' : ''
+
   return (
     <div className="space-y-4">
       <MeetingListSection
+        sectionId="p2-this-week"
+        highlighted={highlightedSection === 'p2-this-week'}
         title="【今週の集会と予定】"
         items={page2.thisWeekMeetings}
         onChange={(next) => updateMeetingList('thisWeekMeetings', next)}
         headerActions={
-          <button
-            type="button"
-            disabled={page2.nextWeekMeetings.length === 0}
-            onClick={() => setReflectOpen((v) => !v)}
-            title="「次週以降の主な集会」の内容を今週の予定へ一括反映します"
-            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <ArrowDownToLine className="h-3.5 w-3.5" />
-            次週の予定を今週へ反映
-          </button>
+          <>
+            <button
+              type="button"
+              disabled={page2.nextWeekMeetings.length === 0}
+              onClick={() => setReflectOpen((v) => !v)}
+              title="「次週以降の主な集会」の内容を今週の予定へ一括反映します"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ArrowDownToLine className="h-3.5 w-3.5" />
+              次週の予定を今週へ反映
+            </button>
+            <CardTuningToggleButton
+              open={meetingsTuningOpen}
+              onToggle={() => setMeetingsTuningOpen((v) => !v)}
+              isModified={isBlockOverrideModified(
+                density.blockOverrides?.meetings,
+              )}
+              label="集会予定（今週・次週）の文字サイズ・行間・間隔を微調整"
+            />
+          </>
+        }
+        tuningDrawer={
+          <CollapsibleTuningDrawer open={meetingsTuningOpen}>
+            <div className="mb-3">
+              <BlockOffsetsEditor
+                title="集会予定（今週・次週）の調整（基準値からの差）"
+                density={density}
+                blockKey="meetings"
+                onChangeDensity={onChangeDensity}
+              />
+            </div>
+          </CollapsibleTuningDrawer>
         }
         topBanner={
           reflectOpen &&
@@ -223,6 +277,8 @@ export function Page2Editor({
       />
 
       <MeetingListSection
+        sectionId="p2-next-week"
+        highlighted={highlightedSection === 'p2-next-week'}
         title="【次週以降の主な集会】"
         items={page2.nextWeekMeetings}
         onChange={(next) => updateMeetingList('nextWeekMeetings', next)}
@@ -241,7 +297,11 @@ export function Page2Editor({
           </button>
         </div>
       ) : (
-        <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
+        <section
+          id="editor-section-p2-personal-news"
+          data-editor-section="p2-personal-news"
+          className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${highlightClass('p2-personal-news')}`}
+        >
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-bold text-slate-800">【個人消息】</h3>
@@ -266,8 +326,28 @@ export function Page2Editor({
                 <Trash2 className="h-3.5 w-3.5" />
                 セクション削除
               </button>
+              <CardTuningToggleButton
+                open={personalTuningOpen}
+                onToggle={() => setPersonalTuningOpen((v) => !v)}
+                isModified={isBlockOverrideModified(
+                  density.blockOverrides?.personalAndReports,
+                )}
+                label="個人消息・報告の文字サイズ・行間・間隔を微調整"
+                compact
+              />
             </div>
           </div>
+
+          <CollapsibleTuningDrawer open={personalTuningOpen}>
+            <div className="mb-3">
+              <BlockOffsetsEditor
+                title="個人消息・報告の調整（基準値からの差）"
+                density={density}
+                blockKey="personalAndReports"
+                onChangeDensity={onChangeDensity}
+              />
+            </div>
+          </CollapsibleTuningDrawer>
 
           {personalNews.items.length === 0 ? (
             <p className="text-xs text-slate-400">
@@ -333,19 +413,48 @@ export function Page2Editor({
       )}
 
       {/* 報告（任意・空欄時非表示） */}
-      <section className="rounded-lg border border-slate-200 bg-white shadow-2xs">
-        <button
-          type="button"
-          onClick={() => setOptionalOpen((v) => !v)}
-          className="flex w-full cursor-pointer items-center justify-between px-3.5 py-2.5 text-left text-xs font-bold text-slate-700 hover:bg-slate-50"
-        >
-          <span>【報告】（空欄時は自動非表示）</span>
-          {optionalOpen ? (
-            <ChevronDown className="h-4 w-4" />
-          ) : (
-            <ChevronRight className="h-4 w-4" />
+      <section
+        id="editor-section-p2-reports"
+        data-editor-section="p2-reports"
+        className={`rounded-lg border border-slate-200 bg-white shadow-2xs ${highlightClass('p2-reports')}`}
+      >
+        <div className="flex items-center justify-between gap-2 px-3.5 py-2">
+          <button
+            type="button"
+            onClick={() => setOptionalOpen((v) => !v)}
+            className="flex flex-1 cursor-pointer items-center gap-1.5 py-0.5 text-left text-xs font-bold text-slate-700 hover:text-indigo-700"
+          >
+            {optionalOpen ? (
+              <ChevronDown className="h-4 w-4 shrink-0" />
+            ) : (
+              <ChevronRight className="h-4 w-4 shrink-0" />
+            )}
+            <span>【報告】（空欄時は自動非表示）</span>
+          </button>
+          {!personalNews.enabled && (
+            <CardTuningToggleButton
+              open={personalTuningOpen}
+              onToggle={() => setPersonalTuningOpen((v) => !v)}
+              isModified={isBlockOverrideModified(
+                density.blockOverrides?.personalAndReports,
+              )}
+              label="個人消息・報告の文字サイズ・行間・間隔を微調整"
+              compact
+            />
           )}
-        </button>
+        </div>
+        {!personalNews.enabled && personalTuningOpen && (
+          <div className="border-t border-slate-200 px-3.5 pb-3">
+            <CollapsibleTuningDrawer open={personalTuningOpen}>
+              <BlockOffsetsEditor
+                title="個人消息・報告の調整（基準値からの差）"
+                density={density}
+                blockKey="personalAndReports"
+                onChangeDensity={onChangeDensity}
+              />
+            </CollapsibleTuningDrawer>
+          </div>
+        )}
         {optionalOpen && (
           <div className="space-y-3 border-t border-slate-200 p-3.5">
             <div>
@@ -369,8 +478,12 @@ export function Page2Editor({
       </section>
 
       {/* お知らせカード管理（2面・3面共通管理） */}
-      <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
-        <div className="mb-3 flex items-center justify-between">
+      <section
+        id="editor-section-p2-notices"
+        data-editor-section="p2-notices"
+        className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${highlightClass('p2-notices')}`}
+      >
+        <div className="mb-3 flex items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-bold text-slate-800">
               【お知らせ】（2面・3面配置切替）
@@ -379,15 +492,36 @@ export function Page2Editor({
               2面から溢れる項目は「3面」ボタンで後半ページへ移動できます
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => addNotice(2)}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            追加
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => addNotice(2)}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              追加
+            </button>
+            <CardTuningToggleButton
+              open={noticesTuningOpen}
+              onToggle={() => setNoticesTuningOpen((v) => !v)}
+              isModified={isBlockOverrideModified(
+                density.blockOverrides?.notices,
+              )}
+              label="2面お知らせの文字サイズ・行間・間隔を微調整"
+            />
+          </div>
         </div>
+
+        <CollapsibleTuningDrawer open={noticesTuningOpen}>
+          <div className="mb-3">
+            <BlockOffsetsEditor
+              title="2面お知らせの調整（基準値からの差）"
+              density={density}
+              blockKey="notices"
+              onChangeDensity={onChangeDensity}
+            />
+          </div>
+        </CollapsibleTuningDrawer>
 
         <div className="space-y-3">
           {notices.map((notice, idx) => (
@@ -595,16 +729,22 @@ export function Page2Editor({
 }
 
 function MeetingListSection({
+  sectionId,
+  highlighted,
   title,
   items,
   onChange,
   headerActions,
+  tuningDrawer,
   topBanner,
 }: {
+  sectionId: EditorSectionId
+  highlighted: boolean
   title: string
   items: MeetingItem[]
   onChange: (next: MeetingItem[]) => void
   headerActions?: React.ReactNode
+  tuningDrawer?: React.ReactNode
   topBanner?: React.ReactNode
 }) {
   const addItem = () => {
@@ -630,7 +770,13 @@ function MeetingListSection({
   }
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
+    <section
+      id={`editor-section-${sectionId}`}
+      data-editor-section={sectionId}
+      className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${
+        highlighted ? 'editor-section-highlight' : ''
+      }`}
+    >
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-bold text-slate-800">{title}</h3>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -646,6 +792,7 @@ function MeetingListSection({
         </div>
       </div>
 
+      {tuningDrawer}
       {topBanner}
 
       <div className="space-y-1.5">
