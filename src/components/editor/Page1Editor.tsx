@@ -1024,43 +1024,227 @@ export function Page1Editor({
               <ChevronRight className="h-4 w-4 shrink-0" />
             )}
             <span>教会ヘッダー設定（固定情報・イラスト）</span>
-            {isHeaderLayoutModified && (
-              <span
-                data-testid="church-header-layout-modified-dot"
-                className="h-2 w-2 shrink-0 rounded-full bg-indigo-600"
-                title="サイズ・位置を既定値から変更中"
-              />
-            )}
           </button>
           <CardTuningToggleButton
             open={headerTuningOpen}
             onToggle={() => setHeaderTuningOpen((v) => !v)}
-            isModified={isBlockLayoutModified(
-              'page1',
-              'header',
-              density,
-              customDefaults,
-            )}
-            label="教会ヘッダーの文字サイズ・行間・間隔を微調整"
+            isModified={
+              isBlockLayoutModified(
+                'page1',
+                'header',
+                density,
+                customDefaults,
+              ) || isHeaderLayoutModified
+            }
+            label="教会ヘッダーの文字サイズ・行間・サイズ・位置を微調整"
             compact
           />
         </div>
         {headerTuningOpen && (
           <div className="border-t border-slate-200 px-3.5 pb-3">
             <CollapsibleTuningDrawer open={headerTuningOpen}>
-              <BlockOffsetsEditor
-                title="教会ヘッダーの調整（基準値からの差）"
-                pageKey="page1"
-                density={density}
-                blockKey="header"
-                customDefaults={customDefaults}
-                onChangeDensity={onChangeDensity}
-                onSaveDefault={
-                  onSaveBlockDefault
-                    ? (layout) => onSaveBlockDefault('page1', 'header', layout)
-                    : undefined
-                }
-              />
+              <div className="space-y-2">
+                <BlockOffsetsEditor
+                  title="教会ヘッダーの調整（基準値からの差）"
+                  pageKey="page1"
+                  density={density}
+                  blockKey="header"
+                  customDefaults={customDefaults}
+                  onChangeDensity={onChangeDensity}
+                  onSaveDefault={
+                    onSaveBlockDefault
+                      ? (layout) =>
+                          onSaveBlockDefault('page1', 'header', layout)
+                      : undefined
+                  }
+                />
+                <div className="space-y-2.5 rounded-md border border-slate-200 bg-slate-50/70 p-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-slate-700">
+                      サイズ・位置の独立調整
+                    </span>
+                    <button
+                      type="button"
+                      disabled={!isHeaderLayoutModified}
+                      onClick={() =>
+                        onUpdateDoc((prev) => ({
+                          ...prev,
+                          churchHeader: {
+                            ...prev.churchHeader,
+                            layout: cloneDefaultChurchHeaderLayout(),
+                          },
+                        }))
+                      }
+                      className="inline-flex cursor-pointer items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <RotateCcw className="h-2.5 w-2.5" />
+                      既定値に戻す
+                    </button>
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="text-[11px] font-semibold text-slate-700">
+                      教会イラスト
+                    </div>
+                    <HeaderSliderRow
+                      label="サイズ"
+                      ariaLabel="教会イラストのサイズ"
+                      value={headerLayout.illustration.scale}
+                      min={HEADER_LAYOUT_BOUNDS.illustration.scale.min}
+                      max={HEADER_LAYOUT_BOUNDS.illustration.scale.max}
+                      step={HEADER_LAYOUT_BOUNDS.illustration.scale.step}
+                      displayValue={`${headerLayout.illustration.scale}%`}
+                      onChange={(v) =>
+                        updateHeaderLayout('illustration', { scale: v })
+                      }
+                    />
+                    <HeaderSliderRow
+                      label="X軸(左右)"
+                      ariaLabel="教会イラストのX軸位置"
+                      value={headerLayout.illustration.offsetX}
+                      min={HEADER_LAYOUT_BOUNDS.illustration.offsetX.min}
+                      max={HEADER_LAYOUT_BOUNDS.illustration.offsetX.max}
+                      step={HEADER_LAYOUT_BOUNDS.illustration.offsetX.step}
+                      displayValue={`${headerLayout.illustration.offsetX > 0 ? '+' : ''}${headerLayout.illustration.offsetX.toFixed(1)}mm`}
+                      onChange={(v) =>
+                        updateHeaderLayout('illustration', { offsetX: v })
+                      }
+                    />
+                    <HeaderSliderRow
+                      label="Y軸(上下)"
+                      ariaLabel="教会イラストのY軸位置"
+                      value={headerLayout.illustration.offsetY}
+                      min={HEADER_LAYOUT_BOUNDS.illustration.offsetY.min}
+                      max={HEADER_LAYOUT_BOUNDS.illustration.offsetY.max}
+                      step={HEADER_LAYOUT_BOUNDS.illustration.offsetY.step}
+                      displayValue={`${headerLayout.illustration.offsetY > 0 ? '+' : ''}${headerLayout.illustration.offsetY.toFixed(1)}mm`}
+                      onChange={(v) =>
+                        updateHeaderLayout('illustration', { offsetY: v })
+                      }
+                    />
+                  </div>
+
+                  <div className="space-y-1 border-t border-slate-200 pt-2">
+                    <div className="text-[11px] font-semibold text-slate-700">
+                      「週報」タイトル
+                    </div>
+                    <HeaderSliderRow
+                      label="サイズ"
+                      ariaLabel="週報タイトルのサイズ"
+                      value={headerLayout.bulletinTitle.scale}
+                      min={HEADER_LAYOUT_BOUNDS.title.scale.min}
+                      max={HEADER_LAYOUT_BOUNDS.title.scale.max}
+                      step={HEADER_LAYOUT_BOUNDS.title.scale.step}
+                      displayValue={`${headerLayout.bulletinTitle.scale}%`}
+                      onChange={(v) =>
+                        updateHeaderLayout('bulletinTitle', { scale: v })
+                      }
+                    />
+                    <HeaderSliderRow
+                      label="X軸(左右)"
+                      ariaLabel="週報タイトルのX軸位置"
+                      value={headerLayout.bulletinTitle.offsetX}
+                      min={HEADER_LAYOUT_BOUNDS.title.offsetX.min}
+                      max={HEADER_LAYOUT_BOUNDS.title.offsetX.max}
+                      step={HEADER_LAYOUT_BOUNDS.title.offsetX.step}
+                      displayValue={`${headerLayout.bulletinTitle.offsetX > 0 ? '+' : ''}${headerLayout.bulletinTitle.offsetX.toFixed(1)}mm`}
+                      onChange={(v) =>
+                        updateHeaderLayout('bulletinTitle', { offsetX: v })
+                      }
+                    />
+                  </div>
+
+                  <div className="space-y-1 border-t border-slate-200 pt-2">
+                    <div className="text-[11px] font-semibold text-slate-700">
+                      教団名
+                    </div>
+                    <HeaderSliderRow
+                      label="サイズ"
+                      ariaLabel="教団名のサイズ"
+                      value={headerLayout.denomination.scale}
+                      min={HEADER_LAYOUT_BOUNDS.title.scale.min}
+                      max={HEADER_LAYOUT_BOUNDS.title.scale.max}
+                      step={HEADER_LAYOUT_BOUNDS.title.scale.step}
+                      displayValue={`${headerLayout.denomination.scale}%`}
+                      onChange={(v) =>
+                        updateHeaderLayout('denomination', { scale: v })
+                      }
+                    />
+                    <HeaderSliderRow
+                      label="X軸(左右)"
+                      ariaLabel="教団名のX軸位置"
+                      value={headerLayout.denomination.offsetX}
+                      min={HEADER_LAYOUT_BOUNDS.title.offsetX.min}
+                      max={HEADER_LAYOUT_BOUNDS.title.offsetX.max}
+                      step={HEADER_LAYOUT_BOUNDS.title.offsetX.step}
+                      displayValue={`${headerLayout.denomination.offsetX > 0 ? '+' : ''}${headerLayout.denomination.offsetX.toFixed(1)}mm`}
+                      onChange={(v) =>
+                        updateHeaderLayout('denomination', { offsetX: v })
+                      }
+                    />
+                  </div>
+
+                  <div className="space-y-1 border-t border-slate-200 pt-2">
+                    <div className="text-[11px] font-semibold text-slate-700">
+                      教会名
+                    </div>
+                    <HeaderSliderRow
+                      label="サイズ"
+                      ariaLabel="教会名のサイズ"
+                      value={headerLayout.churchName.scale}
+                      min={HEADER_LAYOUT_BOUNDS.title.scale.min}
+                      max={HEADER_LAYOUT_BOUNDS.title.scale.max}
+                      step={HEADER_LAYOUT_BOUNDS.title.scale.step}
+                      displayValue={`${headerLayout.churchName.scale}%`}
+                      onChange={(v) =>
+                        updateHeaderLayout('churchName', { scale: v })
+                      }
+                    />
+                    <HeaderSliderRow
+                      label="X軸(左右)"
+                      ariaLabel="教会名のX軸位置"
+                      value={headerLayout.churchName.offsetX}
+                      min={HEADER_LAYOUT_BOUNDS.title.offsetX.min}
+                      max={HEADER_LAYOUT_BOUNDS.title.offsetX.max}
+                      step={HEADER_LAYOUT_BOUNDS.title.offsetX.step}
+                      displayValue={`${headerLayout.churchName.offsetX > 0 ? '+' : ''}${headerLayout.churchName.offsetX.toFixed(1)}mm`}
+                      onChange={(v) =>
+                        updateHeaderLayout('churchName', { offsetX: v })
+                      }
+                    />
+                  </div>
+
+                  <div className="space-y-1 border-t border-slate-200 pt-2">
+                    <div className="text-[11px] font-semibold text-slate-700">
+                      下部情報ブロック（創立・牧師・住所・連絡先）
+                    </div>
+                    <HeaderSliderRow
+                      label="文字サイズ"
+                      ariaLabel="下部情報ブロックの文字サイズ"
+                      value={headerLayout.infoBlock.fontScale}
+                      min={HEADER_LAYOUT_BOUNDS.infoBlock.fontScale.min}
+                      max={HEADER_LAYOUT_BOUNDS.infoBlock.fontScale.max}
+                      step={HEADER_LAYOUT_BOUNDS.infoBlock.fontScale.step}
+                      displayValue={`${headerLayout.infoBlock.fontScale}%`}
+                      onChange={(v) =>
+                        updateHeaderLayout('infoBlock', { fontScale: v })
+                      }
+                    />
+                    <HeaderSliderRow
+                      label="行間"
+                      ariaLabel="下部情報ブロックの行間"
+                      value={headerLayout.infoBlock.lineHeight}
+                      min={HEADER_LAYOUT_BOUNDS.infoBlock.lineHeight.min}
+                      max={HEADER_LAYOUT_BOUNDS.infoBlock.lineHeight.max}
+                      step={HEADER_LAYOUT_BOUNDS.infoBlock.lineHeight.step}
+                      displayValue={headerLayout.infoBlock.lineHeight.toFixed(2)}
+                      onChange={(v) =>
+                        updateHeaderLayout('infoBlock', { lineHeight: v })
+                      }
+                    />
+                  </div>
+                </div>
+              </div>
             </CollapsibleTuningDrawer>
           </div>
         )}
@@ -1229,193 +1413,6 @@ export function Page1Editor({
                       ...prev,
                       churchHeader: { ...prev.churchHeader, homepage: v },
                     }))
-                  }
-                />
-              </div>
-            </div>
-
-            <div className="mt-2 space-y-2.5 rounded-md border border-slate-200 bg-slate-50/70 p-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-slate-700">
-                  サイズ・位置の独立調整
-                </span>
-                <button
-                  type="button"
-                  disabled={!isHeaderLayoutModified}
-                  onClick={() =>
-                    onUpdateDoc((prev) => ({
-                      ...prev,
-                      churchHeader: {
-                        ...prev.churchHeader,
-                        layout: cloneDefaultChurchHeaderLayout(),
-                      },
-                    }))
-                  }
-                  className="inline-flex cursor-pointer items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <RotateCcw className="h-2.5 w-2.5" />
-                  既定値に戻す
-                </button>
-              </div>
-
-              <div className="space-y-1">
-                <div className="text-[11px] font-semibold text-slate-700">
-                  教会イラスト
-                </div>
-                <HeaderSliderRow
-                  label="サイズ"
-                  ariaLabel="教会イラストのサイズ"
-                  value={headerLayout.illustration.scale}
-                  min={HEADER_LAYOUT_BOUNDS.illustration.scale.min}
-                  max={HEADER_LAYOUT_BOUNDS.illustration.scale.max}
-                  step={HEADER_LAYOUT_BOUNDS.illustration.scale.step}
-                  displayValue={`${headerLayout.illustration.scale}%`}
-                  onChange={(v) =>
-                    updateHeaderLayout('illustration', { scale: v })
-                  }
-                />
-                <HeaderSliderRow
-                  label="X軸(左右)"
-                  ariaLabel="教会イラストのX軸位置"
-                  value={headerLayout.illustration.offsetX}
-                  min={HEADER_LAYOUT_BOUNDS.illustration.offsetX.min}
-                  max={HEADER_LAYOUT_BOUNDS.illustration.offsetX.max}
-                  step={HEADER_LAYOUT_BOUNDS.illustration.offsetX.step}
-                  displayValue={`${headerLayout.illustration.offsetX > 0 ? '+' : ''}${headerLayout.illustration.offsetX.toFixed(1)}mm`}
-                  onChange={(v) =>
-                    updateHeaderLayout('illustration', { offsetX: v })
-                  }
-                />
-                <HeaderSliderRow
-                  label="Y軸(上下)"
-                  ariaLabel="教会イラストのY軸位置"
-                  value={headerLayout.illustration.offsetY}
-                  min={HEADER_LAYOUT_BOUNDS.illustration.offsetY.min}
-                  max={HEADER_LAYOUT_BOUNDS.illustration.offsetY.max}
-                  step={HEADER_LAYOUT_BOUNDS.illustration.offsetY.step}
-                  displayValue={`${headerLayout.illustration.offsetY > 0 ? '+' : ''}${headerLayout.illustration.offsetY.toFixed(1)}mm`}
-                  onChange={(v) =>
-                    updateHeaderLayout('illustration', { offsetY: v })
-                  }
-                />
-              </div>
-
-              <div className="space-y-1 border-t border-slate-200 pt-2">
-                <div className="text-[11px] font-semibold text-slate-700">
-                  「週報」タイトル
-                </div>
-                <HeaderSliderRow
-                  label="サイズ"
-                  ariaLabel="週報タイトルのサイズ"
-                  value={headerLayout.bulletinTitle.scale}
-                  min={HEADER_LAYOUT_BOUNDS.title.scale.min}
-                  max={HEADER_LAYOUT_BOUNDS.title.scale.max}
-                  step={HEADER_LAYOUT_BOUNDS.title.scale.step}
-                  displayValue={`${headerLayout.bulletinTitle.scale}%`}
-                  onChange={(v) =>
-                    updateHeaderLayout('bulletinTitle', { scale: v })
-                  }
-                />
-                <HeaderSliderRow
-                  label="X軸(左右)"
-                  ariaLabel="週報タイトルのX軸位置"
-                  value={headerLayout.bulletinTitle.offsetX}
-                  min={HEADER_LAYOUT_BOUNDS.title.offsetX.min}
-                  max={HEADER_LAYOUT_BOUNDS.title.offsetX.max}
-                  step={HEADER_LAYOUT_BOUNDS.title.offsetX.step}
-                  displayValue={`${headerLayout.bulletinTitle.offsetX > 0 ? '+' : ''}${headerLayout.bulletinTitle.offsetX.toFixed(1)}mm`}
-                  onChange={(v) =>
-                    updateHeaderLayout('bulletinTitle', { offsetX: v })
-                  }
-                />
-              </div>
-
-              <div className="space-y-1 border-t border-slate-200 pt-2">
-                <div className="text-[11px] font-semibold text-slate-700">
-                  教団名
-                </div>
-                <HeaderSliderRow
-                  label="サイズ"
-                  ariaLabel="教団名のサイズ"
-                  value={headerLayout.denomination.scale}
-                  min={HEADER_LAYOUT_BOUNDS.title.scale.min}
-                  max={HEADER_LAYOUT_BOUNDS.title.scale.max}
-                  step={HEADER_LAYOUT_BOUNDS.title.scale.step}
-                  displayValue={`${headerLayout.denomination.scale}%`}
-                  onChange={(v) =>
-                    updateHeaderLayout('denomination', { scale: v })
-                  }
-                />
-                <HeaderSliderRow
-                  label="X軸(左右)"
-                  ariaLabel="教団名のX軸位置"
-                  value={headerLayout.denomination.offsetX}
-                  min={HEADER_LAYOUT_BOUNDS.title.offsetX.min}
-                  max={HEADER_LAYOUT_BOUNDS.title.offsetX.max}
-                  step={HEADER_LAYOUT_BOUNDS.title.offsetX.step}
-                  displayValue={`${headerLayout.denomination.offsetX > 0 ? '+' : ''}${headerLayout.denomination.offsetX.toFixed(1)}mm`}
-                  onChange={(v) =>
-                    updateHeaderLayout('denomination', { offsetX: v })
-                  }
-                />
-              </div>
-
-              <div className="space-y-1 border-t border-slate-200 pt-2">
-                <div className="text-[11px] font-semibold text-slate-700">
-                  教会名
-                </div>
-                <HeaderSliderRow
-                  label="サイズ"
-                  ariaLabel="教会名のサイズ"
-                  value={headerLayout.churchName.scale}
-                  min={HEADER_LAYOUT_BOUNDS.title.scale.min}
-                  max={HEADER_LAYOUT_BOUNDS.title.scale.max}
-                  step={HEADER_LAYOUT_BOUNDS.title.scale.step}
-                  displayValue={`${headerLayout.churchName.scale}%`}
-                  onChange={(v) =>
-                    updateHeaderLayout('churchName', { scale: v })
-                  }
-                />
-                <HeaderSliderRow
-                  label="X軸(左右)"
-                  ariaLabel="教会名のX軸位置"
-                  value={headerLayout.churchName.offsetX}
-                  min={HEADER_LAYOUT_BOUNDS.title.offsetX.min}
-                  max={HEADER_LAYOUT_BOUNDS.title.offsetX.max}
-                  step={HEADER_LAYOUT_BOUNDS.title.offsetX.step}
-                  displayValue={`${headerLayout.churchName.offsetX > 0 ? '+' : ''}${headerLayout.churchName.offsetX.toFixed(1)}mm`}
-                  onChange={(v) =>
-                    updateHeaderLayout('churchName', { offsetX: v })
-                  }
-                />
-              </div>
-
-              <div className="space-y-1 border-t border-slate-200 pt-2">
-                <div className="text-[11px] font-semibold text-slate-700">
-                  下部情報ブロック（創立・牧師・住所・連絡先）
-                </div>
-                <HeaderSliderRow
-                  label="文字サイズ"
-                  ariaLabel="下部情報ブロックの文字サイズ"
-                  value={headerLayout.infoBlock.fontScale}
-                  min={HEADER_LAYOUT_BOUNDS.infoBlock.fontScale.min}
-                  max={HEADER_LAYOUT_BOUNDS.infoBlock.fontScale.max}
-                  step={HEADER_LAYOUT_BOUNDS.infoBlock.fontScale.step}
-                  displayValue={`${headerLayout.infoBlock.fontScale}%`}
-                  onChange={(v) =>
-                    updateHeaderLayout('infoBlock', { fontScale: v })
-                  }
-                />
-                <HeaderSliderRow
-                  label="行間"
-                  ariaLabel="下部情報ブロックの行間"
-                  value={headerLayout.infoBlock.lineHeight}
-                  min={HEADER_LAYOUT_BOUNDS.infoBlock.lineHeight.min}
-                  max={HEADER_LAYOUT_BOUNDS.infoBlock.lineHeight.max}
-                  step={HEADER_LAYOUT_BOUNDS.infoBlock.lineHeight.step}
-                  displayValue={headerLayout.infoBlock.lineHeight.toFixed(2)}
-                  onChange={(v) =>
-                    updateHeaderLayout('infoBlock', { lineHeight: v })
                   }
                 />
               </div>

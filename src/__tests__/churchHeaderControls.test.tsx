@@ -58,11 +58,23 @@ describe('1面 教会ヘッダー独立制御・イラスト差し替え・繰�
     const preview = within(view.getByTestId('p1-preview'))
     const printEl = view.getByTestId('print-sheets')
 
-    // 初期状態（既定値）では変更インジケーター（紫ドット）は非表示で、「既定値に戻す」は無効
-    expect(editor.queryByTestId('church-header-layout-modified-dot')).toBeNull()
+    // 初期状態（既定値）では歯車ボタンの微調整引き出しは閉じ、変更インジケーター（紫ドット）も非表示
+    const gearBtn = editor.getByTitle(
+      '教会ヘッダーの文字サイズ・行間・サイズ・位置を微調整',
+    ) as HTMLButtonElement
+    expect(gearBtn.getAttribute('aria-expanded')).toBe('false')
+    expect(gearBtn.querySelector('[title="標準値から微調整中"]')).toBeNull()
 
-    // 教会ヘッダー設定を開く
+    // 教会ヘッダー設定を開いても基本項目のみ表示され、「サイズ・位置の独立調整」は閉じていること
     fireEvent.click(editor.getByRole('button', { name: /教会ヘッダー設定/ }))
+    expect(editor.getByLabelText('会堂ペン画イラストを表示する')).toBeTruthy()
+    expect(editor.queryByText('サイズ・位置の独立調整')).toBeNull()
+    expect(editor.queryByLabelText('教会イラストのサイズ')).toBeNull()
+
+    // 歯車（⚙ 微調整）ボタンをクリックすると「サイズ・位置の独立調整」が開くこと
+    fireEvent.click(gearBtn)
+    expect(gearBtn.getAttribute('aria-expanded')).toBe('true')
+    expect(editor.getByText('サイズ・位置の独立調整')).toBeTruthy()
 
     const resetLayoutBtn = editor.getByRole('button', {
       name: '既定値に戻す',
@@ -143,7 +155,7 @@ describe('1面 教会ヘッダー独立制御・イラスト差し替え・繰�
       target: { value: '-3' },
     })
 
-    expect(editor.getByTestId('church-header-layout-modified-dot')).toBeTruthy()
+    expect(gearBtn.querySelector('[title="標準値から微調整中"]')).toBeTruthy()
     expect(resetLayoutBtn.disabled).toBe(false)
     expect(previewImg.style.height).toBe(`${(39 * 125) / 100}mm`)
     expect(previewImg.style.transform).toBe('translate(4.5mm, -3mm)')
@@ -178,14 +190,19 @@ describe('1面 教会ヘッダー独立制御・イラスト差し替え・繰�
     expect(printImg.style.height).toBe(`${(39 * 125) / 100}mm`)
     expect(printImg.style.transform).toBe('translate(4.5mm, -3mm)')
 
-    // 「既定値に戻す」で新既定値（111% / +1.5mm / -0.5mm）に戻り、変更インジケーターも消えること
+    // 「既定値に戻す」で新既定値（111% / +1.5mm / -0.5mm）に戻り、歯車上の紫ドットも消えること
     fireEvent.click(resetLayoutBtn)
     expect(previewImg.style.height).toBe(`${(39 * 111) / 100}mm`)
     expect(previewImg.style.transform).toBe('translate(1.5mm, -0.5mm)')
     expect(printImg.style.height).toBe(`${(39 * 111) / 100}mm`)
     expect(printImg.style.transform).toBe('translate(1.5mm, -0.5mm)')
-    expect(editor.queryByTestId('church-header-layout-modified-dot')).toBeNull()
+    expect(gearBtn.querySelector('[title="標準値から微調整中"]')).toBeNull()
     expect(resetLayoutBtn.disabled).toBe(true)
+
+    // 歯車ボタンを再度クリックすると「サイズ・位置の独立調整」が閉じること
+    fireEvent.click(gearBtn)
+    expect(gearBtn.getAttribute('aria-expanded')).toBe('false')
+    expect(editor.queryByText('サイズ・位置の独立調整')).toBeNull()
   })
 
   it('イラスト画像のアップロード差し替えと「初期イラストに戻す」が機能する', async () => {
@@ -247,7 +264,11 @@ describe('1面 教会ヘッダー独立制御・イラスト差し替え・繰�
     const editor = within(view.getByTestId('p1-editor'))
     const preview = within(view.getByTestId('p1-preview'))
 
-    fireEvent.click(editor.getByRole('button', { name: /教会ヘッダー設定/ }))
+    fireEvent.click(
+      editor.getByTitle(
+        '教会ヘッダーの文字サイズ・行間・サイズ・位置を微調整',
+      ),
+    )
 
     fireEvent.change(editor.getByLabelText('週報タイトルのサイズ'), {
       target: { value: '115' },
