@@ -27,6 +27,10 @@ import {
   ZERO_BLOCK_OFFSETS,
 } from './autoFit'
 import {
+  normalizeChurchHeaderLayout,
+  normalizeCustomIllustrationDataUrl,
+} from './churchHeaderLayout'
+import {
   getOrderItemPageKind,
   normalizePageNumberInput,
   normalizeTestament,
@@ -462,7 +466,14 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
     ...rawRest,
     schemaVersion: CURRENT_BULLETIN_SCHEMA_VERSION,
     version: 1,
-    churchHeader: { ...base.churchHeader, ...(raw.churchHeader ?? {}) },
+    churchHeader: {
+      ...base.churchHeader,
+      ...(raw.churchHeader ?? {}),
+      customIllustrationDataUrl: normalizeCustomIllustrationDataUrl(
+        raw.churchHeader?.customIllustrationDataUrl,
+      ),
+      layout: normalizeChurchHeaderLayout(raw.churchHeader?.layout),
+    },
     density: {
       page1: mergeDensity('page1'),
       page2: mergeDensity('page2'),

@@ -13,6 +13,10 @@ import {
   getEffectiveLongLabelStyle,
   getServiceTitleInlineStyle,
 } from '../../utils/autoFit'
+import {
+  normalizeChurchHeaderLayout,
+  normalizeCustomIllustrationDataUrl,
+} from '../../utils/churchHeaderLayout'
 import { appendPageLabel } from '../../utils/scripturePage'
 import {
   formatFullwidthJapaneseDate,
@@ -93,6 +97,17 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
   const leaderStyle = page1.leaderLineStyle ?? 'none'
   const showCommunionServers = hasCommunionOrderItem(page1)
   const interactive = Boolean(onSelectSection)
+  const headerLayout = normalizeChurchHeaderLayout(churchHeader.layout)
+  const illustrationSrc =
+    normalizeCustomIllustrationDataUrl(churchHeader.customIllustrationDataUrl) ||
+    churchIllustration
+  const {
+    illustration: illusLayout,
+    bulletinTitle: titleLayout,
+    denomination: denomLayout,
+    churchName: churchNameLayout,
+    infoBlock: infoLayout,
+  } = headerLayout
 
   const selectProps = (sectionId: EditorSectionId, label: string) =>
     onSelectSection
@@ -118,37 +133,46 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
   return (
     <div className="flex flex-col text-neutral-900">
       {/* Top Church Header + Issue Banner (matches sample_outer.png) */}
-      <div className="flex items-end justify-between gap-2">
+      <div className="relative flex items-end justify-between gap-2">
         {churchHeader.showIllustration ? (
-          interactive ? (
+          <>
+            {/* Fixed spacer keeps right text column stationary regardless of illustration scale/offset */}
+            <div className="h-[39mm] w-[35mm] shrink-0" aria-hidden="true" />
             <div
-              className="preview-interactive-block shrink-0"
-              title="クリックして「教会ヘッダー」を編集"
-              onClick={(e) => {
-                e.stopPropagation()
-                onSelectSection?.('page1', 'p1-church-header')
-              }}
+              data-testid="church-illustration-layer"
+              className={`absolute bottom-0 left-0 z-0 ${interactive ? 'preview-interactive-block' : ''}`}
+              title={interactive ? 'クリックして「教会ヘッダー」を編集' : undefined}
+              onClick={
+                onSelectSection
+                  ? (e) => {
+                      e.stopPropagation()
+                      onSelectSection('page1', 'p1-church-header')
+                    }
+                  : undefined
+              }
             >
               <img
-                src={churchIllustration}
+                src={illustrationSrc}
                 alt="教会イラスト"
-                className="block h-[39mm] w-auto object-contain mix-blend-multiply contrast-[1.22] brightness-[1.03]"
+                className="block w-auto max-w-none object-contain mix-blend-multiply contrast-[1.22] brightness-[1.03]"
+                style={{
+                  height: `${(39 * illusLayout.scale) / 100}mm`,
+                  ...(illusLayout.offsetX !== 0 || illusLayout.offsetY !== 0
+                    ? {
+                        transform: `translate(${illusLayout.offsetX}mm, ${illusLayout.offsetY}mm)`,
+                      }
+                    : {}),
+                }}
               />
               {renderBadge('教会ヘッダー')}
             </div>
-          ) : (
-            <img
-              src={churchIllustration}
-              alt="教会イラスト"
-              className="h-[39mm] w-auto shrink-0 object-contain mix-blend-multiply contrast-[1.22] brightness-[1.03]"
-            />
-          )
+          </>
         ) : (
           <div className="h-[31mm]" />
         )}
 
         <div
-          className="flex min-w-0 flex-1 flex-col justify-between self-stretch"
+          className="relative z-10 flex min-w-0 flex-1 flex-col justify-between self-stretch"
           style={getBlockContainerStyle('header')}
         >
           <div
@@ -159,7 +183,20 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
             </div>
 
             <div className="mt-1 flex w-full items-baseline justify-start gap-2.5 pl-[0.25em]">
-              <span className="bulletin-title-gyosho whitespace-nowrap text-[2.65em] leading-none">
+              <span
+                className="bulletin-title-gyosho whitespace-nowrap text-[2.65em] leading-none"
+                style={{
+                  ...(titleLayout.scale !== 100
+                    ? { fontSize: `calc(2.65em * ${titleLayout.scale / 100})` }
+                    : {}),
+                  ...(titleLayout.offsetX !== 0
+                    ? {
+                        display: 'inline-block',
+                        transform: `translateX(${titleLayout.offsetX}mm)`,
+                      }
+                    : {}),
+                }}
+              >
                 週　　報
               </span>
               <span className="shrink-0 whitespace-nowrap text-[0.95em] tracking-[0.06em]">
@@ -170,7 +207,8 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
           </div>
 
           <div
-            className={`mt-1 text-right leading-[1.26] ${interactive ? 'preview-interactive-block' : ''}`}
+            className={`mt-1 text-right ${interactive ? 'preview-interactive-block' : ''}`}
+            style={{ lineHeight: infoLayout.lineHeight }}
             title={interactive ? 'クリックして「教会ヘッダー」を編集' : undefined}
             onClick={
               onSelectSection
@@ -182,21 +220,66 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
             }
           >
             <div className="whitespace-nowrap">
-              <span className="bulletin-bold font-bold text-[0.92em] tracking-[0.08em]">
+              <span
+                className="bulletin-bold font-bold text-[0.92em] tracking-[0.08em]"
+                style={{
+                  ...(denomLayout.scale !== 100
+                    ? { fontSize: `calc(0.92em * ${denomLayout.scale / 100})` }
+                    : {}),
+                  ...(denomLayout.offsetX !== 0
+                    ? {
+                        display: 'inline-block',
+                        transform: `translateX(${denomLayout.offsetX}mm)`,
+                      }
+                    : {}),
+                }}
+              >
                 {churchHeader.denomination}
               </span>
-              <span className="bulletin-bold font-bold ml-1 text-[1.45em] tracking-[0.16em]">
+              <span
+                className="bulletin-bold font-bold ml-1 text-[1.45em] tracking-[0.16em]"
+                style={{
+                  ...(churchNameLayout.scale !== 100
+                    ? {
+                        fontSize: `calc(1.45em * ${churchNameLayout.scale / 100})`,
+                      }
+                    : {}),
+                  ...(churchNameLayout.offsetX !== 0
+                    ? {
+                        display: 'inline-block',
+                        transform: `translateX(${churchNameLayout.offsetX}mm)`,
+                      }
+                    : {}),
+                }}
+              >
                 {churchHeader.churchName}
               </span>
-              <span className="ml-0.5 text-[0.72em]">
+              <span
+                className="ml-0.5 text-[0.72em]"
+                style={
+                  infoLayout.fontScale !== 100
+                    ? {
+                        fontSize: `calc(0.72em * ${infoLayout.fontScale / 100})`,
+                      }
+                    : undefined
+                }
+              >
                 ({churchHeader.founded})
               </span>
             </div>
-            <div className="mt-0.5 text-[0.88em]">{churchHeader.pastors}</div>
-            <div className="text-[0.80em]">{churchHeader.address}</div>
-            <div className="text-[0.80em]">{churchHeader.contact}</div>
-            <div className="text-[0.80em]">
-              Homepage {churchHeader.homepage}
+            <div
+              style={
+                infoLayout.fontScale !== 100
+                  ? { fontSize: `${infoLayout.fontScale}%` }
+                  : undefined
+              }
+            >
+              <div className="mt-0.5 text-[0.88em]">{churchHeader.pastors}</div>
+              <div className="text-[0.80em]">{churchHeader.address}</div>
+              <div className="text-[0.80em]">{churchHeader.contact}</div>
+              <div className="text-[0.80em]">
+                Homepage {churchHeader.homepage}
+              </div>
             </div>
             {renderBadge('教会ヘッダー')}
           </div>

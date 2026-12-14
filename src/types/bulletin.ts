@@ -52,6 +52,37 @@ export interface PageMeasurement {
   isOverflowing: boolean
 }
 
+export interface HeaderElementLayout {
+  /** 文字サイズ倍率（%・基準 100） */
+  scale: number
+  /** X軸の微調整オフセット（mm・基準 0） */
+  offsetX: number
+}
+
+export interface HeaderIllustrationLayout {
+  /** イラスト拡大・縮小倍率（%・基準 100） */
+  scale: number
+  /** X軸の微調整オフセット（mm・基準 0） */
+  offsetX: number
+  /** Y軸の微調整オフセット（mm・基準 0） */
+  offsetY: number
+}
+
+export interface HeaderInfoBlockLayout {
+  /** 情報ブロック文字サイズ倍率（%・基準 100） */
+  fontScale: number
+  /** 情報ブロック行間（基準 1.26） */
+  lineHeight: number
+}
+
+export interface ChurchHeaderLayout {
+  illustration: HeaderIllustrationLayout
+  bulletinTitle: HeaderElementLayout
+  denomination: HeaderElementLayout
+  churchName: HeaderElementLayout
+  infoBlock: HeaderInfoBlockLayout
+}
+
 export interface ChurchHeader {
   denomination: string
   churchName: string
@@ -61,6 +92,8 @@ export interface ChurchHeader {
   contact: string
   homepage: string
   showIllustration: boolean
+  customIllustrationDataUrl?: string
+  layout?: ChurchHeaderLayout
 }
 
 export interface SpecialToggleEntry {

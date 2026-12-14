@@ -9,6 +9,7 @@ import {
   DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM,
   DEFAULT_OFFERING_LONG_LABEL_SCALE_X,
 } from '../utils/autoFit'
+import { cloneDefaultChurchHeaderLayout } from '../utils/churchHeaderLayout'
 import {
   buildBaselineDensityForPage,
   getEffectiveLeaderLineDefault,
@@ -33,6 +34,8 @@ export function createFactorySamplePreset(): BulletinDocument {
       contact: 'TEL 0000-00-0000・FAX 0000-00-0000',
       homepage: 'https://example.org',
       showIllustration: true,
+      customIllustrationDataUrl: '',
+      layout: cloneDefaultChurchHeaderLayout(),
     },
     density: {
       page1: cloneDefaultDensity('page1'),

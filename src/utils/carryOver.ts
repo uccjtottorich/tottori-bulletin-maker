@@ -21,6 +21,10 @@ import {
   normalizePageNumberInput,
   normalizeTestament,
 } from './scripturePage'
+import {
+  normalizeChurchHeaderLayout,
+  normalizeCustomIllustrationDataUrl,
+} from './churchHeaderLayout'
 import { ensureBulletinSchemaVersion } from './storage'
 import { formatJapaneseDate, formatWorshipNumerals } from './textSanitize'
 import { isCommunionOrderItem } from './worshipOrder'
@@ -358,6 +362,13 @@ export function carryOverToNextWeek(
     ...doc,
     issueNumber: doc.issueNumber + 1,
     date: nextDate,
+    churchHeader: {
+      ...doc.churchHeader,
+      customIllustrationDataUrl: normalizeCustomIllustrationDataUrl(
+        doc.churchHeader.customIllustrationDataUrl,
+      ),
+      layout: normalizeChurchHeaderLayout(doc.churchHeader.layout),
+    },
     density: nextDensity,
     page1: {
       ...doc.page1,

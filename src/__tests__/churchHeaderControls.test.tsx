@@ -1,0 +1,279 @@
+import { useState } from 'react'
+import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { Page1Editor } from '../components/editor/Page1Editor'
+import { Page1Preview } from '../components/preview/Page1Preview'
+import { PrintSheets } from '../components/preview/PrintSheets'
+import { createFactorySamplePreset } from '../data/samplePreset'
+import type { BulletinDocument } from '../types/bulletin'
+import { carryOverToNextWeek } from '../utils/carryOver'
+import { DEFAULT_CHURCH_HEADER_LAYOUT } from '../utils/churchHeaderLayout'
+import {
+  CURRENT_BULLETIN_SCHEMA_VERSION,
+  mergeWithPreset,
+  parseBulletinJson,
+  UnsupportedSchemaVersionError,
+} from '../utils/storage'
+
+function HeaderHarness({ initialDoc }: { initialDoc?: BulletinDocument }) {
+  const [doc, setDoc] = useState<BulletinDocument>(
+    () => initialDoc ?? createFactorySamplePreset(),
+  )
+  return (
+    <div>
+      <div data-testid="p1-editor">
+        <Page1Editor
+          doc={doc}
+          onUpdateDoc={setDoc}
+          onChangeDensity={(next) =>
+            setDoc((prev) => ({
+              ...prev,
+              density: { ...prev.density, page1: next },
+            }))
+          }
+        />
+      </div>
+      <div data-testid="p1-preview">
+        <Page1Preview doc={doc} />
+      </div>
+      <div data-testid="print-sheets">
+        <PrintSheets doc={doc} />
+      </div>
+    </div>
+  )
+}
+
+describe('1面 教会ヘッダー独立制御・イラスト差し替え・繰越・旧JSON互換', () => {
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('教会イラストを拡大・縮小・X/Y軸移動しても独立レイヤーで動作し、週報タイトルや教団・教会名に影響しない', () => {
+    const doc = createFactorySamplePreset()
+    doc.churchHeader.denomination = '日本基督教団'
+    doc.churchHeader.churchName = '架空テスト教会'
+
+    const view = render(<HeaderHarness initialDoc={doc} />)
+    const editor = within(view.getByTestId('p1-editor'))
+    const preview = within(view.getByTestId('p1-preview'))
+    const printEl = view.getByTestId('print-sheets')
+
+    // 教会ヘッダー設定を開く
+    fireEvent.click(editor.getByRole('button', { name: /教会ヘッダー設定/ }))
+
+    const layer = preview.getByTestId('church-illustration-layer')
+    expect(layer.className).toContain('absolute')
+
+    fireEvent.change(editor.getByLabelText('教会イラストのサイズ'), {
+      target: { value: '125' },
+    })
+    fireEvent.change(editor.getByLabelText('教会イラストのX軸位置'), {
+      target: { value: '4.5' },
+    })
+    fireEvent.change(editor.getByLabelText('教会イラストのY軸位置'), {
+      target: { value: '-3' },
+    })
+
+    const previewImg = within(layer).getByAltText('教会イラスト') as HTMLImageElement
+    expect(previewImg.style.height).toBe(`${(39 * 125) / 100}mm`)
+    expect(previewImg.style.transform).toBe('translate(4.5mm, -3mm)')
+
+    // タイトル・教団名・教会名の transform は変わっていないこと
+    const titleEl = view
+      .getByTestId('p1-preview')
+      .querySelector('.bulletin-title-gyosho') as HTMLElement
+    expect(titleEl.style.transform).toBe('')
+    expect(preview.getByText('日本基督教団').style.transform).toBe('')
+    expect(preview.getByText('架空テスト教会').style.transform).toBe('')
+
+    // PrintSheets 側の 1面にも反映されていること
+    const printPage1 = printEl.querySelector('[data-page="page1"]') as HTMLElement
+    const printImg = within(printPage1).getByAltText(
+      '教会イラスト',
+    ) as HTMLImageElement
+    expect(printImg.style.height).toBe(`${(39 * 125) / 100}mm`)
+    expect(printImg.style.transform).toBe('translate(4.5mm, -3mm)')
+  })
+
+  it('イラスト画像のアップロード差し替えと「初期イラストに戻す」が機能する', async () => {
+    const view = render(<HeaderHarness />)
+    const editor = within(view.getByTestId('p1-editor'))
+    const preview = within(view.getByTestId('p1-preview'))
+    const printEl = view.getByTestId('print-sheets')
+
+    fireEvent.click(editor.getByRole('button', { name: /教会ヘッダー設定/ }))
+
+    const initialImg = preview.getByAltText('教会イラスト') as HTMLImageElement
+    const initialSrc = initialImg.getAttribute('src')
+    const resetBtn = editor.getByRole('button', { name: '初期イラストに戻す' })
+    expect((resetBtn as HTMLButtonElement).disabled).toBe(true)
+
+    const svgText = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="18"/></svg>'
+    const svgFile = new File([svgText], 'custom-church.svg', {
+      type: 'image/svg+xml',
+    })
+    const fileInput = editor.getByLabelText(
+      'イラスト画像ファイルを選択',
+    ) as HTMLInputElement
+
+    fireEvent.change(fileInput, { target: { files: [svgFile] } })
+
+    await waitFor(() => {
+      const updatedSrc = (
+        preview.getByAltText('教会イラスト') as HTMLImageElement
+      ).getAttribute('src')
+      expect(updatedSrc).toMatch(/^data:image\/svg\+xml/)
+    })
+
+    const printPage1 = printEl.querySelector('[data-page="page1"]') as HTMLElement
+    expect(
+      (within(printPage1).getByAltText('教会イラスト') as HTMLImageElement).getAttribute(
+        'src',
+      ),
+    ).toMatch(/^data:image\/svg\+xml/)
+
+    expect((resetBtn as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(resetBtn)
+
+    await waitFor(() => {
+      expect(
+        (preview.getByAltText('教会イラスト') as HTMLImageElement).getAttribute(
+          'src',
+        ),
+      ).toBe(initialSrc)
+    })
+    expect((resetBtn as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('「週報」・教団名・教会名・下部情報ブロックのサイズと位置を独立して調整でき、既存フォントクラスを維持する', () => {
+    const doc = createFactorySamplePreset()
+    doc.churchHeader.denomination = '日本基督教団'
+    doc.churchHeader.churchName = '架空テスト教会'
+
+    const view = render(<HeaderHarness initialDoc={doc} />)
+    const editor = within(view.getByTestId('p1-editor'))
+    const preview = within(view.getByTestId('p1-preview'))
+
+    fireEvent.click(editor.getByRole('button', { name: /教会ヘッダー設定/ }))
+
+    fireEvent.change(editor.getByLabelText('週報タイトルのサイズ'), {
+      target: { value: '115' },
+    })
+    fireEvent.change(editor.getByLabelText('週報タイトルのX軸位置'), {
+      target: { value: '-2.5' },
+    })
+    fireEvent.change(editor.getByLabelText('教団名のサイズ'), {
+      target: { value: '90' },
+    })
+    fireEvent.change(editor.getByLabelText('教団名のX軸位置'), {
+      target: { value: '1.5' },
+    })
+    fireEvent.change(editor.getByLabelText('教会名のサイズ'), {
+      target: { value: '120' },
+    })
+    fireEvent.change(editor.getByLabelText('教会名のX軸位置'), {
+      target: { value: '2' },
+    })
+    fireEvent.change(editor.getByLabelText('下部情報ブロックの文字サイズ'), {
+      target: { value: '88' },
+    })
+    fireEvent.change(editor.getByLabelText('下部情報ブロックの行間'), {
+      target: { value: '1.4' },
+    })
+
+    const titleEl = view
+      .getByTestId('p1-preview')
+      .querySelector('.bulletin-title-gyosho') as HTMLElement
+    expect(titleEl.className).toContain('bulletin-title-gyosho')
+    expect(titleEl.style.fontSize).toContain('3.0475em')
+    expect(titleEl.style.transform).toBe('translateX(-2.5mm)')
+
+    const denomEl = preview.getByText('日本基督教団')
+    expect(denomEl.className).toContain('bulletin-bold')
+    expect(denomEl.style.fontSize).toContain('0.828em')
+    expect(denomEl.style.transform).toBe('translateX(1.5mm)')
+
+    const churchEl = preview.getByText('架空テスト教会')
+    expect(churchEl.className).toContain('bulletin-bold')
+    expect(churchEl.style.fontSize).toContain('1.74em')
+    expect(churchEl.style.transform).toBe('translateX(2mm)')
+
+    const pastorLine = preview.getByText(/牧師 〇〇/)
+    const infoLinesWrapper = pastorLine.parentElement as HTMLElement
+    const infoOuter = infoLinesWrapper.parentElement as HTMLElement
+    expect(infoLinesWrapper.style.fontSize).toBe('88%')
+    expect(infoOuter.style.lineHeight).toBe('1.4')
+  })
+
+  it('次週へ繰越（carryOverToNextWeek）でカスタムイラストとヘッダー独立配置設定がそのまま昇格・継承される', () => {
+    const doc = createFactorySamplePreset()
+    doc.churchHeader.customIllustrationDataUrl = 'data:image/png;base64,AAAA'
+    doc.churchHeader.layout = {
+      illustration: { scale: 118, offsetX: -3.5, offsetY: 2.5 },
+      bulletinTitle: { scale: 108, offsetX: 1.5 },
+      denomination: { scale: 95, offsetX: -1 },
+      churchName: { scale: 112, offsetX: 2 },
+      infoBlock: { fontScale: 92, lineHeight: 1.32 },
+    }
+
+    const nextDoc = carryOverToNextWeek(doc)
+    expect(nextDoc.churchHeader.customIllustrationDataUrl).toBe(
+      'data:image/png;base64,AAAA',
+    )
+    expect(nextDoc.churchHeader.layout).toEqual(doc.churchHeader.layout)
+    // 元のオブジェクトと参照共有しないこと
+    expect(nextDoc.churchHeader.layout).not.toBe(doc.churchHeader.layout)
+  })
+
+  it('ヘッダー拡張フィールドの無い旧JSONを読み込んでも既定値で正規化され、未来バージョンは拒否される', () => {
+    for (const rawInput of [
+      { version: 1, churchHeader: { churchName: '架空旧教会' } },
+      {
+        schemaVersion: 2,
+        version: 1,
+        churchHeader: { churchName: '架空v2教会', showIllustration: true },
+      },
+      {
+        schemaVersion: 3,
+        version: 1,
+        churchHeader: { churchName: '架空v3教会' },
+      },
+    ]) {
+      const loaded = parseBulletinJson(JSON.stringify(rawInput))
+      expect(loaded.schemaVersion).toBe(CURRENT_BULLETIN_SCHEMA_VERSION)
+      expect(loaded.churchHeader.customIllustrationDataUrl).toBe('')
+      expect(loaded.churchHeader.layout).toEqual(DEFAULT_CHURCH_HEADER_LAYOUT)
+    }
+
+    // 不正な値・範囲外の値もクランプ/正規化されること
+    const clamped = mergeWithPreset({
+      schemaVersion: 3,
+      churchHeader: {
+        customIllustrationDataUrl: 'javascript:alert(1)',
+        layout: {
+          illustration: { scale: 999, offsetX: -100, offsetY: 50 },
+          bulletinTitle: { scale: 10, offsetX: 100 },
+        },
+      },
+    })
+    expect(clamped.churchHeader.customIllustrationDataUrl).toBe('')
+    expect(clamped.churchHeader.layout?.illustration).toEqual({
+      scale: 150,
+      offsetX: -25,
+      offsetY: 20,
+    })
+    expect(clamped.churchHeader.layout?.bulletinTitle).toEqual({
+      scale: 60,
+      offsetX: 20,
+    })
+
+    expect(() =>
+      parseBulletinJson(
+        JSON.stringify({
+          schemaVersion: CURRENT_BULLETIN_SCHEMA_VERSION + 1,
+          issueNumber: 1,
+        }),
+      ),
+    ).toThrow(UnsupportedSchemaVersionError)
+  })
+})
