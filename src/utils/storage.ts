@@ -37,6 +37,7 @@ import {
   normalizeTestament,
   resolveStructuredPage,
 } from './scripturePage'
+import { parseIssueNumber } from './textSanitize'
 import {
   buildLegacyOrderItems,
   getLongOrderLabelItems,
@@ -468,6 +469,7 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
     ...rawRest,
     schemaVersion: CURRENT_BULLETIN_SCHEMA_VERSION,
     version: 1,
+    issueNumber: parseIssueNumber(raw.issueNumber, base.issueNumber),
     churchHeader: {
       ...base.churchHeader,
       ...(raw.churchHeader ?? {}),

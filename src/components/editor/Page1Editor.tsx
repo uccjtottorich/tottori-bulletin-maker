@@ -51,6 +51,7 @@ import {
 import {
   formatWorshipNumerals,
   normalizeCommunionDutyInput,
+  parseIssueNumber,
 } from '../../utils/textSanitize'
 import {
   getEffectiveOrderItems,
@@ -164,10 +165,15 @@ export function Page1Editor({
   const [draftContent, setDraftContent] = useState('')
   const [draftLeader, setDraftLeader] = useState('')
   const [draftStand, setDraftStand] = useState(false)
+  const [issueText, setIssueText] = useState(() => String(doc.issueNumber))
   const [illustrationError, setIllustrationError] = useState<string | null>(
     null,
   )
   const illustrationFileInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    setIssueText(String(doc.issueNumber))
+  }, [doc.issueNumber])
 
   useEffect(() => {
     if (!expandRequest) return
@@ -433,15 +439,21 @@ export function Page1Editor({
               週報 No.
             </label>
             <input
-              type="number"
-              min={1}
-              value={doc.issueNumber}
-              onChange={(e) =>
-                onUpdateDoc((prev) => ({
-                  ...prev,
-                  issueNumber: Math.max(1, Number(e.target.value) || 1),
-                }))
-              }
+              type="text"
+              inputMode="numeric"
+              aria-label="週報 No."
+              value={issueText}
+              onChange={(e) => {
+                const nextRaw = e.target.value
+                setIssueText(nextRaw)
+                if (/[0-9０-９]/.test(nextRaw)) {
+                  onUpdateDoc((prev) => ({
+                    ...prev,
+                    issueNumber: parseIssueNumber(nextRaw, prev.issueNumber),
+                  }))
+                }
+              }}
+              onBlur={() => setIssueText(String(doc.issueNumber))}
               className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none"
             />
           </div>

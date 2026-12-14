@@ -152,11 +152,30 @@ export function formatFigureSpaceNumbers(text: string): string {
 }
 
 /**
- * 週報番号（issueNumber）を1桁（1〜9）のとき \u2007 付きで整形する（例: 5 → \u20075、12 → 12）。
+ * 1面表紙の週報番号（例: 38 / "３８"）の数字を全角数字（３８）に整形する。
+ * 画面プレビュー・印刷出力専用（内部データの数値は変更しない）。
  */
-export function formatIssueNumber(issueNumber: number): string {
-  const s = String(issueNumber)
-  return /^[1-9]$/.test(s) ? `${FIGURE_SPACE}${s}` : s
+export function formatIssueNumber(issueNumber: number | string): string {
+  return toFullwidthDigits(String(issueNumber).trim())
+}
+
+/**
+ * 週報番号の入力・JSON値（半角・全角数字または数値）を正の整数（1以上）へ正規化する。
+ */
+export function parseIssueNumber(raw: unknown, fallback = 1): number {
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    return Math.max(1, Math.floor(raw))
+  }
+  if (typeof raw === 'string') {
+    const digits = toHalfwidthDigits(raw).replace(/[^0-9]/g, '')
+    if (digits.length > 0) {
+      const parsed = Number.parseInt(digits, 10)
+      if (Number.isFinite(parsed)) {
+        return Math.max(1, parsed)
+      }
+    }
+  }
+  return fallback
 }
 
 /**

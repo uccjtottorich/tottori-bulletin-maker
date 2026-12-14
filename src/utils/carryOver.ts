@@ -30,7 +30,11 @@ import {
   normalizeCustomIllustrationDataUrl,
 } from './churchHeaderLayout'
 import { ensureBulletinSchemaVersion } from './storage'
-import { formatJapaneseDate, formatWorshipNumerals } from './textSanitize'
+import {
+  formatJapaneseDate,
+  formatWorshipNumerals,
+  parseIssueNumber,
+} from './textSanitize'
 import { isCommunionOrderItem } from './worshipOrder'
 
 export function addDaysIso(isoDate: string, days: number): string {
@@ -364,7 +368,7 @@ export function carryOverToNextWeek(
 
   return ensureBulletinSchemaVersion({
     ...doc,
-    issueNumber: doc.issueNumber + 1,
+    issueNumber: parseIssueNumber(doc.issueNumber, 1) + 1,
     date: nextDate,
     churchHeader: {
       ...doc.churchHeader,

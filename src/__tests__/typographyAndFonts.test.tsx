@@ -1,5 +1,7 @@
-import { cleanup, render, within } from '@testing-library/react'
+import { useState } from 'react'
+import { cleanup, fireEvent, render, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
+import { Page1Editor } from '../components/editor/Page1Editor'
 import { Page1Preview } from '../components/preview/Page1Preview'
 import { Page2Preview } from '../components/preview/Page2Preview'
 import { Page3Preview } from '../components/preview/Page3Preview'
@@ -12,14 +14,18 @@ import {
   DEFAULT_DENSITY_BY_PAGE,
   measurePageElements,
 } from '../utils/autoFit'
+import { carryOverToNextWeek } from '../utils/carryOver'
 import {
   BULLETIN_FONT_BOLD_STACK,
   BULLETIN_FONT_REGULAR_STACK,
   getFontOption,
 } from '../utils/fonts'
+import { mergeWithPreset } from '../utils/storage'
 import {
   formatFullwidthJapaneseDate,
+  formatIssueNumber,
   formatWorshipNumerals,
+  parseIssueNumber,
 } from '../utils/textSanitize'
 
 describe('UD デジタル 教科書体 N-R / N-B 構成とプレビュー・印刷タイポグラフィ', () => {
@@ -207,6 +213,92 @@ describe('UD デジタル 教科書体 N-R / N-B 構成とプレビュー・印�
     expect(
       printView.container.querySelector('.bulletin-title-gyosho')?.textContent,
     ).toBe('週　　報')
+  })
+
+  it('1面の週報番号（No.）が画面プレビュー・印刷出力で全角数字に変換され、半角・全角入力と繰越加算も正しく動作する', () => {
+    expect(formatIssueNumber(38)).toBe('３８')
+    expect(formatIssueNumber(1)).toBe('１')
+    expect(formatIssueNumber('３８')).toBe('３８')
+
+    expect(parseIssueNumber('38')).toBe(38)
+    expect(parseIssueNumber('３８')).toBe(38)
+    expect(parseIssueNumber(38)).toBe(38)
+
+    const doc = createFactorySamplePreset()
+    doc.issueNumber = 38
+
+    const p1 = render(<Page1Preview doc={doc} />)
+    expect(within(p1.container).getByText('No.３８')).toBeTruthy()
+    expect(within(p1.container).queryByText('No.38')).toBeNull()
+
+    const printView = render(<PrintSheets doc={doc} />)
+    const printPage1 = printView.container.querySelector(
+      '[data-page="page1"]',
+    ) as HTMLElement
+    expect(within(printPage1).getByText('No.３８')).toBeTruthy()
+
+    const singleDigitDoc = createFactorySamplePreset()
+    singleDigitDoc.issueNumber = 1
+    const singlePreview = render(<Page1Preview doc={singleDigitDoc} />)
+    expect(within(singlePreview.container).getByText('No.１')).toBeTruthy()
+
+    function IssueHarness() {
+      const [state, setState] = useState(() => createFactorySamplePreset())
+      return (
+        <div>
+          <div data-testid="issue-editor">
+            <Page1Editor
+              doc={state}
+              onUpdateDoc={setState}
+              onChangeDensity={() => {}}
+            />
+          </div>
+          <div data-testid="issue-num-value">{state.issueNumber}</div>
+          <div data-testid="issue-preview">
+            <Page1Preview doc={state} />
+          </div>
+          <div data-testid="issue-print">
+            <PrintSheets doc={state} />
+          </div>
+        </div>
+      )
+    }
+
+    const harness = render(<IssueHarness />)
+    const issueInput = within(harness.getByTestId('issue-editor')).getByLabelText(
+      '週報 No.',
+    ) as HTMLInputElement
+
+    fireEvent.change(issueInput, { target: { value: '38' } })
+    expect(harness.getByTestId('issue-num-value').textContent).toBe('38')
+    expect(
+      within(harness.getByTestId('issue-preview')).getByText('No.３８'),
+    ).toBeTruthy()
+    expect(
+      within(
+        harness
+          .getByTestId('issue-print')
+          .querySelector('[data-page="page1"]') as HTMLElement,
+      ).getByText('No.３８'),
+    ).toBeTruthy()
+
+    fireEvent.change(issueInput, { target: { value: '４５' } })
+    expect(harness.getByTestId('issue-num-value').textContent).toBe('45')
+    expect(
+      within(harness.getByTestId('issue-preview')).getByText('No.４５'),
+    ).toBeTruthy()
+
+    const carried = carryOverToNextWeek(doc)
+    expect(carried.issueNumber).toBe(39)
+    const carriedPreview = render(<Page1Preview doc={carried} />)
+    expect(within(carriedPreview.container).getByText('No.３９')).toBeTruthy()
+
+    expect(mergeWithPreset({ issueNumber: 38 }).issueNumber).toBe(38)
+    expect(
+      mergeWithPreset({
+        issueNumber: '３８' as unknown as number,
+      }).issueNumber,
+    ).toBe(38)
   })
 
   it('礼拝式順の半角英字・数字が全角化され、ページ番号の数字のみ半角を維持する', () => {
