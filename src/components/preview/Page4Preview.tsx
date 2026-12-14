@@ -110,6 +110,16 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
 
   return (
     <div className="flex flex-col text-neutral-900">
+      {/* 3面から移動された「集会報告」（4面最上部に配置） */}
+      {showMovedMeetingReports && (
+        <MeetingReportsSection
+          doc={doc}
+          targetPage="page4"
+          gapClass="mb-[var(--page-sec-gap,6pt)]"
+          onSelectSection={onSelectSection}
+        />
+      )}
+
       {/* 定例集会ボックス（上部配置オプション時） */}
       {regularMeetingsPosition === 'top' && regularBox}
 
@@ -242,16 +252,6 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
             ))}
           </div>
         </div>
-      )}
-
-      {/* 3面から移動された「集会報告」（次週礼拝予告の下・固定案内文の上） */}
-      {showMovedMeetingReports && (
-        <MeetingReportsSection
-          doc={doc}
-          targetPage="page4"
-          gapClass="bulletin-sec-gap"
-          onSelectSection={onSelectSection}
-        />
       )}
 
       {/* 3. 礼拝のために・信仰生活のためにボックス（角丸の実線枠） */}

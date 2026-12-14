@@ -121,7 +121,7 @@ describe('2・3・4面 セクション別出力ページ移動・表示切替・
     expect(p2Preview.queryByText('【献 金 報 告】')).toBeNull()
   })
 
-  it('3面の「集会報告」を 4面 へ移動すると、4面の次週予告と固定案内文の間に配置される', () => {
+  it('3面の「集会報告」を 4面 へ移動すると、4面の最上部に配置される', () => {
     const view = render(<RoutingHarness />)
     const p3Editor = within(view.getByTestId('p3-editor'))
     const p3Preview = within(view.getByTestId('p3-preview'))
@@ -137,24 +137,46 @@ describe('2・3・4面 セクション別出力ページ移動・表示切替・
     fireEvent.click(within(repGroup).getByRole('button', { name: '4面' }))
 
     expect(p3Preview.queryByText('【集 会 報 告】')).toBeNull()
-    const movedHeading = p4Preview.getByText('【集 会 報 告】')
-    const nextWeekHeading = p4Preview.getByText(/<\s*次週/)
-    const guideHeading = p4Preview.getByText('【礼拝のために】')
 
-    // 次週予告の後、固定案内文の前にあること
-    expect(
-      nextWeekHeading.compareDocumentPosition(movedHeading) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
-    expect(
-      movedHeading.compareDocumentPosition(guideHeading) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
+    const assertTopOrder = (container: HTMLElement) => {
+      const scoped = within(container)
+      const movedHeading = scoped.getByText('【集 会 報 告】')
+      const nextWeekHeading = scoped.getByText(/<\s*次週/)
+      const memoHeading = scoped.getByText('≪説教メモ≫')
+      const guideHeading = scoped.getByText('【礼拝のために】')
+      const regularHeading = scoped.getByText('定例')
+
+      expect(
+        movedHeading.compareDocumentPosition(nextWeekHeading) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      expect(
+        nextWeekHeading.compareDocumentPosition(memoHeading) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      expect(
+        memoHeading.compareDocumentPosition(guideHeading) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      expect(
+        guideHeading.compareDocumentPosition(regularHeading) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+
+      const movedSection = container.querySelector(
+        '[data-section-id="p3-meeting-reports"]',
+      ) as HTMLElement
+      expect(movedSection).toBeTruthy()
+      expect(movedSection.className).toContain('mb-[var(--page-sec-gap,6pt)]')
+      expect(movedSection.className).not.toContain('bulletin-sec-gap')
+    }
+
+    assertTopOrder(view.getByTestId('p4-preview'))
 
     const printPage4 = printSheetsEl.querySelector(
       '[data-page="page4"]',
     ) as HTMLElement
-    expect(within(printPage4).getByText('【集 会 報 告】')).toBeTruthy()
+    assertTopOrder(printPage4)
   })
 
   it('4面の「説教メモ・プロフィール」を非表示にしても入力内容は保持され、再表示で復元される', () => {
