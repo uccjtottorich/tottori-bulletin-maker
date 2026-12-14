@@ -8,7 +8,7 @@ import type {
 export const HEADER_LAYOUT_BOUNDS = {
   illustration: {
     scale: { min: 50, max: 150, step: 1 },
-    offsetX: { min: -25, max: 25, step: 0.5 },
+    offsetX: { min: -15, max: 30, step: 0.5 },
     offsetY: { min: -20, max: 20, step: 0.5 },
   },
   title: {

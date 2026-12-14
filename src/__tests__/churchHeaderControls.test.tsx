@@ -34,7 +34,7 @@ function HeaderHarness({ initialDoc }: { initialDoc?: BulletinDocument }) {
         />
       </div>
       <div data-testid="p1-preview">
-        <Page1Preview doc={doc} />
+        <Page1Preview doc={doc} onSelectSection={() => {}} />
       </div>
       <div data-testid="print-sheets">
         <PrintSheets doc={doc} />
@@ -62,12 +62,30 @@ describe('1面 教会ヘッダー独立制御・イラスト差し替え・繰�
     fireEvent.click(editor.getByRole('button', { name: /教会ヘッダー設定/ }))
 
     const layer = preview.getByTestId('church-illustration-layer')
+    expect(layer.className).toContain('pointer-events-none')
     expect(layer.className).toContain('absolute')
+    expect(layer.className).toContain('top-0')
+    expect(layer.className).toContain('left-0')
+    expect(layer.className).not.toContain('preview-interactive-block')
+
+    // スペーサーが削除され、右側の教会情報ブロックが全幅・右寄せで描画されること
+    expect(
+      view.getByTestId('p1-preview').querySelector('.w-\\[35mm\\]'),
+    ).toBeNull()
+    const infoBlock = preview.getByTestId('church-header-info-block')
+    expect(infoBlock.className).toContain('w-full')
+    expect(infoBlock.className).toContain('text-right')
+
+    const xSlider = editor.getByLabelText(
+      '教会イラストのX軸位置',
+    ) as HTMLInputElement
+    expect(xSlider.min).toBe('-15')
+    expect(xSlider.max).toBe('30')
 
     fireEvent.change(editor.getByLabelText('教会イラストのサイズ'), {
       target: { value: '125' },
     })
-    fireEvent.change(editor.getByLabelText('教会イラストのX軸位置'), {
+    fireEvent.change(xSlider, {
       target: { value: '4.5' },
     })
     fireEvent.change(editor.getByLabelText('教会イラストのY軸位置'), {
@@ -88,11 +106,30 @@ describe('1面 教会ヘッダー独立制御・イラスト差し替え・繰�
 
     // PrintSheets 側の 1面にも反映されていること
     const printPage1 = printEl.querySelector('[data-page="page1"]') as HTMLElement
+    const printLayer = within(printPage1).getByTestId('church-illustration-layer')
+    expect(printLayer.className).toContain('pointer-events-none')
+    expect(printLayer.className).toContain('absolute')
+    expect(printLayer.className).toContain('top-0')
+    expect(printLayer.className).toContain('left-0')
+    expect(printLayer.className).not.toContain('preview-interactive-block')
+    const printInfoBlock = within(printPage1).getByTestId(
+      'church-header-info-block',
+    )
+    expect(printInfoBlock.className).toContain('w-full')
+    expect(printInfoBlock.className).toContain('text-right')
+
     const printImg = within(printPage1).getByAltText(
       '教会イラスト',
     ) as HTMLImageElement
     expect(printImg.style.height).toBe(`${(39 * 125) / 100}mm`)
     expect(printImg.style.transform).toBe('translate(4.5mm, -3mm)')
+
+    // 「既定値に戻す」で左上の基準位置(0.0mm, 0.0mm)とサイズ100%に戻ること
+    fireEvent.click(editor.getByRole('button', { name: '既定値に戻す' }))
+    expect(previewImg.style.height).toBe('39mm')
+    expect(previewImg.style.transform).toBe('')
+    expect(printImg.style.height).toBe('39mm')
+    expect(printImg.style.transform).toBe('')
   })
 
   it('イラスト画像のアップロード差し替えと「初期イラストに戻す」が機能する', async () => {
@@ -259,13 +296,23 @@ describe('1面 教会ヘッダー独立制御・イラスト差し替え・繰�
     expect(clamped.churchHeader.customIllustrationDataUrl).toBe('')
     expect(clamped.churchHeader.layout?.illustration).toEqual({
       scale: 150,
-      offsetX: -25,
+      offsetX: -15,
       offsetY: 20,
     })
     expect(clamped.churchHeader.layout?.bulletinTitle).toEqual({
       scale: 60,
       offsetX: 20,
     })
+
+    const upperClamped = mergeWithPreset({
+      schemaVersion: 3,
+      churchHeader: {
+        layout: {
+          illustration: { offsetX: 100 },
+        },
+      },
+    })
+    expect(upperClamped.churchHeader.layout?.illustration.offsetX).toBe(30)
 
     expect(() =>
       parseBulletinJson(

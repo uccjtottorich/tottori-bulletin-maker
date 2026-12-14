@@ -133,50 +133,45 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
   return (
     <div className="flex flex-col text-neutral-900">
       {/* Top Church Header + Issue Banner (matches sample_outer.png) */}
-      <div className="relative flex items-end justify-between gap-2">
-        {churchHeader.showIllustration ? (
-          <>
-            {/* Fixed spacer keeps right text column stationary regardless of illustration scale/offset */}
-            <div className="h-[39mm] w-[35mm] shrink-0" aria-hidden="true" />
-            <div
-              data-testid="church-illustration-layer"
-              className={`absolute bottom-0 left-0 z-0 ${interactive ? 'preview-interactive-block' : ''}`}
-              title={interactive ? 'クリックして「教会ヘッダー」を編集' : undefined}
-              onClick={
-                onSelectSection
-                  ? (e) => {
-                      e.stopPropagation()
-                      onSelectSection('page1', 'p1-church-header')
+      <div
+        className={`relative flex flex-col justify-between ${churchHeader.showIllustration ? 'min-h-[39mm]' : 'min-h-[31mm]'}`}
+      >
+        {churchHeader.showIllustration && (
+          <div
+            data-testid="church-illustration-layer"
+            className="pointer-events-none absolute top-0 left-0 z-0"
+          >
+            <img
+              src={illustrationSrc}
+              alt="教会イラスト"
+              className="block w-auto max-w-none object-contain mix-blend-multiply contrast-[1.22] brightness-[1.03]"
+              style={{
+                height: `${(39 * illusLayout.scale) / 100}mm`,
+                ...(illusLayout.offsetX !== 0 || illusLayout.offsetY !== 0
+                  ? {
+                      transform: `translate(${illusLayout.offsetX}mm, ${illusLayout.offsetY}mm)`,
                     }
-                  : undefined
-              }
-            >
-              <img
-                src={illustrationSrc}
-                alt="教会イラスト"
-                className="block w-auto max-w-none object-contain mix-blend-multiply contrast-[1.22] brightness-[1.03]"
-                style={{
-                  height: `${(39 * illusLayout.scale) / 100}mm`,
-                  ...(illusLayout.offsetX !== 0 || illusLayout.offsetY !== 0
-                    ? {
-                        transform: `translate(${illusLayout.offsetX}mm, ${illusLayout.offsetY}mm)`,
-                      }
-                    : {}),
-                }}
-              />
-              {renderBadge('教会ヘッダー')}
-            </div>
-          </>
-        ) : (
-          <div className="h-[31mm]" />
+                  : {}),
+              }}
+            />
+          </div>
         )}
 
         <div
-          className="relative z-10 flex min-w-0 flex-1 flex-col justify-between self-stretch"
+          className="relative z-10 flex w-full min-w-0 flex-1 flex-col justify-between"
           style={getBlockContainerStyle('header')}
         >
           <div
-            {...selectProps('p1-issue', '号数・日付・礼拝名')}
+            className={`${churchHeader.showIllustration ? 'ml-[37mm]' : ''} ${interactive ? 'preview-interactive-block' : ''}`.trim() || undefined}
+            title={interactive ? 'クリックして「号数・日付・礼拝名」を編集' : undefined}
+            onClick={
+              onSelectSection
+                ? (e) => {
+                    e.stopPropagation()
+                    onSelectSection('page1', 'p1-issue')
+                  }
+                : undefined
+            }
           >
             <div className="w-full border-b-[0.75px] border-neutral-500 pb-0.5 text-right text-[0.94em] tracking-[0.06em]">
               {formatFullwidthJapaneseDate(date)}
@@ -207,7 +202,8 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
           </div>
 
           <div
-            className={`mt-1 text-right ${interactive ? 'preview-interactive-block' : ''}`}
+            data-testid="church-header-info-block"
+            className={`mt-1 w-full text-right ${interactive ? 'preview-interactive-block' : ''}`}
             style={{ lineHeight: infoLayout.lineHeight }}
             title={interactive ? 'クリックして「教会ヘッダー」を編集' : undefined}
             onClick={
