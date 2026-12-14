@@ -22,10 +22,10 @@ export const HEADER_LAYOUT_BOUNDS = {
 } as const
 
 export const DEFAULT_CHURCH_HEADER_LAYOUT: ChurchHeaderLayout = {
-  illustration: { scale: 100, offsetX: 0, offsetY: 0 },
-  bulletinTitle: { scale: 100, offsetX: 0 },
-  denomination: { scale: 100, offsetX: 0 },
-  churchName: { scale: 100, offsetX: 0 },
+  illustration: { scale: 111, offsetX: 1.5, offsetY: -0.5 },
+  bulletinTitle: { scale: 101, offsetX: 0 },
+  denomination: { scale: 111, offsetX: 0 },
+  churchName: { scale: 111, offsetX: -0.5 },
   infoBlock: { fontScale: 100, lineHeight: 1.26 },
 }
 

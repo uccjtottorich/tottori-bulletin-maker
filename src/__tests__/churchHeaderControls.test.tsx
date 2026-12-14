@@ -58,8 +58,16 @@ describe('1面 教会ヘッダー独立制御・イラスト差し替え・繰�
     const preview = within(view.getByTestId('p1-preview'))
     const printEl = view.getByTestId('print-sheets')
 
+    // 初期状態（既定値）では変更インジケーター（紫ドット）は非表示で、「既定値に戻す」は無効
+    expect(editor.queryByTestId('church-header-layout-modified-dot')).toBeNull()
+
     // 教会ヘッダー設定を開く
     fireEvent.click(editor.getByRole('button', { name: /教会ヘッダー設定/ }))
+
+    const resetLayoutBtn = editor.getByRole('button', {
+      name: '既定値に戻す',
+    }) as HTMLButtonElement
+    expect(resetLayoutBtn.disabled).toBe(true)
 
     const layer = preview.getByTestId('church-illustration-layer')
     expect(layer.className).toContain('pointer-events-none')
@@ -76,33 +84,79 @@ describe('1面 教会ヘッダー独立制御・イラスト差し替え・繰�
     expect(infoBlock.className).toContain('w-full')
     expect(infoBlock.className).toContain('text-right')
 
+    // 既定値（イラスト: 111% / +1.5mm / -0.5mm、週報: 101% / 0.0mm、教団名: 111% / 0.0mm、教会名: 111% / -0.5mm、下部情報: 100% / 1.26）
+    const scaleSlider = editor.getByLabelText(
+      '教会イラストのサイズ',
+    ) as HTMLInputElement
     const xSlider = editor.getByLabelText(
       '教会イラストのX軸位置',
     ) as HTMLInputElement
+    const ySlider = editor.getByLabelText(
+      '教会イラストのY軸位置',
+    ) as HTMLInputElement
+    expect(scaleSlider.value).toBe('111')
+    expect(xSlider.value).toBe('1.5')
+    expect(ySlider.value).toBe('-0.5')
     expect(xSlider.min).toBe('-15')
     expect(xSlider.max).toBe('30')
+    expect(
+      (editor.getByLabelText('週報タイトルのサイズ') as HTMLInputElement).value,
+    ).toBe('101')
+    expect(
+      (editor.getByLabelText('週報タイトルのX軸位置') as HTMLInputElement).value,
+    ).toBe('0')
+    expect(
+      (editor.getByLabelText('教団名のサイズ') as HTMLInputElement).value,
+    ).toBe('111')
+    expect(
+      (editor.getByLabelText('教団名のX軸位置') as HTMLInputElement).value,
+    ).toBe('0')
+    expect(
+      (editor.getByLabelText('教会名のサイズ') as HTMLInputElement).value,
+    ).toBe('111')
+    expect(
+      (editor.getByLabelText('教会名のX軸位置') as HTMLInputElement).value,
+    ).toBe('-0.5')
+    expect(
+      (
+        editor.getByLabelText(
+          '下部情報ブロックの文字サイズ',
+        ) as HTMLInputElement
+      ).value,
+    ).toBe('100')
+    expect(
+      (editor.getByLabelText('下部情報ブロックの行間') as HTMLInputElement)
+        .value,
+    ).toBe('1.26')
 
-    fireEvent.change(editor.getByLabelText('教会イラストのサイズ'), {
+    const previewImg = within(layer).getByAltText('教会イラスト') as HTMLImageElement
+    expect(previewImg.style.height).toBe(`${(39 * 111) / 100}mm`)
+    expect(previewImg.style.transform).toBe('translate(1.5mm, -0.5mm)')
+
+    fireEvent.change(scaleSlider, {
       target: { value: '125' },
     })
     fireEvent.change(xSlider, {
       target: { value: '4.5' },
     })
-    fireEvent.change(editor.getByLabelText('教会イラストのY軸位置'), {
+    fireEvent.change(ySlider, {
       target: { value: '-3' },
     })
 
-    const previewImg = within(layer).getByAltText('教会イラスト') as HTMLImageElement
+    expect(editor.getByTestId('church-header-layout-modified-dot')).toBeTruthy()
+    expect(resetLayoutBtn.disabled).toBe(false)
     expect(previewImg.style.height).toBe(`${(39 * 125) / 100}mm`)
     expect(previewImg.style.transform).toBe('translate(4.5mm, -3mm)')
 
-    // タイトル・教団名・教会名の transform は変わっていないこと
+    // タイトル・教団名・教会名の transform は既定値のまま変わっていないこと
     const titleEl = view
       .getByTestId('p1-preview')
       .querySelector('.bulletin-title-gyosho') as HTMLElement
     expect(titleEl.style.transform).toBe('')
     expect(preview.getByText('日本基督教団').style.transform).toBe('')
-    expect(preview.getByText('架空テスト教会').style.transform).toBe('')
+    expect(preview.getByText('架空テスト教会').style.transform).toBe(
+      'translateX(-0.5mm)',
+    )
 
     // PrintSheets 側の 1面にも反映されていること
     const printPage1 = printEl.querySelector('[data-page="page1"]') as HTMLElement
@@ -124,12 +178,14 @@ describe('1面 教会ヘッダー独立制御・イラスト差し替え・繰�
     expect(printImg.style.height).toBe(`${(39 * 125) / 100}mm`)
     expect(printImg.style.transform).toBe('translate(4.5mm, -3mm)')
 
-    // 「既定値に戻す」で左上の基準位置(0.0mm, 0.0mm)とサイズ100%に戻ること
-    fireEvent.click(editor.getByRole('button', { name: '既定値に戻す' }))
-    expect(previewImg.style.height).toBe('39mm')
-    expect(previewImg.style.transform).toBe('')
-    expect(printImg.style.height).toBe('39mm')
-    expect(printImg.style.transform).toBe('')
+    // 「既定値に戻す」で新既定値（111% / +1.5mm / -0.5mm）に戻り、変更インジケーターも消えること
+    fireEvent.click(resetLayoutBtn)
+    expect(previewImg.style.height).toBe(`${(39 * 111) / 100}mm`)
+    expect(previewImg.style.transform).toBe('translate(1.5mm, -0.5mm)')
+    expect(printImg.style.height).toBe(`${(39 * 111) / 100}mm`)
+    expect(printImg.style.transform).toBe('translate(1.5mm, -0.5mm)')
+    expect(editor.queryByTestId('church-header-layout-modified-dot')).toBeNull()
+    expect(resetLayoutBtn.disabled).toBe(true)
   })
 
   it('イラスト画像のアップロード差し替えと「初期イラストに戻す」が機能する', async () => {
@@ -262,7 +318,15 @@ describe('1面 教会ヘッダー独立制御・イラスト差し替え・繰�
     expect(nextDoc.churchHeader.layout).not.toBe(doc.churchHeader.layout)
   })
 
-  it('ヘッダー拡張フィールドの無い旧JSONを読み込んでも既定値で正規化され、未来バージョンは拒否される', () => {
+  it('ヘッダー拡張フィールドの無い旧JSONを読み込んでも既定値で正規化され、保存済みレイアウトは重複拡大せず保持され、未来バージョンは拒否される', () => {
+    expect(DEFAULT_CHURCH_HEADER_LAYOUT).toEqual({
+      illustration: { scale: 111, offsetX: 1.5, offsetY: -0.5 },
+      bulletinTitle: { scale: 101, offsetX: 0 },
+      denomination: { scale: 111, offsetX: 0 },
+      churchName: { scale: 111, offsetX: -0.5 },
+      infoBlock: { fontScale: 100, lineHeight: 1.26 },
+    })
+
     for (const rawInput of [
       { version: 1, churchHeader: { churchName: '架空旧教会' } },
       {
@@ -281,6 +345,32 @@ describe('1面 教会ヘッダー独立制御・イラスト差し替え・繰�
       expect(loaded.churchHeader.customIllustrationDataUrl).toBe('')
       expect(loaded.churchHeader.layout).toEqual(DEFAULT_CHURCH_HEADER_LAYOUT)
     }
+
+    // 既に layout を保存済みのJSON（例: No.38 等）は数値が重複拡大されずそのまま維持されること
+    const savedNo38 = parseBulletinJson(
+      JSON.stringify({
+        schemaVersion: 3,
+        version: 1,
+        issueNumber: 38,
+        churchHeader: {
+          churchName: '架空38号教会',
+          layout: {
+            illustration: { scale: 100, offsetX: 0, offsetY: 0 },
+            bulletinTitle: { scale: 100, offsetX: 0 },
+            denomination: { scale: 100, offsetX: 0 },
+            churchName: { scale: 100, offsetX: 0 },
+            infoBlock: { fontScale: 100, lineHeight: 1.26 },
+          },
+        },
+      }),
+    )
+    expect(savedNo38.churchHeader.layout).toEqual({
+      illustration: { scale: 100, offsetX: 0, offsetY: 0 },
+      bulletinTitle: { scale: 100, offsetX: 0 },
+      denomination: { scale: 100, offsetX: 0 },
+      churchName: { scale: 100, offsetX: 0 },
+      infoBlock: { fontScale: 100, lineHeight: 1.26 },
+    })
 
     // 不正な値・範囲外の値もクランプ/正規化されること
     const clamped = mergeWithPreset({

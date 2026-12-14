@@ -177,6 +177,7 @@ export function Page1Editor({
   const orderItems = getEffectiveOrderItems(page1)
   const hasCommunion = hasCommunionOrderItem(page1)
   const headerLayout = normalizeChurchHeaderLayout(churchHeader.layout)
+  const isHeaderLayoutModified = isChurchHeaderLayoutModified(headerLayout)
   const hasCustomIllustration = Boolean(
     normalizeCustomIllustrationDataUrl(churchHeader.customIllustrationDataUrl),
   )
@@ -1017,6 +1018,13 @@ export function Page1Editor({
               <ChevronRight className="h-4 w-4 shrink-0" />
             )}
             <span>教会ヘッダー設定（固定情報・イラスト）</span>
+            {isHeaderLayoutModified && (
+              <span
+                data-testid="church-header-layout-modified-dot"
+                className="h-2 w-2 shrink-0 rounded-full bg-indigo-600"
+                title="サイズ・位置を既定値から変更中"
+              />
+            )}
           </button>
           <CardTuningToggleButton
             open={headerTuningOpen}
@@ -1227,7 +1235,7 @@ export function Page1Editor({
                 </span>
                 <button
                   type="button"
-                  disabled={!isChurchHeaderLayoutModified(headerLayout)}
+                  disabled={!isHeaderLayoutModified}
                   onClick={() =>
                     onUpdateDoc((prev) => ({
                       ...prev,
