@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createFactorySamplePreset } from '../data/samplePreset'
 import type { BulletinDocument } from '../types/bulletin'
+import { getEffectiveOrderItems } from '../utils/worshipOrder'
 import {
   addDaysIso,
   carryOverToNextWeek,
@@ -102,9 +103,12 @@ describe('次週へ繰越および会計年度切替ロジック', () => {
           startTime: '10:30',
           sermonTitle: '「よみがえりの主」',
           scripture: 'ヨハネ20：1〜18',
+          scripturePage: '210',
+          scriptureTestament: '新約',
           callToWorship: '93-1-1',
           hymns: '83-146-432-91',
           responsivePsalm: '118：1〜14',
+          responsivePsalmPage: '125',
           preacher: '架空 牧師',
           presider: '架空 司式者',
           organist: '架空 奏楽者',
@@ -143,6 +147,17 @@ describe('次週へ繰越および会計年度切替ロジック', () => {
     expect(aprilDoc.page1.sermonHymn).toBe('讃146')
     expect(aprilDoc.page1.specialToggles.communion.enabled).toBe(false)
     expect(aprilDoc.page1.communionServers).toBe('')
+    // 聖書・交読詩編のページ（旧新約区分含む）もセットで昇格
+    expect(aprilDoc.page1.scripturePage).toBe('210')
+    expect(aprilDoc.page1.scriptureTestament).toBe('新約')
+    expect(aprilDoc.page1.responsivePsalmPage).toBe('125')
+    const promotedItems = getEffectiveOrderItems(aprilDoc.page1)
+    const promotedScriptureItem = promotedItems.find(
+      (it) => it.id === 'scripture',
+    )
+    expect(promotedScriptureItem?.page).toBe('210')
+    expect(promotedScriptureItem?.testament).toBe('新約')
+    expect(promotedItems.find((it) => it.id === 'psalm')?.page).toBe('125')
 
     // 集会予定昇格・集会報告テンプレート生成・継続お知らせ選別
     expect(aprilDoc.page2.thisWeekMeetings[0]?.title).toBe(
@@ -161,6 +176,8 @@ describe('次週へ繰越および会計年度切替ロジック', () => {
     expect(aprilDoc.page3.offerings.worshipAmount).toBe('')
     expect(aprilDoc.page4.sermonMemoBody).toBe('')
     expect(aprilDoc.page4.nextWeek.dateLabel).toBe('4月11日')
+    expect(aprilDoc.page4.nextWeek.scripturePage).toBe('')
+    expect(aprilDoc.page4.nextWeek.responsivePsalmPage).toBe('')
   })
 
   it('日本の会計年度境界（3月31日・4月1日・1月3日）を正確に判定する', () => {

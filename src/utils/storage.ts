@@ -5,6 +5,7 @@ import {
   CURRENT_BULLETIN_SCHEMA_VERSION,
   type CustomDefaultsStore,
   type LongLabelStyle,
+  type NextWeekPreviewData,
   type OfferingData,
   type Page1Data,
   type PageKey,
@@ -25,6 +26,12 @@ import {
   LONG_LABEL_BOUNDS,
   ZERO_BLOCK_OFFSETS,
 } from './autoFit'
+import {
+  getOrderItemPageKind,
+  normalizePageNumberInput,
+  normalizeTestament,
+  resolveStructuredPage,
+} from './scripturePage'
 import {
   buildLegacyOrderItems,
   getLongOrderLabelItems,
@@ -277,9 +284,32 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
     }
   }
 
+  // 交読詩編・聖書のページ番号: 旧形式（本文内の「（旧約p.1152）」等）から構造化フィールドへ移行
+  const rawPage1Rec = (raw.page1 ?? {}) as Record<string, unknown>
+  const psalmResolved = resolveStructuredPage({
+    rawContent: rawPage1Rec.responsivePsalm,
+    rawPage: rawPage1Rec.responsivePsalmPage,
+  })
+  const scriptureResolved = resolveStructuredPage({
+    rawContent: rawPage1Rec.scripture,
+    rawPage: rawPage1Rec.scripturePage,
+    rawTestament: rawPage1Rec.scriptureTestament,
+  })
+
   const baseDraftPage1: Page1Data = {
     ...base.page1,
     ...restRawPage1,
+    responsivePsalm: psalmResolved?.content ?? base.page1.responsivePsalm,
+    responsivePsalmPage: psalmResolved
+      ? psalmResolved.page
+      : base.page1.responsivePsalmPage,
+    scripture: scriptureResolved?.content ?? base.page1.scripture,
+    scripturePage: scriptureResolved
+      ? scriptureResolved.page
+      : base.page1.scripturePage,
+    scriptureTestament: scriptureResolved
+      ? scriptureResolved.testament
+      : base.page1.scriptureTestament,
     serviceTitleStyle: mergeServiceTitleStyle(
       raw.page1?.serviceTitleStyle,
       base.page1.serviceTitleStyle,
@@ -310,16 +340,42 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
     const sanitizedOrderItems: WorshipOrderItem[] = rawOrderItems.map(
       (item, idx) => {
         const rec = (item ?? {}) as Partial<WorshipOrderItem>
+        const id =
+          typeof rec.id === 'string' && rec.id ? rec.id : `order-restored-${idx}`
+        const label = typeof rec.label === 'string' ? rec.label : ''
+        const pageKind = getOrderItemPageKind({ id, label })
+        let content = typeof rec.content === 'string' ? rec.content : ''
+        let pageFields: Pick<WorshipOrderItem, 'page' | 'testament'> = {
+          ...(typeof rec.page === 'string'
+            ? { page: normalizePageNumberInput(rec.page) }
+            : {}),
+          ...(typeof rec.testament === 'string'
+            ? { testament: normalizeTestament(rec.testament) }
+            : {}),
+        }
+        if (pageKind) {
+          const resolved = resolveStructuredPage({
+            rawContent: rec.content,
+            rawPage: rec.page,
+            rawTestament: pageKind === 'scripture' ? rec.testament : undefined,
+          })
+          content = resolved?.content ?? ''
+          pageFields =
+            pageKind === 'scripture'
+              ? {
+                  page: resolved?.page ?? '',
+                  testament: resolved?.testament ?? '旧約',
+                }
+              : { page: resolved?.page ?? '' }
+        }
         return {
-          id:
-            typeof rec.id === 'string' && rec.id
-              ? rec.id
-              : `order-restored-${idx}`,
-          label: typeof rec.label === 'string' ? rec.label : '',
-          content: typeof rec.content === 'string' ? rec.content : '',
+          id,
+          label,
+          content,
           leader: typeof rec.leader === 'string' ? rec.leader : '',
           stand: Boolean(rec.stand),
           ...(typeof rec.subLine === 'string' ? { subLine: rec.subLine } : {}),
+          ...pageFields,
         }
       },
     )
@@ -607,10 +663,36 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
         raw.page4?.serviceTitleStyle,
         base.page4.serviceTitleStyle,
       ),
-      nextWeek: {
-        ...base.page4.nextWeek,
-        ...(raw.page4?.nextWeek ?? {}),
-      },
+      nextWeek: ((): NextWeekPreviewData => {
+        const rawNextWeek = (raw.page4?.nextWeek ?? {}) as Record<
+          string,
+          unknown
+        >
+        const merged: NextWeekPreviewData = {
+          ...base.page4.nextWeek,
+          ...(rawNextWeek as Partial<NextWeekPreviewData>),
+        }
+        const nwScripture = resolveStructuredPage({
+          rawContent: rawNextWeek.scripture,
+          rawPage: rawNextWeek.scripturePage,
+          rawTestament: rawNextWeek.scriptureTestament,
+        })
+        if (nwScripture) {
+          merged.scripture = nwScripture.content ?? base.page4.nextWeek.scripture
+          merged.scripturePage = nwScripture.page
+          merged.scriptureTestament = nwScripture.testament
+        }
+        const nwPsalm = resolveStructuredPage({
+          rawContent: rawNextWeek.responsivePsalm,
+          rawPage: rawNextWeek.responsivePsalmPage,
+        })
+        if (nwPsalm) {
+          merged.responsivePsalm =
+            nwPsalm.content ?? base.page4.nextWeek.responsivePsalm
+          merged.responsivePsalmPage = nwPsalm.page
+        }
+        return merged
+      })(),
       forWorship: Array.isArray(raw.page4?.forWorship)
         ? raw.page4.forWorship
         : base.page4.forWorship,

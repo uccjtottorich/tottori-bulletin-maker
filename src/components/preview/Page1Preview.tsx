@@ -13,6 +13,7 @@ import {
   getEffectiveLongLabelStyle,
   getServiceTitleInlineStyle,
 } from '../../utils/autoFit'
+import { appendPageLabel } from '../../utils/scripturePage'
 import {
   formatFullwidthJapaneseDate,
   formatIssueNumber,
@@ -243,7 +244,11 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
                 cleanWorshipLabel(row.label),
               )
               const charCount = Array.from(cleanLabel).length
-              const hasContent = row.content.trim().length > 0
+              const displayContent = appendPageLabel(
+                formatWorshipNumerals(row.content),
+                row.pageLabel,
+              )
+              const hasContent = displayContent.trim().length > 0
               const hasLeader = row.leader.trim().length > 0
               const effectiveLongStyle = getEffectiveLongLabelStyle(
                 page1.longLabelOverrides,
@@ -329,14 +334,14 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
                                       },
                                     )}
                                   >
-                                    {formatWorshipNumerals(row.content)}
+                                    {displayContent}
                                   </span>
                                 </span>
                               )
                             })()
                           ) : (
                             <span className="min-w-0 text-left leading-snug">
-                              {formatWorshipNumerals(row.content)}
+                              {displayContent}
                             </span>
                           )}
                           {hasLeader && <TrailingLeaderLine style={leaderStyle} />}

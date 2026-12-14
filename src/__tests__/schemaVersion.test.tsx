@@ -134,6 +134,8 @@ function createMockWorkspace(initialFiles: Record<string, string> = {}) {
 }
 
 describe('schemaVersion の導入・後方互換性・将来バージョン保護・出力同一性', () => {
+  const FUTURE_SCHEMA_VERSION = CURRENT_BULLETIN_SCHEMA_VERSION + 1
+
   beforeEach(() => {
     localStorage.clear()
     sessionStorage.clear()
@@ -149,14 +151,14 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
     vi.restoreAllMocks()
   })
 
-  it('新規JSON生成とエクスポートは最上位先頭に schemaVersion: 1 を含み、既存キー構造を維持する', async () => {
+  it('新規JSON生成とエクスポートは最上位先頭に現在の schemaVersion を含み、既存キー構造を維持する', async () => {
     const factory = createFactorySamplePreset()
     const sample = createSamplePreset()
 
-    expect(factory.schemaVersion).toBe(1)
+    expect(factory.schemaVersion).toBe(CURRENT_BULLETIN_SCHEMA_VERSION)
     expect(factory.version).toBe(1)
     expect(Object.keys(factory)[0]).toBe('schemaVersion')
-    expect(sample.schemaVersion).toBe(1)
+    expect(sample.schemaVersion).toBe(CURRENT_BULLETIN_SCHEMA_VERSION)
     expect(sample.version).toBe(1)
     expect(Object.keys(sample)[0]).toBe('schemaVersion')
 
@@ -179,7 +181,7 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
     expect(exportedObj.version).toBe(1)
   })
 
-  it('schemaVersion のない旧JSONを読み込んでも元データを変更・欠落させず version 1 として扱い、再保存時に先頭へ schemaVersion: 1 を付与する', () => {
+  it('schemaVersion のない旧JSONを読み込んでも元データを変更・欠落させず現行 schemaVersion として扱い、再保存時に先頭へ schemaVersion を付与する', () => {
     const legacyOriginal = {
       version: 1,
       issueNumber: 120,
@@ -214,7 +216,7 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
     expect('schemaVersion' in legacyOriginal).toBe(false)
 
     // 読み込み結果の検証
-    expect(loaded.schemaVersion).toBe(1)
+    expect(loaded.schemaVersion).toBe(CURRENT_BULLETIN_SCHEMA_VERSION)
     expect(loaded.version).toBe(1)
     expect(Object.keys(loaded)[0]).toBe('schemaVersion')
     expect(loaded.issueNumber).toBe(120)
@@ -224,17 +226,17 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
     expect(loaded.notices[0]?.body).toBe('元の本文を保持')
     expect(mergedFromObj).toEqual(loaded)
 
-    // 再保存（シリアライズ）時に先頭に schemaVersion: 1 が出力されること
+    // 再保存（シリアライズ）時に先頭に schemaVersion が出力されること
     const reserialized = JSON.parse(
       serializeBulletinJson(loaded, true),
     ) as Record<string, unknown>
     expect(Object.keys(reserialized)[0]).toBe('schemaVersion')
-    expect(reserialized.schemaVersion).toBe(1)
+    expect(reserialized.schemaVersion).toBe(CURRENT_BULLETIN_SCHEMA_VERSION)
     expect(reserialized.version).toBe(1)
     expect(reserialized.issueNumber).toBe(120)
   })
 
-  it('自動保存（sessionStorage / 作業フォルダ）とリロード復元で schemaVersion: 1 が維持・補完される', async () => {
+  it('自動保存（sessionStorage / 作業フォルダ）とリロード復元で現行 schemaVersion が維持・補完される', async () => {
     // 1. sessionStorage の通常保存・復元
     const doc = createSamplePreset()
     doc.issueNumber = 321
@@ -244,7 +246,7 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
       'schemaVersion',
     )
     const restored = loadDraftFromSessionStorage()
-    expect(restored.schemaVersion).toBe(1)
+    expect(restored.schemaVersion).toBe(CURRENT_BULLETIN_SCHEMA_VERSION)
     expect(restored.issueNumber).toBe(321)
 
     // 2. schemaVersion なしの旧 sessionStorage 下書きの復元
@@ -258,7 +260,9 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
     )
     const legacyRestored = loadDraftFromSessionStorageWithStatus()
     expect(legacyRestored.unsupportedSchemaError).toBeNull()
-    expect(legacyRestored.doc.schemaVersion).toBe(1)
+    expect(legacyRestored.doc.schemaVersion).toBe(
+      CURRENT_BULLETIN_SCHEMA_VERSION,
+    )
     expect(legacyRestored.doc.issueNumber).toBe(222)
 
     // 3. 作業フォルダへの保存と自動保存
@@ -268,10 +272,10 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
       mockFs.diskFiles.get('json/2026年度/主日週報_2026-12-06.json')!,
     ) as Record<string, unknown>
     expect(Object.keys(written)[0]).toBe('schemaVersion')
-    expect(written.schemaVersion).toBe(1)
+    expect(written.schemaVersion).toBe(CURRENT_BULLETIN_SCHEMA_VERSION)
   })
 
-  it('作業フォルダから schemaVersion なしの旧JSONを開いても元ファイルは自動上書きされず、編集時の自動保存で schemaVersion: 1 が付与される', async () => {
+  it('作業フォルダから schemaVersion なしの旧JSONを開いても元ファイルは自動上書きされず、編集時の自動保存で現行 schemaVersion が付与される', async () => {
     vi.useFakeTimers()
 
     const legacyRawText = JSON.stringify(
@@ -331,9 +335,9 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
     expect(mockFs.writeCount.get(targetPath) ?? 0).toBe(0)
     expect(mockFs.diskFiles.get(targetPath)).toBe(legacyRawText)
     expect(onLoadDocument).toHaveBeenCalledTimes(1)
-    expect(currentDoc.schemaVersion).toBe(1)
+    expect(currentDoc.schemaVersion).toBe(CURRENT_BULLETIN_SCHEMA_VERSION)
 
-    // ユーザーが編集すると自動保存が走り schemaVersion: 1 付きで保存される
+    // ユーザーが編集すると自動保存が走り現行 schemaVersion 付きで保存される
     const edited: BulletinDocument = {
       ...currentDoc,
       churchHeader: {
@@ -353,20 +357,20 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
       unknown
     >
     expect(Object.keys(savedObj)[0]).toBe('schemaVersion')
-    expect(savedObj.schemaVersion).toBe(1)
+    expect(savedObj.schemaVersion).toBe(CURRENT_BULLETIN_SCHEMA_VERSION)
     expect((savedObj.churchHeader as { churchName: string }).churchName).toBe(
       '架空更新後教会',
     )
   })
 
-  it('次週へ繰越（carryOverToNextWeek）で生成される新規週報JSONにも先頭に schemaVersion: 1 が含まれる', () => {
+  it('次週へ繰越（carryOverToNextWeek）で生成される新規週報JSONにも先頭に現行 schemaVersion が含まれる', () => {
     const legacyLike = mergeWithPreset({
       issueNumber: 50,
       date: '2026-12-06',
     })
     const carried = carryOverToNextWeek(legacyLike)
 
-    expect(carried.schemaVersion).toBe(1)
+    expect(carried.schemaVersion).toBe(CURRENT_BULLETIN_SCHEMA_VERSION)
     expect(carried.version).toBe(1)
     expect(Object.keys(carried)[0]).toBe('schemaVersion')
     expect(carried.issueNumber).toBe(51)
@@ -377,7 +381,7 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
       unknown
     >
     expect(Object.keys(serialized)[0]).toBe('schemaVersion')
-    expect(serialized.schemaVersion).toBe(1)
+    expect(serialized.schemaVersion).toBe(CURRENT_BULLETIN_SCHEMA_VERSION)
   })
 
   it('対応バージョンより高い schemaVersion や不正な schemaVersion を拒否し、自動変換・上書き・自動保存を防止する', async () => {
@@ -385,7 +389,9 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
 
     // 1. parseBulletinJson / mergeWithPreset の直接検証
     expect(() =>
-      parseBulletinJson(JSON.stringify({ schemaVersion: 2, issueNumber: 1 })),
+      parseBulletinJson(
+        JSON.stringify({ schemaVersion: FUTURE_SCHEMA_VERSION, issueNumber: 1 }),
+      ),
     ).toThrow(UnsupportedSchemaVersionError)
     expect(() => mergeWithPreset({ schemaVersion: 99 })).toThrow(
       UnsupportedSchemaVersionError,
@@ -394,20 +400,22 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
       parseBulletinJson(
         JSON.stringify({
           format: 'tottori-bulletin-legacy-backup',
-          schemaVersion: 2,
+          schemaVersion: FUTURE_SCHEMA_VERSION,
           bulletin: { issueNumber: 1 },
         }),
       ),
     ).toThrow(UnsupportedSchemaVersionError)
     expect(() => mergeWithPreset({ schemaVersion: 0 })).toThrow()
     expect(() => mergeWithPreset({ schemaVersion: -1 })).toThrow()
-    expect(() => mergeWithPreset({ schemaVersion: '2' })).toThrow()
+    expect(() =>
+      mergeWithPreset({ schemaVersion: String(FUTURE_SCHEMA_VERSION) }),
+    ).toThrow()
     expect(() => mergeWithPreset({ schemaVersion: null })).toThrow()
 
-    // 2. 作業フォルダから schemaVersion: 2 のファイルを開いても警告し、読込・上書き・自動保存を行わない
+    // 2. 作業フォルダから将来バージョンのファイルを開いても警告し、読込・上書き・自動保存を行わない
     const futureText = JSON.stringify(
       {
-        schemaVersion: 2,
+        schemaVersion: FUTURE_SCHEMA_VERSION,
         version: 1,
         issueNumber: 999,
         date: '2026-12-20',
@@ -458,15 +466,15 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
     expect(mockFs.writeCount.get(futurePath) ?? 0).toBe(0)
     expect(mockFs.diskFiles.get(futurePath)).toBe(futureText)
     expect(onToast).toHaveBeenCalledWith(
-      expect.stringContaining('schemaVersion: 2'),
+      expect.stringContaining(`schemaVersion: ${FUTURE_SCHEMA_VERSION}`),
       'error',
     )
   })
 
-  it('App で sessionStorage に schemaVersion: 2 のデータがある場合および手動JSON読込で schemaVersion: 2 を開いた場合、警告を表示し既存データの上書き・自動保存を行わない', async () => {
-    // 1. sessionStorage に schemaVersion: 2 が保存されている状態で起動
+  it('App で sessionStorage に将来バージョンのデータがある場合および手動JSON読込で将来バージョンを開いた場合、警告を表示し既存データの上書き・自動保存を行わない', async () => {
+    // 1. sessionStorage に将来バージョンが保存されている状態で起動
     const futureDraft = JSON.stringify({
-      schemaVersion: 2,
+      schemaVersion: FUTURE_SCHEMA_VERSION,
       version: 1,
       issueNumber: 888,
       date: '2026-12-27',
@@ -476,7 +484,9 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
     const view = render(<App />)
 
     await waitFor(() => {
-      expect(view.getByRole('status').textContent).toContain('schemaVersion: 2')
+      expect(view.getByRole('status').textContent).toContain(
+        `schemaVersion: ${FUTURE_SCHEMA_VERSION}`,
+      )
     })
     // sessionStorage 上の未来バージョンデータが初期プリセットで上書きされていないこと
     expect(sessionStorage.getItem(SESSION_DRAFT_STORAGE_KEY)).toBe(futureDraft)
@@ -489,7 +499,7 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
     cleanup()
     sessionStorage.clear()
 
-    // 3. 通常の起動状態で手動JSON読込から schemaVersion: 2 ファイルを読み込んだ場合
+    // 3. 通常の起動状態で手動JSON読込から将来バージョンファイルを読み込んだ場合
     const appView = render(<App />)
     await waitFor(() => {
       expect(sessionStorage.getItem(SESSION_DRAFT_STORAGE_KEY)).not.toBeNull()
@@ -514,7 +524,9 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
     })
 
     await waitFor(() => {
-      expect(appView.getByRole('status').textContent).toContain('schemaVersion: 2')
+      expect(appView.getByRole('status').textContent).toContain(
+        `schemaVersion: ${FUTURE_SCHEMA_VERSION}`,
+      )
     })
     // 現在の編集データおよび sessionStorage が未来JSONで上書きされないこと
     expect(appView.queryByDisplayValue('888')).toBeNull()
@@ -523,7 +535,7 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
     )
   })
 
-  it('旧JSON読み込み時と schemaVersion: 1 再保存時で4面プレビューおよび印刷/PDF出力が完全に同一である', () => {
+  it('旧JSON読み込み時と現行 schemaVersion 再保存時で4面プレビューおよび印刷/PDF出力が完全に同一である', () => {
     const legacyDocInput = {
       version: 1,
       issueNumber: 15,
@@ -597,7 +609,7 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
 
   it('未対応の schemaVersion により自動保存が遮断された後でも、正常なJSONの明示的読込または新規週報作成（次週へ繰越・初期サンプル復元）で自動保存が再開する', async () => {
     const futureDraft = JSON.stringify({
-      schemaVersion: 2,
+      schemaVersion: FUTURE_SCHEMA_VERSION,
       version: 1,
       issueNumber: 888,
       date: '2026-12-27',
@@ -607,7 +619,9 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
     sessionStorage.setItem(SESSION_DRAFT_STORAGE_KEY, futureDraft)
     const viewA = render(<App />)
     await waitFor(() => {
-      expect(viewA.getByRole('status').textContent).toContain('schemaVersion: 2')
+      expect(viewA.getByRole('status').textContent).toContain(
+        `schemaVersion: ${FUTURE_SCHEMA_VERSION}`,
+      )
     })
     expect(sessionStorage.getItem(SESSION_DRAFT_STORAGE_KEY)).toBe(futureDraft)
 
@@ -658,7 +672,9 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
     sessionStorage.setItem(SESSION_DRAFT_STORAGE_KEY, futureDraft)
     const viewB = render(<App />)
     await waitFor(() => {
-      expect(viewB.getByRole('status').textContent).toContain('schemaVersion: 2')
+      expect(viewB.getByRole('status').textContent).toContain(
+        `schemaVersion: ${FUTURE_SCHEMA_VERSION}`,
+      )
     })
     fireEvent.click(viewB.getByRole('button', { name: /次週へ繰越/ }))
     fireEvent.click(
@@ -670,7 +686,7 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
       expect(saved).not.toBeNull()
       expect(saved).not.toBe(futureDraft)
       const parsed = JSON.parse(saved!)
-      expect(parsed.schemaVersion).toBe(1)
+      expect(parsed.schemaVersion).toBe(CURRENT_BULLETIN_SCHEMA_VERSION)
       expect(parsed.issueNumber).toBe(2)
     })
 
@@ -691,7 +707,9 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     const viewC = render(<App />)
     await waitFor(() => {
-      expect(viewC.getByRole('status').textContent).toContain('schemaVersion: 2')
+      expect(viewC.getByRole('status').textContent).toContain(
+        `schemaVersion: ${FUTURE_SCHEMA_VERSION}`,
+      )
     })
     fireEvent.click(viewC.getByRole('button', { name: /データ・保管庫/ }))
     fireEvent.click(
@@ -702,7 +720,9 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
       const saved = sessionStorage.getItem(SESSION_DRAFT_STORAGE_KEY)
       expect(saved).not.toBeNull()
       expect(saved).not.toBe(futureDraft)
-      expect(JSON.parse(saved!).schemaVersion).toBe(1)
+      expect(JSON.parse(saved!).schemaVersion).toBe(
+        CURRENT_BULLETIN_SCHEMA_VERSION,
+      )
     })
 
     fireEvent.change(viewC.getByDisplayValue('1'), {
@@ -777,7 +797,7 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
     expect(mockFs.diskFiles.get(v1Path)).toContain('架空再保存教会')
   })
 
-  it('作業フォルダの保存先JSONが外部で未来バージョン（schemaVersion: 2）へ変更されていた場合、自動保存・手動保存の直前に検知し上書きを防止する', async () => {
+  it('作業フォルダの保存先JSONが外部で未来バージョンへ変更されていた場合、自動保存・手動保存の直前に検知し上書きを防止する', async () => {
     vi.useFakeTimers()
 
     const doc = createFactorySamplePreset()
@@ -785,7 +805,7 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
     const targetPath = 'json/2026年度/主日週報_2026-12-13.json'
     const futureDiskContent = JSON.stringify(
       {
-        schemaVersion: 2,
+        schemaVersion: FUTURE_SCHEMA_VERSION,
         version: 1,
         issueNumber: 777,
         date: '2026-12-13',
@@ -834,7 +854,7 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
       await result.current.handleConnect()
     })
 
-    // 外部（Google Drive 同期等）により対象ファイルが schemaVersion: 2 に更新された想定
+    // 外部（Google Drive 同期等）により対象ファイルが将来バージョンに更新された想定
     mockFs.diskFiles.set(targetPath, futureDiskContent)
     const writesBefore = mockFs.writeCount.get(targetPath) ?? 0
 
@@ -858,11 +878,13 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
     expect(onSaveSuccess).not.toHaveBeenCalled()
     expect(result.current.autoSaveStatus.state).toBe('error')
     if (result.current.autoSaveStatus.state === 'error') {
-      expect(result.current.autoSaveStatus.message).toContain('schemaVersion: 2')
+      expect(result.current.autoSaveStatus.message).toContain(
+        `schemaVersion: ${FUTURE_SCHEMA_VERSION}`,
+      )
       expect(result.current.autoSaveStatus.message).toContain('上書き保存を中止')
     }
     expect(onToast).toHaveBeenCalledWith(
-      expect.stringContaining('schemaVersion: 2'),
+      expect.stringContaining(`schemaVersion: ${FUTURE_SCHEMA_VERSION}`),
       'error',
     )
 
@@ -875,7 +897,7 @@ describe('schemaVersion の導入・後方互換性・将来バージョン保�
     expect(mockFs.diskFiles.get(targetPath)).toBe(futureDiskContent)
     expect(result.current.autoSaveStatus.state).toBe('error')
     expect(onToast).toHaveBeenCalledWith(
-      expect.stringContaining('schemaVersion: 2'),
+      expect.stringContaining(`schemaVersion: ${FUTURE_SCHEMA_VERSION}`),
       'error',
     )
   })

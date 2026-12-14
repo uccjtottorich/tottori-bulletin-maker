@@ -9,6 +9,11 @@ import {
   getServiceTitleInlineStyle,
 } from '../../utils/autoFit'
 import {
+  appendPageLabel,
+  formatPsalmPageLabel,
+  formatScripturePageLabel,
+} from '../../utils/scripturePage'
+import {
   formatFullwidthTime,
   formatNextWeekHeading,
   formatWorshipNumerals,
@@ -154,7 +159,13 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
           <div className="flex items-baseline gap-[1em]">
             <JustifiedLabel text="聖書" className="w-[3.4em] shrink-0" />
             <span className="min-w-0 flex-1">
-              {formatWorshipNumerals(nextWeek.scripture)}
+              {appendPageLabel(
+                formatWorshipNumerals(nextWeek.scripture),
+                formatScripturePageLabel(
+                  nextWeek.scriptureTestament,
+                  nextWeek.scripturePage,
+                ),
+              )}
             </span>
           </div>
           <div className="flex items-baseline gap-[1em]">
@@ -169,7 +180,12 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
               <span>{formatWorshipNumerals(nextWeek.hymns)}</span>
               <span className="inline-flex items-baseline gap-[1em]">
                 <span>交読詩編</span>
-                <span>{formatWorshipNumerals(nextWeek.responsivePsalm)}</span>
+                <span>
+                  {appendPageLabel(
+                    formatWorshipNumerals(nextWeek.responsivePsalm),
+                    formatPsalmPageLabel(nextWeek.responsivePsalmPage),
+                  )}
+                </span>
               </span>
             </div>
           </div>

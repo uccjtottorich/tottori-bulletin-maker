@@ -5,6 +5,7 @@ import type {
   WorshipOrderItem,
 } from '../types/bulletin'
 import { cleanWorshipLabel } from './autoFit'
+import { formatOrderItemPageLabel } from './scripturePage'
 import { formatCommunionDutyLine } from './textSanitize'
 
 export interface OrderOfWorshipRow {
@@ -14,6 +15,8 @@ export interface OrderOfWorshipRow {
   content: string
   leader: string
   subLine?: string
+  /** 交読詩編・聖書のページ表記（例: `讃美歌後部 p.21` / `旧約 P.1152`）。空なら非表示 */
+  pageLabel: string
 }
 
 export interface LongOrderLabelItem {
@@ -142,6 +145,7 @@ export function buildLegacyOrderItems(page1: Page1Data): WorshipOrderItem[] {
       label: '交読詩編',
       content: page1.responsivePsalm,
       leader: page1.responsivePsalmLeader,
+      page: page1.responsivePsalmPage ?? '',
     },
     {
       id: 'creed',
@@ -156,6 +160,8 @@ export function buildLegacyOrderItems(page1: Page1Data): WorshipOrderItem[] {
       label: '聖書',
       content: page1.scripture,
       leader: page1.scriptureLeader,
+      page: page1.scripturePage ?? '',
+      testament: page1.scriptureTestament ?? '旧約',
     },
     {
       id: 'pastoral-prayer',
@@ -403,6 +409,7 @@ export function syncPage1FromOrderItems(
   if (psalm) {
     next.responsivePsalm = psalm.content
     next.responsivePsalmLeader = psalm.leader
+    next.responsivePsalmPage = psalm.page ?? ''
   }
 
   const creed = byId.get('creed')
@@ -415,6 +422,8 @@ export function syncPage1FromOrderItems(
   if (scripture) {
     next.scripture = scripture.content
     next.scriptureLeader = scripture.leader
+    next.scripturePage = scripture.page ?? ''
+    next.scriptureTestament = scripture.testament ?? '旧約'
   }
 
   const pastoral = byId.get('pastoral-prayer')
@@ -519,6 +528,7 @@ export function buildOrderOfWorshipRows(page1: Page1Data): OrderOfWorshipRow[] {
     subLine: isCommunionOrderItem(item)
       ? formatCommunionDutyLine(item.subLine ?? page1.communionDuty ?? '')
       : item.subLine,
+    pageLabel: formatOrderItemPageLabel(item),
   }))
 }
 

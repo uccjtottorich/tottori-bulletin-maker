@@ -226,6 +226,7 @@ describe('UD デジタル 教科書体 N-R / N-B 構成とプレビュー・印�
     doc.page1.lordsPrayer = '讃93-5-A'
     doc.page1.apostlesCreed = '讃９３-4-A'
     doc.page1.scripture = 'ゼファニヤ3：14〜18（旧約p.1474）'
+    doc.page1.scripturePage = ''
 
     const p1 = render(<Page1Preview doc={doc} />)
     expect(within(p1.container).getByText('讃９３-５-Ａ')).toBeTruthy()

@@ -94,6 +94,9 @@ export interface CustomWorshipItem {
   stand: boolean
 }
 
+/** 聖書本文のページ区分（印刷時は `旧約 P.xxx` / `新約 P.xxx`） */
+export type BibleTestament = '旧約' | '新約'
+
 export interface WorshipOrderItem {
   id: string
   label: string
@@ -101,6 +104,10 @@ export interface WorshipOrderItem {
   leader: string
   stand: boolean
   subLine?: string
+  /** 交読詩編・聖書のページ番号（半角数字とハイフンのみ。接頭辞は保存しない） */
+  page?: string
+  /** 聖書本文の旧約/新約区分（聖書項目のみ使用） */
+  testament?: BibleTestament
 }
 
 export interface ServiceTitleStyle {
@@ -135,10 +142,15 @@ export interface Page1Data {
   lordsPrayerLeader: string
   lordsPrayerStand: boolean
   responsivePsalm: string
+  /** 交読詩編ページ（数字・ハイフンのみ。出力時 `讃美歌後部 p.{page}`） */
+  responsivePsalmPage: string
   responsivePsalmLeader: string
   apostlesCreed: string
   apostlesCreedLeader: string
   scripture: string
+  /** 聖書本文ページ（数字・ハイフンのみ。出力時 `{testament} P.{page}`） */
+  scripturePage: string
+  scriptureTestament: BibleTestament
   scriptureLeader: string
   pastoralPrayerLeader: string
   sermonHymn: string
@@ -270,9 +282,12 @@ export interface NextWeekPreviewData {
   startTime: string
   sermonTitle: string
   scripture: string
+  scripturePage: string
+  scriptureTestament: BibleTestament
   callToWorship: string
   hymns: string
   responsivePsalm: string
+  responsivePsalmPage: string
   preacher: string
   presider: string
   organist: string
@@ -320,7 +335,13 @@ export interface CustomDefaultsStore {
   offeringLongLabel?: LongLabelStyle
 }
 
-export const CURRENT_BULLETIN_SCHEMA_VERSION = 1 as const
+/**
+ * 週報JSONのスキーマ世代。
+ * - 1: 初期構造（交読詩編・聖書のページは本文文字列内に `（旧約p.1152）` 等で混在）
+ * - 2: 交読詩編・聖書のページを `responsivePsalmPage` / `scripturePage` / `scriptureTestament`
+ *      （式順項目は `page` / `testament`）へ分離
+ */
+export const CURRENT_BULLETIN_SCHEMA_VERSION = 2 as const
 export type BulletinSchemaVersion = typeof CURRENT_BULLETIN_SCHEMA_VERSION
 
 export interface BulletinDocument {

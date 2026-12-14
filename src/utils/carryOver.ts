@@ -16,6 +16,11 @@ import {
   hasCustomPageDefault,
   loadCustomDefaults,
 } from './customDefaults'
+import {
+  hasPageNumber,
+  normalizePageNumberInput,
+  normalizeTestament,
+} from './scripturePage'
 import { ensureBulletinSchemaVersion } from './storage'
 import { formatJapaneseDate, formatWorshipNumerals } from './textSanitize'
 import { isCommunionOrderItem } from './worshipOrder'
@@ -301,6 +306,15 @@ export function carryOverToNextWeek(
       id: `notice-co-${ts}-${idx}`,
     }))
 
+  // 次週予告の聖書・交読詩編（本文＋ページ）は、どちらかに入力があればセットで昇格する
+  const nwPsalmPage = normalizePageNumberInput(nextWeek.responsivePsalmPage)
+  const promotePsalm =
+    nextWeek.responsivePsalm.trim().length > 0 || hasPageNumber(nwPsalmPage)
+  const nwScripturePage = normalizePageNumberInput(nextWeek.scripturePage)
+  const promoteScripture =
+    nextWeek.scripture.trim().length > 0 || hasPageNumber(nwScripturePage)
+  const nwScriptureTestament = normalizeTestament(nextWeek.scriptureTestament)
+
   const preservedLongLabelOverrides: BulletinDocument['page1']['longLabelOverrides'] =
     {}
   for (const [k, v] of Object.entries(doc.page1.longLabelOverrides ?? {})) {
@@ -356,9 +370,21 @@ export function carryOverToNextWeek(
       callToWorship:
         nextWeek.callToWorship.trim() || doc.page1.callToWorship,
       openingHymn: parsedHymns.openingHymn,
-      responsivePsalm:
-        nextWeek.responsivePsalm.trim() || doc.page1.responsivePsalm,
-      scripture: nextWeek.scripture.trim() || doc.page1.scripture,
+      responsivePsalm: promotePsalm
+        ? nextWeek.responsivePsalm.trim()
+        : doc.page1.responsivePsalm,
+      responsivePsalmPage: promotePsalm
+        ? nwPsalmPage
+        : doc.page1.responsivePsalmPage,
+      scripture: promoteScripture
+        ? nextWeek.scripture.trim()
+        : doc.page1.scripture,
+      scripturePage: promoteScripture
+        ? nwScripturePage
+        : doc.page1.scripturePage,
+      scriptureTestament: promoteScripture
+        ? nwScriptureTestament
+        : doc.page1.scriptureTestament,
       sermonHymn: parsedHymns.sermonHymn,
       sermonTitle: nextWeek.sermonTitle,
       responseHymn: parsedHymns.responseHymn,
@@ -402,15 +428,22 @@ export function carryOverToNextWeek(
                 case 'open-hymn':
                   return { ...item, content: parsedHymns.openingHymn }
                 case 'psalm':
-                  return {
-                    ...item,
-                    content: nextWeek.responsivePsalm.trim() || item.content,
-                  }
+                  return promotePsalm
+                    ? {
+                        ...item,
+                        content: nextWeek.responsivePsalm.trim(),
+                        page: nwPsalmPage,
+                      }
+                    : item
                 case 'scripture':
-                  return {
-                    ...item,
-                    content: nextWeek.scripture.trim() || item.content,
-                  }
+                  return promoteScripture
+                    ? {
+                        ...item,
+                        content: nextWeek.scripture.trim(),
+                        page: nwScripturePage,
+                        testament: nwScriptureTestament,
+                      }
+                    : item
                 case 'sermon-hymn':
                   return { ...item, content: parsedHymns.sermonHymn }
                 case 'sermon':
@@ -495,9 +528,12 @@ export function carryOverToNextWeek(
         startTime: '10:30',
         sermonTitle: '',
         scripture: '',
+        scripturePage: '',
+        scriptureTestament: '旧約',
         callToWorship: '',
         hymns: '',
         responsivePsalm: '',
+        responsivePsalmPage: '',
         preacher: '',
         presider: '',
         organist: '',

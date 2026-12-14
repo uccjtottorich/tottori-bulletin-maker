@@ -50,6 +50,8 @@ import {
   SPECIAL_ORDER_PRESETS,
   syncPage1FromOrderItems,
 } from '../../utils/worshipOrder'
+import { getOrderItemPageKind } from '../../utils/scripturePage'
+import { PageNumberInputRow } from './OrderItemPageRow'
 import { PlainInput, PlainTextarea } from '../PlainInputs'
 import {
   BlockOffsetsEditor,
@@ -744,6 +746,18 @@ export function Page1Editor({
                   </button>
                 </div>
               </div>
+              {getOrderItemPageKind(item) && (
+                <PageNumberInputRow
+                  item={item}
+                  onPatch={(patch) =>
+                    updateOrderItems((items) =>
+                      items.map((it) =>
+                        it.id === item.id ? { ...it, ...patch } : it,
+                      ),
+                    )
+                  }
+                />
+              )}
               {isCommunionOrderItem(item) && (
                 <div className="ml-14 rounded border border-indigo-200 bg-indigo-50/40 p-2">
                   <label className="mb-1 block text-[11px] font-medium text-indigo-700">

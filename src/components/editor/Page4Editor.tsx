@@ -19,6 +19,7 @@ import {
   isServiceTitleModifiedAgainstDefault,
 } from '../../utils/customDefaults'
 import { formatWorshipNumerals } from '../../utils/textSanitize'
+import { PsalmPageField, ScripturePageField } from '../PageNumberInputs'
 import { PlainInput, PlainTextarea } from '../PlainInputs'
 import {
   BlockOffsetsEditor,
@@ -260,10 +261,22 @@ export function Page4Editor({
           </div>
           <div className="grid grid-cols-[5rem_1fr] items-center gap-2">
             <span className="text-xs font-medium text-slate-600">聖書</span>
-            <PlainInput
-              value={page4.nextWeek.scripture}
-              onChange={(v) => updateNextWeek('scripture', v)}
-            />
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <PlainInput
+                aria-label="次週 聖書の箇所"
+                value={page4.nextWeek.scripture}
+                onChange={(v) => updateNextWeek('scripture', v)}
+                placeholder="例：ゼファニヤ3：14〜18"
+                className="min-w-[8rem] flex-1"
+              />
+              <ScripturePageField
+                ariaLabelBase="次週 聖書"
+                testament={page4.nextWeek.scriptureTestament}
+                page={page4.nextWeek.scripturePage}
+                onChangeTestament={(v) => updateNextWeek('scriptureTestament', v)}
+                onChangePage={(v) => updateNextWeek('scripturePage', v)}
+              />
+            </div>
           </div>
           <div className="grid grid-cols-[5rem_1fr] items-center gap-2">
             <span className="text-xs font-medium text-slate-600">招詞</span>
@@ -287,8 +300,16 @@ export function Page4Editor({
                 交読詩編
               </label>
               <PlainInput
+                aria-label="次週 交読詩編の箇所"
                 value={page4.nextWeek.responsivePsalm}
                 onChange={(v) => updateNextWeek('responsivePsalm', v)}
+                placeholder="例：85：1〜14"
+              />
+              <PsalmPageField
+                ariaLabelBase="次週 交読詩編"
+                page={page4.nextWeek.responsivePsalmPage}
+                onChangePage={(v) => updateNextWeek('responsivePsalmPage', v)}
+                className="mt-1"
               />
             </div>
           </div>
