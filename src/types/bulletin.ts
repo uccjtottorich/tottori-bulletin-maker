@@ -71,7 +71,7 @@ export interface HeaderIllustrationLayout {
 export interface HeaderInfoBlockLayout {
   /** 情報ブロック文字サイズ倍率（%・基準 100） */
   fontScale: number
-  /** 情報ブロック行間（基準 1.26） */
+  /** 情報ブロック行間（基準 1.19） */
   lineHeight: number
 }
 
@@ -214,6 +214,8 @@ export interface Page1Data {
   communionDuty: string
   duties: string
   bottomNote: string
+  /** 下部注記（起立案内）のY軸位置オフセット（mm、既定値 0） */
+  bottomNoteOffsetY?: number
 }
 
 export interface MeetingItem {

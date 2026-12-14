@@ -6,7 +6,11 @@ import type {
   PageKey,
   SeasonalNoticeSection,
 } from '../types/bulletin'
-import { cloneBlockOverrides, PAGE_BLOCK_SPECS } from './autoFit'
+import {
+  cloneBlockOverrides,
+  normalizeBottomNoteOffsetY,
+  PAGE_BLOCK_SPECS,
+} from './autoFit'
 import {
   buildBaselineDensityForPage,
   getEffectiveLeaderLineDefault,
@@ -474,6 +478,7 @@ export function carryOverToNextWeek(
       communionServers: '',
       communionDuty: '',
       duties: nextWeek.duties,
+      bottomNoteOffsetY: normalizeBottomNoteOffsetY(doc.page1.bottomNoteOffsetY),
     },
     page2: {
       thisWeekMeetings: promotedThisWeekMeetings,

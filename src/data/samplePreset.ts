@@ -6,6 +6,7 @@ import {
 import {
   cloneDefaultDensity,
   cloneDefaultServiceTitleStyle,
+  DEFAULT_BOTTOM_NOTE_OFFSET_Y,
   DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM,
   DEFAULT_OFFERING_LONG_LABEL_SCALE_X,
 } from '../utils/autoFit'
@@ -134,6 +135,7 @@ export function createFactorySamplePreset(): BulletinDocument {
       duties: '上田一郎　遠藤次郎　◇大野美咲　木村健太',
       bottomNote:
         '※礼拝はお座りのままでも結構です。\n　お差し支えのない方は「◎」マークのところでご起立ください。',
+      bottomNoteOffsetY: DEFAULT_BOTTOM_NOTE_OFFSET_Y,
     },
     page2: {
       thisWeekMeetings: [

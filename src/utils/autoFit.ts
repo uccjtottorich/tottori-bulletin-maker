@@ -103,6 +103,24 @@ export const OFFERING_LONG_LABEL_BOUNDS = {
   letterSpacingEm: { min: -0.15, max: 0.05, step: 0.01 },
 } as const
 
+export const DEFAULT_BOTTOM_NOTE_OFFSET_Y = 0
+
+export const BOTTOM_NOTE_OFFSET_Y_BOUNDS = {
+  min: -5,
+  max: 15,
+  step: 0.5,
+} as const
+
+export function normalizeBottomNoteOffsetY(raw: unknown): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+    return DEFAULT_BOTTOM_NOTE_OFFSET_Y
+  }
+  return Math.min(
+    BOTTOM_NOTE_OFFSET_Y_BOUNDS.max,
+    Math.max(BOTTOM_NOTE_OFFSET_Y_BOUNDS.min, raw),
+  )
+}
+
 export const DEFAULT_SERVICE_TITLE_STYLE = {
   scaleX: 100,
   letterSpacingEm: 0,

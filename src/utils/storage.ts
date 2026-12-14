@@ -24,6 +24,7 @@ import {
   DEFAULT_LONG_LABEL_SCALE_X,
   getDefaultLongLabelStyle,
   LONG_LABEL_BOUNDS,
+  normalizeBottomNoteOffsetY,
   ZERO_BLOCK_OFFSETS,
 } from './autoFit'
 import {
@@ -337,6 +338,7 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
       typeof raw.page1?.communionDuty === 'string'
         ? raw.page1.communionDuty
         : '',
+    bottomNoteOffsetY: normalizeBottomNoteOffsetY(raw.page1?.bottomNoteOffsetY),
   }
 
   let draftPage1: Page1Data

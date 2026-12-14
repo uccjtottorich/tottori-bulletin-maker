@@ -25,10 +25,13 @@ import type {
   WorshipOrderItem,
 } from '../../types/bulletin'
 import {
+  BOTTOM_NOTE_OFFSET_Y_BOUNDS,
+  DEFAULT_BOTTOM_NOTE_OFFSET_Y,
   DEFAULT_SERVICE_TITLE_STYLE,
   getEffectiveLongLabelStyle,
   isLongLabelStyleModified,
   LONG_LABEL_BOUNDS,
+  normalizeBottomNoteOffsetY,
 } from '../../utils/autoFit'
 import {
   cloneDefaultChurchHeaderLayout,
@@ -178,6 +181,9 @@ export function Page1Editor({
   const hasCommunion = hasCommunionOrderItem(page1)
   const headerLayout = normalizeChurchHeaderLayout(churchHeader.layout)
   const isHeaderLayoutModified = isChurchHeaderLayoutModified(headerLayout)
+  const bottomNoteOffsetY = normalizeBottomNoteOffsetY(page1.bottomNoteOffsetY)
+  const isBottomNoteOffsetModified =
+    Math.abs(bottomNoteOffsetY - DEFAULT_BOTTOM_NOTE_OFFSET_Y) > 1e-6
   const hasCustomIllustration = Boolean(
     normalizeCustomIllustrationDataUrl(churchHeader.customIllustrationDataUrl),
   )
@@ -1429,7 +1435,16 @@ export function Page1Editor({
           onClick={() => setNoteOpen((v) => !v)}
           className="flex w-full cursor-pointer items-center justify-between px-3.5 py-2.5 text-left text-xs font-bold text-slate-700 hover:bg-slate-50"
         >
-          <span>下部注記（起立案内）</span>
+          <span className="flex items-center gap-1.5">
+            <span>下部注記（起立案内）</span>
+            {isBottomNoteOffsetModified && (
+              <span
+                data-testid="bottom-note-offset-modified-dot"
+                className="h-2 w-2 shrink-0 rounded-full bg-indigo-600"
+                title="Y軸位置を既定値から変更中"
+              />
+            )}
+          </span>
           {noteOpen ? (
             <ChevronDown className="h-4 w-4" />
           ) : (
@@ -1437,12 +1452,40 @@ export function Page1Editor({
           )}
         </button>
         {noteOpen && (
-          <div className="border-t border-slate-200 p-3.5">
+          <div className="space-y-2.5 border-t border-slate-200 p-3.5">
             <PlainTextarea
               rows={2}
               value={page1.bottomNote}
               onChange={(v) => updatePage1('bottomNote', v)}
             />
+            <div className="space-y-1.5 rounded-md border border-slate-200 bg-slate-50/70 p-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-slate-700">
+                  表示位置の微調整
+                </span>
+                <button
+                  type="button"
+                  disabled={!isBottomNoteOffsetModified}
+                  onClick={() =>
+                    updatePage1('bottomNoteOffsetY', DEFAULT_BOTTOM_NOTE_OFFSET_Y)
+                  }
+                  className="inline-flex cursor-pointer items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <RotateCcw className="h-2.5 w-2.5" />
+                  既定値に戻す
+                </button>
+              </div>
+              <HeaderSliderRow
+                label="Y軸(上下)"
+                ariaLabel="下部注記のY軸位置"
+                value={bottomNoteOffsetY}
+                min={BOTTOM_NOTE_OFFSET_Y_BOUNDS.min}
+                max={BOTTOM_NOTE_OFFSET_Y_BOUNDS.max}
+                step={BOTTOM_NOTE_OFFSET_Y_BOUNDS.step}
+                displayValue={`${bottomNoteOffsetY > 0 ? '+' : ''}${bottomNoteOffsetY.toFixed(1)}mm`}
+                onChange={(v) => updatePage1('bottomNoteOffsetY', v)}
+              />
+            </div>
           </div>
         )}
       </section>

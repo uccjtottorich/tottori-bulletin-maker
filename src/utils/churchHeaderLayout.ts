@@ -17,7 +17,7 @@ export const HEADER_LAYOUT_BOUNDS = {
   },
   infoBlock: {
     fontScale: { min: 70, max: 130, step: 1 },
-    lineHeight: { min: 1.05, max: 1.6, step: 0.02 },
+    lineHeight: { min: 1.05, max: 1.6, step: 0.01 },
   },
 } as const
 
@@ -26,7 +26,7 @@ export const DEFAULT_CHURCH_HEADER_LAYOUT: ChurchHeaderLayout = {
   bulletinTitle: { scale: 101, offsetX: 0 },
   denomination: { scale: 111, offsetX: 0 },
   churchName: { scale: 111, offsetX: -0.5 },
-  infoBlock: { fontScale: 100, lineHeight: 1.26 },
+  infoBlock: { fontScale: 100, lineHeight: 1.19 },
 }
 
 export function cloneDefaultChurchHeaderLayout(): ChurchHeaderLayout {

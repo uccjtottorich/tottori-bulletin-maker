@@ -12,6 +12,7 @@ import {
   getBlockContainerStyle,
   getEffectiveLongLabelStyle,
   getServiceTitleInlineStyle,
+  normalizeBottomNoteOffsetY,
 } from '../../utils/autoFit'
 import {
   normalizeChurchHeaderLayout,
@@ -97,6 +98,7 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
   const leaderStyle = page1.leaderLineStyle ?? 'none'
   const showCommunionServers = hasCommunionOrderItem(page1)
   const interactive = Boolean(onSelectSection)
+  const bottomNoteOffsetY = normalizeBottomNoteOffsetY(page1.bottomNoteOffsetY)
   const headerLayout = normalizeChurchHeaderLayout(churchHeader.layout)
   const illustrationSrc =
     normalizeCustomIllustrationDataUrl(churchHeader.customIllustrationDataUrl) ||
@@ -510,10 +512,14 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
       {/* Bottom Standing Note */}
       {page1.bottomNote.trim() && (
         <div
+          data-testid="page1-bottom-note"
           className={`px-0.5 whitespace-pre-wrap ${interactive ? 'preview-interactive-block' : ''}`}
           style={{
             ...getBlockContainerStyle('ministersAndNote'),
             marginTop: '3pt',
+            ...(bottomNoteOffsetY !== 0
+              ? { transform: `translateY(${bottomNoteOffsetY}mm)` }
+              : {}),
           }}
           title={interactive ? 'クリックして「下部注記」を編集' : undefined}
           onClick={

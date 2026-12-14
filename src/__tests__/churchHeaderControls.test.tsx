@@ -127,7 +127,7 @@ describe('1面 教会ヘッダー独立制御・イラスト差し替え・繰�
     expect(
       (editor.getByLabelText('下部情報ブロックの行間') as HTMLInputElement)
         .value,
-    ).toBe('1.26')
+    ).toBe('1.19')
 
     const previewImg = within(layer).getByAltText('教会イラスト') as HTMLImageElement
     expect(previewImg.style.height).toBe(`${(39 * 111) / 100}mm`)
@@ -324,7 +324,7 @@ describe('1面 教会ヘッダー独立制御・イラスト差し替え・繰�
       bulletinTitle: { scale: 101, offsetX: 0 },
       denomination: { scale: 111, offsetX: 0 },
       churchName: { scale: 111, offsetX: -0.5 },
-      infoBlock: { fontScale: 100, lineHeight: 1.26 },
+      infoBlock: { fontScale: 100, lineHeight: 1.19 },
     })
 
     for (const rawInput of [
@@ -412,5 +412,86 @@ describe('1面 教会ヘッダー独立制御・イラスト差し替え・繰�
         }),
       ),
     ).toThrow(UnsupportedSchemaVersionError)
+  })
+
+  it('下部注記（起立案内）のY軸位置調整がプレビュー・印刷・繰越・旧JSON正規化に正しく反映される', () => {
+    const view = render(<HeaderHarness />)
+    const editor = within(view.getByTestId('p1-editor'))
+    const preview = within(view.getByTestId('p1-preview'))
+    const printEl = view.getByTestId('print-sheets')
+
+    // 初期状態では変更インジケーター（紫ドット）は非表示
+    expect(editor.queryByTestId('bottom-note-offset-modified-dot')).toBeNull()
+
+    // 下部注記（起立案内）アコーディオンを開く
+    fireEvent.click(editor.getByRole('button', { name: /下部注記（起立案内）/ }))
+
+    const noteSectionEl = view
+      .getByTestId('p1-editor')
+      .querySelector('#editor-section-p1-note') as HTMLElement
+    const noteSection = within(noteSectionEl)
+
+    const ySlider = noteSection.getByLabelText(
+      '下部注記のY軸位置',
+    ) as HTMLInputElement
+    expect(ySlider.min).toBe('-5')
+    expect(ySlider.max).toBe('15')
+    expect(ySlider.step).toBe('0.5')
+    expect(ySlider.value).toBe('0')
+
+    const resetBtn = noteSection.getByRole('button', {
+      name: '既定値に戻す',
+    }) as HTMLButtonElement
+    expect(resetBtn.disabled).toBe(true)
+
+    const previewNote = preview.getByTestId('page1-bottom-note')
+    const printPage1 = printEl.querySelector('[data-page="page1"]') as HTMLElement
+    const printNote = within(printPage1).getByTestId('page1-bottom-note')
+    expect(previewNote.style.transform).toBe('')
+    expect(printNote.style.transform).toBe('')
+
+    // +4.5mm へ移動
+    fireEvent.change(ySlider, { target: { value: '4.5' } })
+    expect(previewNote.style.transform).toBe('translateY(4.5mm)')
+    expect(printNote.style.transform).toBe('translateY(4.5mm)')
+    expect(editor.getByTestId('bottom-note-offset-modified-dot')).toBeTruthy()
+    expect(resetBtn.disabled).toBe(false)
+
+    // -2.5mm へ移動
+    fireEvent.change(ySlider, { target: { value: '-2.5' } })
+    expect(previewNote.style.transform).toBe('translateY(-2.5mm)')
+    expect(printNote.style.transform).toBe('translateY(-2.5mm)')
+
+    // 「既定値に戻す」で 0.0mm に復帰
+    fireEvent.click(resetBtn)
+    expect(ySlider.value).toBe('0')
+    expect(previewNote.style.transform).toBe('')
+    expect(printNote.style.transform).toBe('')
+    expect(editor.queryByTestId('bottom-note-offset-modified-dot')).toBeNull()
+    expect(resetBtn.disabled).toBe(true)
+
+    // 次週へ繰越（carryOverToNextWeek）で Y軸位置がそのまま承継されること
+    const doc = createFactorySamplePreset()
+    doc.page1.bottomNoteOffsetY = 4.5
+    const nextDoc = carryOverToNextWeek(doc)
+    expect(nextDoc.page1.bottomNoteOffsetY).toBe(4.5)
+
+    // 旧JSON（bottomNoteOffsetY 欠落）は 0.0mm に正規化され、範囲外は [-5, 15] にクランプされること
+    const legacy = parseBulletinJson(
+      JSON.stringify({ version: 1, page1: { bottomNote: '旧注記' } }),
+    )
+    expect(legacy.page1.bottomNoteOffsetY).toBe(0)
+
+    const clampedLow = mergeWithPreset({
+      schemaVersion: CURRENT_BULLETIN_SCHEMA_VERSION,
+      page1: { bottomNoteOffsetY: -50 },
+    })
+    expect(clampedLow.page1.bottomNoteOffsetY).toBe(-5)
+
+    const clampedHigh = mergeWithPreset({
+      schemaVersion: CURRENT_BULLETIN_SCHEMA_VERSION,
+      page1: { bottomNoteOffsetY: 50 },
+    })
+    expect(clampedHigh.page1.bottomNoteOffsetY).toBe(15)
   })
 })
