@@ -57,7 +57,7 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
 
   const regularBox = (
     <div
-      className={`${regularBoxSpacingClass} rounded-none border border-neutral-800 px-2.5 py-1.5 ${interactive ? 'preview-interactive-block' : ''}`}
+      className={`${regularBoxSpacingClass} rounded-none border border-neutral-800 px-2.5 py-1 ${interactive ? 'preview-interactive-block' : ''}`}
       style={getBlockContainerStyle('regularMeetings')}
       title={interactive ? 'クリックして「定例集会」を編集' : undefined}
       onClick={
@@ -86,11 +86,11 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
             </>
           )}
         </div>
-        <div className="flex flex-1 flex-col gap-0.5">
+        <div className="flex flex-1 flex-col gap-0">
           {regularMeetings.map((rm) => (
             <div
               key={rm.id}
-              className="grid grid-cols-[1fr_5em_minmax(5.2em,auto)] items-baseline gap-x-2"
+              className="grid grid-cols-[1fr_5em_minmax(5.2em,auto)] items-baseline gap-x-1.5"
             >
               <span className="whitespace-nowrap">● {rm.name}</span>
               <span className="whitespace-nowrap">{rm.day}</span>
@@ -111,7 +111,7 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
 
       {/* 1. 次週礼拝予告ボックス（角丸の実線枠） */}
       <div
-        className={`rounded-[10px] border border-neutral-800 bg-white px-3 py-2 ${interactive ? 'preview-interactive-block' : ''}`}
+        className={`rounded-[10px] border border-neutral-800 bg-white px-2.5 py-1.5 ${interactive ? 'preview-interactive-block' : ''}`}
         style={getBlockContainerStyle('nextWeek')}
         title={interactive ? 'クリックして「次週礼拝予告」を編集' : undefined}
         onClick={
@@ -147,8 +147,8 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
         </div>
 
         <div
-          className="mt-1 flex flex-col"
-          style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.36)' }}
+          className="mt-0.5 flex flex-col"
+          style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.28)' }}
         >
           <div className="flex items-baseline gap-[1em]">
             <JustifiedLabel text="説教題" className="w-[3.4em] shrink-0" />
@@ -212,7 +212,7 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
 
       {/* 2. 説教メモボックス（角丸の破線枠） */}
       <div
-        className={`bulletin-sec-gap rounded-[10px] border border-dashed border-neutral-700 px-3 py-2 ${interactive ? 'preview-interactive-block' : ''}`}
+        className={`bulletin-sec-gap rounded-[10px] border border-dashed border-neutral-700 px-2.5 py-1.5 ${interactive ? 'preview-interactive-block' : ''}`}
         style={getBlockContainerStyle('sermonMemo')}
         title={interactive ? 'クリックして「説教メモ」を編集' : undefined}
         onClick={
@@ -227,8 +227,8 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
         {renderBadge('説教メモ')}
         <div className="bulletin-bold font-bold">{sermonMemoHeading}</div>
         <div
-          className="mt-1 flex flex-col"
-          style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.42)' }}
+          className="mt-0.5 flex flex-col"
+          style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.32)' }}
         >
           {memoParagraphs.map((para, i) => (
             <p key={i} className="m-0 text-justify">
@@ -240,7 +240,7 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
 
       {/* 3. 礼拝のために・信仰生活のためにボックス（角丸の実線枠） */}
       <div
-        className={`bulletin-sec-gap rounded-[10px] border border-neutral-800 px-3 py-2 ${interactive ? 'preview-interactive-block' : ''}`}
+        className={`bulletin-sec-gap rounded-[10px] border border-neutral-800 px-2.5 py-1.5 ${interactive ? 'preview-interactive-block' : ''}`}
         style={getBlockContainerStyle('worshipGuide')}
         title={interactive ? 'クリックして「礼拝・信仰案内」を編集' : undefined}
         onClick={
@@ -257,7 +257,7 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
           <div className="bulletin-bold font-bold">【礼拝のために】</div>
           <div
             className="mt-0.5 flex flex-col"
-            style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.34)' }}
+            style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.24)' }}
           >
             {forWorship
               .filter((line) => line.trim())
@@ -269,7 +269,7 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
               ))}
           </div>
 
-          <div className="bulletin-bold font-bold mt-1.5">
+          <div className="bulletin-bold font-bold mt-1">
             【信仰生活のために】
           </div>
           {forFaithLife.trim() && (

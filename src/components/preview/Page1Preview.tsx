@@ -118,7 +118,7 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
   return (
     <div className="flex flex-col text-neutral-900">
       {/* Top Church Header + Issue Banner (matches sample_outer.png) */}
-      <div className="flex items-end justify-between gap-2.5">
+      <div className="flex items-end justify-between gap-2">
         {churchHeader.showIllustration ? (
           interactive ? (
             <div
@@ -132,7 +132,7 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
               <img
                 src={churchIllustration}
                 alt="教会イラスト"
-                className="block h-[43mm] w-auto object-contain mix-blend-multiply contrast-[1.22] brightness-[1.03]"
+                className="block h-[39mm] w-auto object-contain mix-blend-multiply contrast-[1.22] brightness-[1.03]"
               />
               {renderBadge('教会ヘッダー')}
             </div>
@@ -140,11 +140,11 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
             <img
               src={churchIllustration}
               alt="教会イラスト"
-              className="h-[43mm] w-auto shrink-0 object-contain mix-blend-multiply contrast-[1.22] brightness-[1.03]"
+              className="h-[39mm] w-auto shrink-0 object-contain mix-blend-multiply contrast-[1.22] brightness-[1.03]"
             />
           )
         ) : (
-          <div className="h-[34mm]" />
+          <div className="h-[31mm]" />
         )}
 
         <div
@@ -158,7 +158,7 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
               {formatFullwidthJapaneseDate(date)}
             </div>
 
-            <div className="mt-1.5 flex w-full items-baseline justify-start gap-3 pl-[0.35em]">
+            <div className="mt-1 flex w-full items-baseline justify-start gap-2.5 pl-[0.25em]">
               <span className="bulletin-title-gyosho whitespace-nowrap text-[2.65em] leading-none">
                 週　　報
               </span>
@@ -170,7 +170,7 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
           </div>
 
           <div
-            className={`mt-1.5 text-right leading-[1.32] ${interactive ? 'preview-interactive-block' : ''}`}
+            className={`mt-1 text-right leading-[1.26] ${interactive ? 'preview-interactive-block' : ''}`}
             title={interactive ? 'クリックして「教会ヘッダー」を編集' : undefined}
             onClick={
               onSelectSection
@@ -204,7 +204,7 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
       </div>
 
       {/* Rounded Box: Order of Worship & Duty List */}
-      <div className="bulletin-sec-gap rounded-[10px] border border-neutral-800 px-3 py-2">
+      <div className="bulletin-sec-gap rounded-[10px] border border-neutral-800 px-2.5 py-1.5">
         <div
           style={getBlockContainerStyle('orderOfWorship')}
           {...selectProps('p1-order', '礼拝式順')}
@@ -236,8 +236,8 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
 
           {/* Left-aligned Order of Worship rows; 5+ char labels scale horizontally within the 4-char width */}
           <div
-            className="mt-1.5 flex flex-col"
-            style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.42)' }}
+            className="mt-1 flex flex-col"
+            style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.34)' }}
           >
             {rows.map((row) => {
               const cleanLabel = formatWorshipNumerals(
@@ -384,13 +384,13 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
         </div>
 
         {/* Dashed divider before ministers block */}
-        <div className="my-2 border-t border-dashed border-neutral-600" />
+        <div className="my-1.5 border-t border-dashed border-neutral-600" />
 
         <div
           className={`flex flex-col ${interactive ? 'preview-interactive-block' : ''}`}
           style={{
             ...getBlockContainerStyle('ministersAndNote'),
-            gap: 'calc(var(--page-p-gap, 2.5pt) * 0.42)',
+            gap: 'calc(var(--page-p-gap, 2.5pt) * 0.32)',
           }}
           title={interactive ? 'クリックして「奉仕者欄」を編集' : undefined}
           onClick={
@@ -407,7 +407,7 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
             <JustifiedLabel text="説教" className="w-[3.4em] shrink-0" />
             <span>：{page1.preacher}</span>
           </div>
-          <div className="flex flex-wrap items-baseline gap-x-4">
+          <div className="flex flex-wrap items-baseline gap-x-3">
             <span className="flex items-baseline">
               <JustifiedLabel text="司式者" className="w-[3.4em] shrink-0" />
               <span>：{page1.presider}</span>
@@ -434,7 +434,7 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
           className={`px-0.5 whitespace-pre-wrap ${interactive ? 'preview-interactive-block' : ''}`}
           style={{
             ...getBlockContainerStyle('ministersAndNote'),
-            marginTop: '5pt',
+            marginTop: '3pt',
           }}
           title={interactive ? 'クリックして「下部注記」を編集' : undefined}
           onClick={

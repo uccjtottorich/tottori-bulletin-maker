@@ -7,6 +7,7 @@ import { Page4Preview } from '../components/preview/Page4Preview'
 import { PrintSheets } from '../components/preview/PrintSheets'
 import { createFactorySamplePreset } from '../data/samplePreset'
 import {
+  BASE_FONT_SIZE_PT,
   computeAutoFit,
   DEFAULT_DENSITY_BY_PAGE,
   measurePageElements,
@@ -302,5 +303,73 @@ describe('UD デジタル 教科書体 N-R / N-B 構成とプレビュー・印�
     expect(result.status).toBe('fitted')
     expect(result.measurement.isOverflowing).toBe(false)
     expect(result.measurement.usedHeight).toBeLessThanOrEqual(738)
+  })
+
+  it('A5外周余白拡大(10mm 11mm)後も基準フォント11pt/4面案内0.94emを維持し、190mm内寸でAuto-Fitが100%以内に収まる', async () => {
+    const fsPromises = (await import(/* @vite-ignore */ `node:${'fs/promises'}`)) as {
+      readFile: (path: string, encoding: 'utf8') => Promise<string>
+    }
+    const indexCss = await fsPromises.readFile('src/index.css', 'utf8')
+    expect(indexCss).toContain('padding: 10mm 11mm;')
+    expect(indexCss).toContain('font-size: var(--page-font-size, 11pt);')
+
+    expect(BASE_FONT_SIZE_PT).toBe(11)
+    for (const pk of ['page1', 'page2', 'page3', 'page4'] as const) {
+      expect(DEFAULT_DENSITY_BY_PAGE[pk].fontSizePt).toBe(11)
+    }
+
+    const doc = createFactorySamplePreset()
+    const p4 = render(<Page4Preview doc={doc} />)
+    const guideBlock = p4.getByText('【礼拝のために】').closest('.text-\\[0\\.94em\\]')
+    expect(guideBlock).not.toBeNull()
+
+    const innerHeightPx = Math.round((190 * 96) / 25.4) // 718px (210mm - 2 * 10mm)
+
+    for (const [pageKey, primaryBlock] of [
+      ['page1', 'orderOfWorship'],
+      ['page4', 'nextWeek'],
+    ] as const) {
+      const pageEl = document.createElement('div')
+      const boxEl = document.createElement('div')
+      const flowEl = document.createElement('div')
+
+      Object.defineProperty(boxEl, 'clientHeight', {
+        configurable: true,
+        value: innerHeightPx,
+      })
+      Object.defineProperty(flowEl, 'offsetHeight', {
+        configurable: true,
+        get: () => 0,
+      })
+      Object.defineProperty(flowEl, 'scrollHeight', {
+        configurable: true,
+        get: () => {
+          const lh = parseFloat(
+            pageEl.style.getPropertyValue(`--block-lh-${primaryBlock}`) || '1.32',
+          )
+          const pGap = parseFloat(
+            pageEl.style.getPropertyValue(`--block-pgap-${primaryBlock}`) || '2',
+          )
+          const secPt = parseFloat(
+            pageEl.style.getPropertyValue(`--block-sgap-${primaryBlock}`) || '5',
+          )
+          // Slightly over 718px at factory baseline (475 + 224 + 12 + 25 = 736px),
+          // resolved purely by spacing/line-height compression without shrinking 11pt font.
+          return Math.round(475 + (lh / 1.32) * 224 + pGap * 6 + secPt * 5)
+        },
+      })
+
+      const res = computeAutoFit(
+        pageKey,
+        pageEl,
+        boxEl,
+        flowEl,
+        DEFAULT_DENSITY_BY_PAGE[pageKey],
+      )
+      expect(res.status).toBe('fitted')
+      expect(res.next.fontSizePt).toBe(11)
+      expect(res.measurement.isOverflowing).toBe(false)
+      expect(res.measurement.occupancy).toBeLessThanOrEqual(1)
+    }
   })
 })
