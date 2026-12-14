@@ -272,24 +272,66 @@ export function Page3Editor({
         data-editor-section="p3-anniversaries"
         className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${highlightClass('p3-anniversaries')}`}
       >
-        <div className="mb-3 flex items-start justify-between gap-2">
+        <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
           <div>
             <h3 className="text-sm font-bold text-slate-800">【今週の記念日】</h3>
             <p className="text-[11px] text-slate-500">
               該当者が0件の区分はプレビュー・印刷時に自動で非表示になります
             </p>
           </div>
-          <CardTuningToggleButton
-            open={anniversariesTuningOpen}
-            onToggle={() => setAnniversariesTuningOpen((v) => !v)}
-            isModified={isBlockLayoutModified(
-              'page3',
-              'anniversaries',
-              density,
-              customDefaults,
-            )}
-            label="今週の記念日の文字サイズ・行間・間隔を微調整"
-          />
+          <div className="flex items-center gap-1.5">
+            <div
+              role="group"
+              aria-label="今週の記念日の出力ページ"
+              className="inline-flex rounded-md border border-slate-300 bg-white p-0.5 text-[11px]"
+            >
+              <button
+                type="button"
+                aria-pressed={(page3.anniversariesPage ?? 3) === 2}
+                onClick={() =>
+                  onUpdateDoc((prev) => ({
+                    ...prev,
+                    page3: { ...prev.page3, anniversariesPage: 2 },
+                  }))
+                }
+                className={`cursor-pointer rounded px-2 py-0.5 font-semibold transition ${
+                  (page3.anniversariesPage ?? 3) === 2
+                    ? 'bg-indigo-600 text-white'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                2面
+              </button>
+              <button
+                type="button"
+                aria-pressed={(page3.anniversariesPage ?? 3) === 3}
+                onClick={() =>
+                  onUpdateDoc((prev) => ({
+                    ...prev,
+                    page3: { ...prev.page3, anniversariesPage: 3 },
+                  }))
+                }
+                className={`cursor-pointer rounded px-2 py-0.5 font-semibold transition ${
+                  (page3.anniversariesPage ?? 3) === 3
+                    ? 'bg-amber-600 text-white'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                3面
+              </button>
+            </div>
+            <CardTuningToggleButton
+              open={anniversariesTuningOpen}
+              onToggle={() => setAnniversariesTuningOpen((v) => !v)}
+              isModified={isBlockLayoutModified(
+                'page3',
+                'anniversaries',
+                density,
+                customDefaults,
+              )}
+              label="今週の記念日の文字サイズ・行間・間隔を微調整"
+            />
+          </div>
         </div>
 
         <CollapsibleTuningDrawer open={anniversariesTuningOpen}>
@@ -336,14 +378,56 @@ export function Page3Editor({
         data-editor-section="p3-offerings"
         className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${highlightClass('p3-offerings')}`}
       >
-        <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-slate-800">【献金報告】</h3>
-          <CardTuningToggleButton
-            open={offeringsTuningOpen}
-            onToggle={() => setOfferingsTuningOpen((v) => !v)}
-            isModified={isOfferingsModified}
-            label="献金報告の間隔・長めラベル幅を微調整"
-          />
+          <div className="flex items-center gap-1.5">
+            <div
+              role="group"
+              aria-label="献金報告の出力ページ"
+              className="inline-flex rounded-md border border-slate-300 bg-white p-0.5 text-[11px]"
+            >
+              <button
+                type="button"
+                aria-pressed={(page3.offeringsPage ?? 3) === 2}
+                onClick={() =>
+                  onUpdateDoc((prev) => ({
+                    ...prev,
+                    page3: { ...prev.page3, offeringsPage: 2 },
+                  }))
+                }
+                className={`cursor-pointer rounded px-2 py-0.5 font-semibold transition ${
+                  (page3.offeringsPage ?? 3) === 2
+                    ? 'bg-indigo-600 text-white'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                2面
+              </button>
+              <button
+                type="button"
+                aria-pressed={(page3.offeringsPage ?? 3) === 3}
+                onClick={() =>
+                  onUpdateDoc((prev) => ({
+                    ...prev,
+                    page3: { ...prev.page3, offeringsPage: 3 },
+                  }))
+                }
+                className={`cursor-pointer rounded px-2 py-0.5 font-semibold transition ${
+                  (page3.offeringsPage ?? 3) === 3
+                    ? 'bg-amber-600 text-white'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                3面
+              </button>
+            </div>
+            <CardTuningToggleButton
+              open={offeringsTuningOpen}
+              onToggle={() => setOfferingsTuningOpen((v) => !v)}
+              isModified={isOfferingsModified}
+              label="献金報告の間隔・長めラベル幅を微調整"
+            />
+          </div>
         </div>
 
         <CollapsibleTuningDrawer open={offeringsTuningOpen}>
@@ -579,9 +663,49 @@ export function Page3Editor({
         data-editor-section="p3-meeting-reports"
         className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${highlightClass('p3-meeting-reports')}`}
       >
-        <div className="mb-2.5 flex items-center justify-between gap-2">
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-slate-800">【集会報告】</h3>
           <div className="flex items-center gap-1.5">
+            <div
+              role="group"
+              aria-label="集会報告の出力ページ"
+              className="inline-flex rounded-md border border-slate-300 bg-white p-0.5 text-[11px]"
+            >
+              <button
+                type="button"
+                aria-pressed={(page3.meetingReportsPage ?? 3) === 3}
+                onClick={() =>
+                  onUpdateDoc((prev) => ({
+                    ...prev,
+                    page3: { ...prev.page3, meetingReportsPage: 3 },
+                  }))
+                }
+                className={`cursor-pointer rounded px-2 py-0.5 font-semibold transition ${
+                  (page3.meetingReportsPage ?? 3) === 3
+                    ? 'bg-amber-600 text-white'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                3面
+              </button>
+              <button
+                type="button"
+                aria-pressed={page3.meetingReportsPage === 4}
+                onClick={() =>
+                  onUpdateDoc((prev) => ({
+                    ...prev,
+                    page3: { ...prev.page3, meetingReportsPage: 4 },
+                  }))
+                }
+                className={`cursor-pointer rounded px-2 py-0.5 font-semibold transition ${
+                  page3.meetingReportsPage === 4
+                    ? 'bg-emerald-600 text-white'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                4面
+              </button>
+            </div>
             <button
               type="button"
               onClick={() =>

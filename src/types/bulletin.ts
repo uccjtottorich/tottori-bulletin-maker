@@ -265,6 +265,9 @@ export interface MeetingReportItem {
 }
 
 export interface Page3Data {
+  anniversariesPage: 2 | 3
+  offeringsPage: 2 | 3
+  meetingReportsPage: 3 | 4
   offeringLongLabelScaleX: number
   offeringLongLabelLetterSpacingEm: number
   anniversaries: {
@@ -304,6 +307,7 @@ export interface RegularMeeting {
 export interface Page4Data {
   nextWeek: NextWeekPreviewData
   serviceTitleStyle: ServiceTitleStyle
+  showSermonMemo: boolean
   sermonMemoHeading: string
   sermonMemoBody: string
   forWorship: string[]
@@ -340,8 +344,10 @@ export interface CustomDefaultsStore {
  * - 1: 初期構造（交読詩編・聖書のページは本文文字列内に `（旧約p.1152）` 等で混在）
  * - 2: 交読詩編・聖書のページを `responsivePsalmPage` / `scripturePage` / `scriptureTestament`
  *      （式順項目は `page` / `testament`）へ分離
+ * - 3: 3面セクションの出力ページ指定（`anniversariesPage` / `offeringsPage` / `meetingReportsPage`）
+ *      および 4面「説教メモ」表示切替（`showSermonMemo`）を追加
  */
-export const CURRENT_BULLETIN_SCHEMA_VERSION = 2 as const
+export const CURRENT_BULLETIN_SCHEMA_VERSION = 3 as const
 export type BulletinSchemaVersion = typeof CURRENT_BULLETIN_SCHEMA_VERSION
 
 export interface BulletinDocument {

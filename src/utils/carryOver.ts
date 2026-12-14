@@ -492,6 +492,9 @@ export function carryOverToNextWeek(
     },
     notices: continuedNotices,
     page3: {
+      anniversariesPage: 3,
+      offeringsPage: 3,
+      meetingReportsPage: 3,
       offeringLongLabelScaleX: nextOfferingDefault.scaleX,
       offeringLongLabelLetterSpacingEm: nextOfferingDefault.letterSpacingEm,
       anniversaries: {
@@ -539,6 +542,7 @@ export function carryOverToNextWeek(
         organist: '',
         duties: '',
       },
+      showSermonMemo: true,
       sermonMemoHeading: '≪説教メモ≫',
       sermonMemoBody: '',
     },

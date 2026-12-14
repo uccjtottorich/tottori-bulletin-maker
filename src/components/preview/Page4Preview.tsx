@@ -19,6 +19,7 @@ import {
   formatWorshipNumerals,
 } from '../../utils/textSanitize'
 import { JustifiedLabel } from './Page1Preview'
+import { hasMeetingReportsContent, MeetingReportsSection } from './Page3Preview'
 
 interface Page4PreviewProps {
   doc: BulletinDocument
@@ -36,6 +37,7 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
     ) : null
   const {
     nextWeek,
+    showSermonMemo = true,
     sermonMemoHeading,
     sermonMemoBody,
     forWorship,
@@ -44,6 +46,8 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
     regularMeetingsPosition = 'bottom',
     regularMeetingsLabelStyle = 'stacked',
   } = page4
+  const showMovedMeetingReports =
+    doc.page3.meetingReportsPage === 4 && hasMeetingReportsContent(doc.page3)
 
   const memoParagraphs = sermonMemoBody
     .split('\n')
@@ -211,32 +215,44 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
       </div>
 
       {/* 2. 説教メモボックス（角丸の破線枠） */}
-      <div
-        className={`bulletin-sec-gap rounded-[10px] border border-dashed border-neutral-700 px-2.5 py-1.5 ${interactive ? 'preview-interactive-block' : ''}`}
-        style={getBlockContainerStyle('sermonMemo')}
-        title={interactive ? 'クリックして「説教メモ」を編集' : undefined}
-        onClick={
-          onSelectSection
-            ? (e) => {
-                e.stopPropagation()
-                onSelectSection('page4', 'p4-sermon-memo')
-              }
-            : undefined
-        }
-      >
-        {renderBadge('説教メモ')}
-        <div className="bulletin-bold font-bold">{sermonMemoHeading}</div>
+      {showSermonMemo && (
         <div
-          className="mt-0.5 flex flex-col"
-          style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.32)' }}
+          className={`bulletin-sec-gap rounded-[10px] border border-dashed border-neutral-700 px-2.5 py-1.5 ${interactive ? 'preview-interactive-block' : ''}`}
+          style={getBlockContainerStyle('sermonMemo')}
+          title={interactive ? 'クリックして「説教メモ」を編集' : undefined}
+          onClick={
+            onSelectSection
+              ? (e) => {
+                  e.stopPropagation()
+                  onSelectSection('page4', 'p4-sermon-memo')
+                }
+              : undefined
+          }
         >
-          {memoParagraphs.map((para, i) => (
-            <p key={i} className="m-0 text-justify">
-              {para}
-            </p>
-          ))}
+          {renderBadge('説教メモ')}
+          <div className="bulletin-bold font-bold">{sermonMemoHeading}</div>
+          <div
+            className="mt-0.5 flex flex-col"
+            style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.32)' }}
+          >
+            {memoParagraphs.map((para, i) => (
+              <p key={i} className="m-0 text-justify">
+                {para}
+              </p>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* 3面から移動された「集会報告」（次週礼拝予告の下・固定案内文の上） */}
+      {showMovedMeetingReports && (
+        <MeetingReportsSection
+          doc={doc}
+          targetPage="page4"
+          gapClass="bulletin-sec-gap"
+          onSelectSection={onSelectSection}
+        />
+      )}
 
       {/* 3. 礼拝のために・信仰生活のためにボックス（角丸の実線枠） */}
       <div

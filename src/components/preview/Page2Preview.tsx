@@ -17,6 +17,12 @@ import {
   formatSeasonalSectionTitle,
   stripLeadingWhiteCircleBullet,
 } from '../../utils/textSanitize'
+import {
+  AnniversariesSection,
+  hasAnniversariesContent,
+  hasOfferingsContent,
+  OfferingsSection,
+} from './Page3Preview'
 
 interface Page2PreviewProps {
   doc: BulletinDocument
@@ -220,6 +226,10 @@ export function Page2Preview({ doc, onSelectSection }: Page2PreviewProps) {
     .filter((item) => item.displayText.trim().length > 0)
   const hasPersonalNews = Boolean(personalNews.enabled)
   const hasReports = page2.reports.trim().length > 0
+  const showMovedAnniversaries =
+    doc.page3.anniversariesPage === 2 && hasAnniversariesContent(doc.page3)
+  const showMovedOfferings =
+    doc.page3.offeringsPage === 2 && hasOfferingsContent(doc.page3)
   const interactive = Boolean(onSelectSection)
 
   const renderBadge = (label: string) =>
@@ -396,6 +406,26 @@ export function Page2Preview({ doc, onSelectSection }: Page2PreviewProps) {
             <NoticeList notices={page2Notices} />
           </div>
         </div>
+      )}
+
+      {/* 3面から移動された「今週の記念日」 */}
+      {showMovedAnniversaries && (
+        <AnniversariesSection
+          doc={doc}
+          targetPage="page2"
+          gapClass="bulletin-chapter-gap"
+          onSelectSection={onSelectSection}
+        />
+      )}
+
+      {/* 3面から移動された「献金報告」 */}
+      {showMovedOfferings && (
+        <OfferingsSection
+          doc={doc}
+          targetPage="page2"
+          gapClass="bulletin-chapter-gap"
+          onSelectSection={onSelectSection}
+        />
       )}
     </div>
   )

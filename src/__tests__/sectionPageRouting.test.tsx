@@ -1,0 +1,263 @@
+import { useState } from 'react'
+import { cleanup, fireEvent, render, within } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { Page3Editor } from '../components/editor/Page3Editor'
+import { Page4Editor } from '../components/editor/Page4Editor'
+import { Page2Preview } from '../components/preview/Page2Preview'
+import { Page3Preview } from '../components/preview/Page3Preview'
+import { Page4Preview } from '../components/preview/Page4Preview'
+import { PrintSheets } from '../components/preview/PrintSheets'
+import { createFactorySamplePreset } from '../data/samplePreset'
+import type { BulletinDocument } from '../types/bulletin'
+import { carryOverToNextWeek } from '../utils/carryOver'
+import {
+  CURRENT_BULLETIN_SCHEMA_VERSION,
+  mergeWithPreset,
+  parseBulletinJson,
+  UnsupportedSchemaVersionError,
+} from '../utils/storage'
+
+function RoutingHarness({ initialDoc }: { initialDoc?: BulletinDocument }) {
+  const [doc, setDoc] = useState<BulletinDocument>(
+    () => initialDoc ?? createFactorySamplePreset(),
+  )
+  return (
+    <div>
+      <div data-testid="p3-editor">
+        <Page3Editor
+          doc={doc}
+          onUpdateDoc={setDoc}
+          onChangeDensity={(next) =>
+            setDoc((prev) => ({
+              ...prev,
+              density: { ...prev.density, page3: next },
+            }))
+          }
+          onJumpToPage2Notices={() => {}}
+        />
+      </div>
+      <div data-testid="p4-editor">
+        <Page4Editor
+          doc={doc}
+          onUpdateDoc={setDoc}
+          onChangeDensity={(next) =>
+            setDoc((prev) => ({
+              ...prev,
+              density: { ...prev.density, page4: next },
+            }))
+          }
+        />
+      </div>
+      <div data-testid="p2-preview">
+        <Page2Preview doc={doc} />
+      </div>
+      <div data-testid="p3-preview">
+        <Page3Preview doc={doc} />
+      </div>
+      <div data-testid="p4-preview">
+        <Page4Preview doc={doc} />
+      </div>
+      <div data-testid="print-sheets">
+        <PrintSheets doc={doc} />
+      </div>
+    </div>
+  )
+}
+
+describe('2・3・4面 セクション別出力ページ移動・表示切替・互換性', () => {
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('3面の「今週の記念日」「献金報告」を 2面 ⇄ 3面 で切り替えられ、プレビューと印刷出力に反映される', () => {
+    const view = render(<RoutingHarness />)
+    const p3Editor = within(view.getByTestId('p3-editor'))
+    const p2Preview = within(view.getByTestId('p2-preview'))
+    const p3Preview = within(view.getByTestId('p3-preview'))
+    const printSheetsEl = view.getByTestId('print-sheets')
+
+    // 初期状態: 記念日・献金報告は3面にあり、2面には無い
+    expect(p3Preview.getByText('【今週の記念日】')).toBeTruthy()
+    expect(p3Preview.getByText('【献 金 報 告】')).toBeTruthy()
+    expect(p2Preview.queryByText('【今週の記念日】')).toBeNull()
+    expect(p2Preview.queryByText('【献 金 報 告】')).toBeNull()
+
+    // 今週の記念日を 2面 へ移動
+    const annGroup = p3Editor.getByRole('group', {
+      name: '今週の記念日の出力ページ',
+    })
+    fireEvent.click(within(annGroup).getByRole('button', { name: '2面' }))
+
+    expect(p2Preview.getByText('【今週の記念日】')).toBeTruthy()
+    expect(p3Preview.queryByText('【今週の記念日】')).toBeNull()
+
+    // 献金報告も 2面 へ移動
+    const offGroup = p3Editor.getByRole('group', {
+      name: '献金報告の出力ページ',
+    })
+    fireEvent.click(within(offGroup).getByRole('button', { name: '2面' }))
+
+    expect(p2Preview.getByText('【献 金 報 告】')).toBeTruthy()
+    expect(p3Preview.queryByText('【献 金 報 告】')).toBeNull()
+
+    // 印刷用 PrintSheets の 2面・3面 にも反映される
+    const printPage2 = printSheetsEl.querySelector(
+      '[data-page="page2"]',
+    ) as HTMLElement
+    const printPage3 = printSheetsEl.querySelector(
+      '[data-page="page3"]',
+    ) as HTMLElement
+    expect(within(printPage2).getByText('【今週の記念日】')).toBeTruthy()
+    expect(within(printPage2).getByText('【献 金 報 告】')).toBeTruthy()
+    expect(within(printPage3).queryByText('【今週の記念日】')).toBeNull()
+    expect(within(printPage3).queryByText('【献 金 報 告】')).toBeNull()
+
+    // 3面 に戻す
+    fireEvent.click(within(annGroup).getByRole('button', { name: '3面' }))
+    fireEvent.click(within(offGroup).getByRole('button', { name: '3面' }))
+    expect(p3Preview.getByText('【今週の記念日】')).toBeTruthy()
+    expect(p3Preview.getByText('【献 金 報 告】')).toBeTruthy()
+    expect(p2Preview.queryByText('【今週の記念日】')).toBeNull()
+    expect(p2Preview.queryByText('【献 金 報 告】')).toBeNull()
+  })
+
+  it('3面の「集会報告」を 4面 へ移動すると、4面の次週予告と固定案内文の間に配置される', () => {
+    const view = render(<RoutingHarness />)
+    const p3Editor = within(view.getByTestId('p3-editor'))
+    const p3Preview = within(view.getByTestId('p3-preview'))
+    const p4Preview = within(view.getByTestId('p4-preview'))
+    const printSheetsEl = view.getByTestId('print-sheets')
+
+    expect(p3Preview.getByText('【集 会 報 告】')).toBeTruthy()
+    expect(p4Preview.queryByText('【集 会 報 告】')).toBeNull()
+
+    const repGroup = p3Editor.getByRole('group', {
+      name: '集会報告の出力ページ',
+    })
+    fireEvent.click(within(repGroup).getByRole('button', { name: '4面' }))
+
+    expect(p3Preview.queryByText('【集 会 報 告】')).toBeNull()
+    const movedHeading = p4Preview.getByText('【集 会 報 告】')
+    const nextWeekHeading = p4Preview.getByText(/<\s*次週/)
+    const guideHeading = p4Preview.getByText('【礼拝のために】')
+
+    // 次週予告の後、固定案内文の前にあること
+    expect(
+      nextWeekHeading.compareDocumentPosition(movedHeading) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      movedHeading.compareDocumentPosition(guideHeading) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+
+    const printPage4 = printSheetsEl.querySelector(
+      '[data-page="page4"]',
+    ) as HTMLElement
+    expect(within(printPage4).getByText('【集 会 報 告】')).toBeTruthy()
+  })
+
+  it('4面の「説教メモ・プロフィール」を非表示にしても入力内容は保持され、再表示で復元される', () => {
+    const view = render(<RoutingHarness />)
+    const p4Editor = within(view.getByTestId('p4-editor'))
+    const p4Preview = within(view.getByTestId('p4-preview'))
+    const printSheetsEl = view.getByTestId('print-sheets')
+
+    expect(p4Preview.getByText('≪説教メモ≫')).toBeTruthy()
+
+    const visGroup = p4Editor.getByRole('group', {
+      name: '説教メモの表示設定',
+    })
+    fireEvent.click(within(visGroup).getByRole('button', { name: '非表示' }))
+
+    expect(p4Preview.queryByText('≪説教メモ≫')).toBeNull()
+    const printPage4 = printSheetsEl.querySelector(
+      '[data-page="page4"]',
+    ) as HTMLElement
+    expect(within(printPage4).queryByText('≪説教メモ≫')).toBeNull()
+
+    // 入力欄のテキストは消えずに保持されている
+    const memoTextarea = p4Editor.getByDisplayValue(/アドベント2週目/)
+    expect(memoTextarea).toBeTruthy()
+
+    // 再表示するとプレビューにも再び表示される
+    fireEvent.click(within(visGroup).getByRole('button', { name: '表示' }))
+    expect(p4Preview.getByText('≪説教メモ≫')).toBeTruthy()
+    expect(within(printPage4).getByText('≪説教メモ≫')).toBeTruthy()
+  })
+
+  it('移動したセクションが空のときは見出しや空枠を出力しない', () => {
+    const doc = createFactorySamplePreset()
+    doc.page3.anniversaries = { birth: [], baptism: [], memorial: [] }
+    doc.page3.anniversariesPage = 2
+    doc.page3.offerings = {
+      worshipAmount: '',
+      monthlyAmount: '',
+      birth: '',
+      baptism: '',
+      marriage: '',
+      memorial: '',
+      thanksgiving: '',
+      designated: '',
+      specialOfferings: [],
+    }
+    doc.page3.offeringsPage = 2
+    doc.page3.meetingReports = []
+    doc.page3.meetingReportsPage = 4
+
+    const p2 = render(<Page2Preview doc={doc} />)
+    expect(p2.queryByText('【今週の記念日】')).toBeNull()
+    expect(p2.queryByText('【献 金 報 告】')).toBeNull()
+
+    const p4 = render(<Page4Preview doc={doc} />)
+    expect(p4.queryByText('【集 会 報 告】')).toBeNull()
+  })
+
+  it('旧JSON（schemaVersion なし / 1 / 2）を読み込むとデフォルト値で正規化され、未来バージョンは拒否される', () => {
+    for (const rawInput of [
+      { version: 1, issueNumber: 10 },
+      { schemaVersion: 1, version: 1, issueNumber: 11 },
+      { schemaVersion: 2, version: 1, issueNumber: 12 },
+    ]) {
+      const normalized = parseBulletinJson(JSON.stringify(rawInput))
+      expect(normalized.schemaVersion).toBe(CURRENT_BULLETIN_SCHEMA_VERSION)
+      expect(normalized.page3.anniversariesPage).toBe(3)
+      expect(normalized.page3.offeringsPage).toBe(3)
+      expect(normalized.page3.meetingReportsPage).toBe(3)
+      expect(normalized.page4.showSermonMemo).toBe(true)
+    }
+
+    const fromObj = mergeWithPreset({
+      schemaVersion: 2,
+      page3: { anniversariesPage: 2, meetingReportsPage: 4 },
+      page4: { showSermonMemo: false },
+    })
+    expect(fromObj.page3.anniversariesPage).toBe(2)
+    expect(fromObj.page3.offeringsPage).toBe(3)
+    expect(fromObj.page3.meetingReportsPage).toBe(4)
+    expect(fromObj.page4.showSermonMemo).toBe(false)
+
+    expect(() =>
+      parseBulletinJson(
+        JSON.stringify({
+          schemaVersion: CURRENT_BULLETIN_SCHEMA_VERSION + 1,
+          issueNumber: 1,
+        }),
+      ),
+    ).toThrow(UnsupportedSchemaVersionError)
+  })
+
+  it('次週へ繰越（carryOverToNextWeek）では一時的な出力ページ移動・非表示設定が基本値へリセットされる', () => {
+    const doc = createFactorySamplePreset()
+    doc.page3.anniversariesPage = 2
+    doc.page3.offeringsPage = 2
+    doc.page3.meetingReportsPage = 4
+    doc.page4.showSermonMemo = false
+
+    const nextDoc = carryOverToNextWeek(doc)
+    expect(nextDoc.page3.anniversariesPage).toBe(3)
+    expect(nextDoc.page3.offeringsPage).toBe(3)
+    expect(nextDoc.page3.meetingReportsPage).toBe(3)
+    expect(nextDoc.page4.showSermonMemo).toBe(true)
+  })
+})

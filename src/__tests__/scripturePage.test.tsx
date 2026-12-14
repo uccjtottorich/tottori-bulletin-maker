@@ -320,9 +320,14 @@ describe('交読詩編・聖書本文のページ入力・出力・旧JSON互換
     expect(inlineLegacy.page4.nextWeek.scriptureTestament).toBe('新約')
     expect(inlineLegacy.page4.nextWeek.scripturePage).toBe('284')
 
-    // 3. 未来の schemaVersion (3) は拒否される
+    // 3. 未来の schemaVersion は拒否される
     expect(() =>
-      parseBulletinJson(JSON.stringify({ schemaVersion: 3, issueNumber: 1 })),
+      parseBulletinJson(
+        JSON.stringify({
+          schemaVersion: CURRENT_BULLETIN_SCHEMA_VERSION + 1,
+          issueNumber: 1,
+        }),
+      ),
     ).toThrow(UnsupportedSchemaVersionError)
   })
 })

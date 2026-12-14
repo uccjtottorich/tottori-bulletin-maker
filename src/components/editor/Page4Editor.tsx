@@ -360,7 +360,47 @@ export function Page4Editor({
           <h3 className="text-sm font-bold text-slate-800">
             説教メモ・プロフィール
           </h3>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div
+              role="group"
+              aria-label="説教メモの表示設定"
+              className="inline-flex rounded-md border border-slate-300 bg-white p-0.5 text-[11px]"
+            >
+              <button
+                type="button"
+                aria-pressed={page4.showSermonMemo ?? true}
+                onClick={() =>
+                  onUpdateDoc((prev) => ({
+                    ...prev,
+                    page4: { ...prev.page4, showSermonMemo: true },
+                  }))
+                }
+                className={`cursor-pointer rounded px-2 py-0.5 font-semibold transition ${
+                  (page4.showSermonMemo ?? true)
+                    ? 'bg-indigo-600 text-white'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                表示
+              </button>
+              <button
+                type="button"
+                aria-pressed={page4.showSermonMemo === false}
+                onClick={() =>
+                  onUpdateDoc((prev) => ({
+                    ...prev,
+                    page4: { ...prev.page4, showSermonMemo: false },
+                  }))
+                }
+                className={`cursor-pointer rounded px-2 py-0.5 font-semibold transition ${
+                  page4.showSermonMemo === false
+                    ? 'bg-slate-700 text-white'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                非表示
+              </button>
+            </div>
             <div className="flex gap-1">
               {['≪説教メモ≫', '≪説教者プロフィール≫'].map((preset) => (
                 <button
@@ -415,47 +455,55 @@ export function Page4Editor({
           </div>
         </CollapsibleTuningDrawer>
 
-        <div className="mb-2">
-          <label className="mb-1 block text-[11px] font-medium text-slate-600">
-            枠見出し
-          </label>
-          <PlainInput
-            value={page4.sermonMemoHeading}
-            onChange={(v) =>
-              onUpdateDoc((prev) => ({
-                ...prev,
-                page4: { ...prev.page4, sermonMemoHeading: v },
-              }))
-            }
-          />
-        </div>
-        <div>
-          <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
-            <label className="text-[11px] font-medium text-slate-600">
-              本文（改行で段落分け）
+        {page4.showSermonMemo === false && (
+          <p className="mb-2 rounded border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-600">
+            4面プレビュー・印刷では非表示（入力内容は保持されます）
+          </p>
+        )}
+
+        <div className={page4.showSermonMemo === false ? 'opacity-70' : undefined}>
+          <div className="mb-2">
+            <label className="mb-1 block text-[11px] font-medium text-slate-600">
+              枠見出し
             </label>
-            <span className="font-mono text-[11px] tabular-nums text-slate-500">
-              <strong className="font-semibold text-slate-700">
-                {Array.from(page4.sermonMemoBody).length}文字
-              </strong>
-              （空白・改行除く{' '}
-              {
-                Array.from(page4.sermonMemoBody.replace(/[\s\u3000]+/g, ''))
-                  .length
+            <PlainInput
+              value={page4.sermonMemoHeading}
+              onChange={(v) =>
+                onUpdateDoc((prev) => ({
+                  ...prev,
+                  page4: { ...prev.page4, sermonMemoHeading: v },
+                }))
               }
-              文字）
-            </span>
+            />
           </div>
-          <PlainTextarea
-            rows={8}
-            value={page4.sermonMemoBody}
-            onChange={(v) =>
-              onUpdateDoc((prev) => ({
-                ...prev,
-                page4: { ...prev.page4, sermonMemoBody: v },
-              }))
-            }
-          />
+          <div>
+            <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
+              <label className="text-[11px] font-medium text-slate-600">
+                本文（改行で段落分け）
+              </label>
+              <span className="font-mono text-[11px] tabular-nums text-slate-500">
+                <strong className="font-semibold text-slate-700">
+                  {Array.from(page4.sermonMemoBody).length}文字
+                </strong>
+                （空白・改行除く{' '}
+                {
+                  Array.from(page4.sermonMemoBody.replace(/[\s\u3000]+/g, ''))
+                    .length
+                }
+                文字）
+              </span>
+            </div>
+            <PlainTextarea
+              rows={8}
+              value={page4.sermonMemoBody}
+              onChange={(v) =>
+                onUpdateDoc((prev) => ({
+                  ...prev,
+                  page4: { ...prev.page4, sermonMemoBody: v },
+                }))
+              }
+            />
+          </div>
         </div>
       </section>
 

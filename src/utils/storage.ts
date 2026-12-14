@@ -550,6 +550,9 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
     page3: {
       ...base.page3,
       ...(raw.page3 ?? {}),
+      anniversariesPage: raw.page3?.anniversariesPage === 2 ? 2 : 3,
+      offeringsPage: raw.page3?.offeringsPage === 2 ? 2 : 3,
+      meetingReportsPage: raw.page3?.meetingReportsPage === 4 ? 4 : 3,
       offeringLongLabelScaleX:
         typeof raw.page3?.offeringLongLabelScaleX === 'number'
           ? raw.page3.offeringLongLabelScaleX
@@ -659,6 +662,10 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
     page4: {
       ...base.page4,
       ...(raw.page4 ?? {}),
+      showSermonMemo:
+        typeof raw.page4?.showSermonMemo === 'boolean'
+          ? raw.page4.showSermonMemo
+          : true,
       serviceTitleStyle: mergeServiceTitleStyle(
         raw.page4?.serviceTitleStyle,
         base.page4.serviceTitleStyle,

@@ -338,6 +338,9 @@ export function createFactorySamplePreset(): BulletinDocument {
       },
     ],
     page3: {
+      anniversariesPage: 3,
+      offeringsPage: 3,
+      meetingReportsPage: 3,
       offeringLongLabelScaleX: DEFAULT_OFFERING_LONG_LABEL_SCALE_X,
       offeringLongLabelLetterSpacingEm:
         DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM,
@@ -470,6 +473,7 @@ export function createFactorySamplePreset(): BulletinDocument {
         duties: '青木太郎　石井花子　木村健太　小林陽子　◇石井花子',
       },
       sermonMemoHeading: '≪説教メモ≫',
+      showSermonMemo: true,
       sermonMemoBody: [
         '　アドベント2週目は旧約における神の言葉から救い主誕生をみていく。神は預言者を通して、やがてこの世に現れる救い主イエス・キリストについて示される。イザヤは、捕囚で苦しむ民にペルシア王キュロスによって解放されると告げた。将来、人々にとってさらに大きな慰めに満ちた救いが実現するだろう、と。イスラエルの民は、神が故郷への帰還を約束してくださっているのだということを受けとめていく。',
         '　神の言葉は人々の渇きを癒し、魂に命を得させるものだ。捕囚を経験したイスラエルの民は、自分たちの歩みを立ち止まって見直した。振り返って反省した。そして気づき、見つけ出していく。本来の神の民としての歩みは、何よりもまず主を尋ね求めることなのだと。',
