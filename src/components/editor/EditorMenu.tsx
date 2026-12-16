@@ -1,12 +1,16 @@
 import {
   createContext,
+  isValidElement,
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
+  type KeyboardEvent,
   type ReactNode,
 } from 'react'
+import { ChevronDown, List } from 'lucide-react'
 import type { EditorSectionId } from '../../types/bulletin'
 import {
   loadEditorViewMode,
@@ -36,6 +40,22 @@ const ActiveSection = createContext<{
   viewMode: EditorViewMode
 }>({ active: null, viewMode: 'focus' })
 
+function extractSummaryText(node: ReactNode): string {
+  if (node === null || node === undefined || typeof node === 'boolean') {
+    return ''
+  }
+  if (typeof node === 'string' || typeof node === 'number') {
+    return String(node)
+  }
+  if (Array.isArray(node)) {
+    return node.map(extractSummaryText).join('')
+  }
+  if (isValidElement<{ children?: ReactNode }>(node)) {
+    return extractSummaryText(node.props.children)
+  }
+  return ''
+}
+
 export function EditorMenu({
   initial,
   items,
@@ -44,6 +64,11 @@ export function EditorMenu({
   children,
 }: EditorMenuProps) {
   const [active, setActive] = useState(initial)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuId = useId()
+  const toggle = useRef<HTMLButtonElement>(null)
+  const menuRegion = useRef<HTMLDivElement>(null)
+  const navRef = useRef<HTMLElement>(null)
   const [viewMode, setViewMode] = useState<EditorViewMode>(() =>
     loadEditorViewMode(),
   )
@@ -65,6 +90,7 @@ export function EditorMenu({
   }, [])
 
   const changeViewMode = (next: EditorViewMode) => {
+    setMenuOpen(false)
     setViewMode(next)
     saveEditorViewMode(next)
     window.dispatchEvent(
@@ -72,7 +98,41 @@ export function EditorMenu({
     )
   }
 
+  const closeMenu = (restoreFocus = false) => {
+    setMenuOpen(false)
+    if (restoreFocus) {
+      toggle.current?.focus({ preventScroll: true })
+    }
+  }
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const handlePointerDown = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !menuRegion.current?.contains(event.target)
+      ) {
+        setMenuOpen(false)
+      }
+    }
+    const handleFocusIn = (event: FocusEvent) => {
+      if (
+        event.target instanceof Node &&
+        !menuRegion.current?.contains(event.target)
+      ) {
+        setMenuOpen(false)
+      }
+    }
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('focusin', handleFocusIn)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('focusin', handleFocusIn)
+    }
+  }, [menuOpen])
+
   const select = (id: EditorSectionId) => {
+    setMenuOpen(false)
     setActive(id)
     if (viewMode === 'all') {
       window.requestAnimationFrame(() => {
@@ -92,93 +152,232 @@ export function EditorMenu({
     if (request) select(request.sectionId)
   }, [request])
 
-  return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-slate-100/80 px-2 py-0.5">
-        <span className="text-[11px] font-semibold text-slate-600">
-          セクション切替
-        </span>
-        <div
-          role="group"
-          aria-label="表示モード切替"
-          className="inline-flex rounded-md border border-slate-200 bg-white p-px text-[11px]"
-        >
-          <button
-            type="button"
-            aria-pressed={viewMode === 'focus'}
-            onClick={() => changeViewMode('focus')}
-            className={`min-h-6 cursor-pointer rounded px-2 font-medium transition ${
-              viewMode === 'focus'
-                ? 'bg-indigo-600 text-white'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            1項目ずつ
-          </button>
-          <button
-            type="button"
-            aria-pressed={viewMode === 'all'}
-            onClick={() => changeViewMode('all')}
-            className={`min-h-6 cursor-pointer rounded px-2 font-medium transition ${
-              viewMode === 'all'
-                ? 'bg-indigo-600 text-white'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            すべて表示
-          </button>
-        </div>
-      </div>
+  const focusCardByIndex = (index: number) => {
+    const buttons = Array.from(
+      navRef.current?.querySelectorAll<HTMLButtonElement>('button') ?? [],
+    )
+    if (buttons.length === 0) return
+    const clamped = Math.max(0, Math.min(buttons.length - 1, index))
+    buttons[clamped]?.focus()
+  }
 
-      <nav
-        aria-label="編集メニュー"
-        className="@container flex max-h-[34%] shrink-0 flex-wrap gap-x-0.75 gap-y-1 overflow-y-auto border-b border-slate-200 bg-slate-50 p-1"
+  const handleTriggerKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'ArrowDown' && !menuOpen) {
+      e.preventDefault()
+      setMenuOpen(true)
+      const activeIdx = Math.max(
+        0,
+        items.findIndex((item) => item.id === active),
+      )
+      window.requestAnimationFrame(() => focusCardByIndex(activeIdx))
+    }
+  }
+
+  const handleNavKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    const buttons = Array.from(
+      navRef.current?.querySelectorAll<HTMLButtonElement>('button') ?? [],
+    )
+    if (buttons.length === 0) return
+    const currentIndex = buttons.indexOf(
+      document.activeElement as HTMLButtonElement,
+    )
+    if (currentIndex === -1) return
+
+    let nextIndex: number | null = null
+    switch (e.key) {
+      case 'ArrowRight':
+        nextIndex = Math.min(buttons.length - 1, currentIndex + 1)
+        break
+      case 'ArrowLeft':
+        nextIndex = Math.max(0, currentIndex - 1)
+        break
+      case 'ArrowDown':
+        nextIndex = Math.min(buttons.length - 1, currentIndex + 2)
+        break
+      case 'ArrowUp':
+        nextIndex = Math.max(0, currentIndex - 2)
+        break
+      case 'Home':
+        nextIndex = 0
+        break
+      case 'End':
+        nextIndex = buttons.length - 1
+        break
+      default:
+        break
+    }
+
+    if (nextIndex !== null) {
+      e.preventDefault()
+      buttons[nextIndex]?.focus()
+    }
+  }
+
+  const activeItem = items.find((item) => item.id === active) ?? items[0]
+  const activeSummaryText = activeItem
+    ? extractSummaryText(activeItem.summary).trim()
+    : ''
+  const activeTooltip = activeItem
+    ? activeSummaryText
+      ? `${activeItem.title}（${activeSummaryText}）— ${activeItem.help}`
+      : `${activeItem.title} — ${activeItem.help}`
+    : undefined
+
+  return (
+    <div
+      className="section-editor flex h-full min-h-0 flex-col"
+      data-open={menuOpen}
+    >
+      <div
+        ref={menuRegion}
+        className="section-menu-region relative shrink-0"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && menuOpen) {
+            e.preventDefault()
+            e.stopPropagation()
+            closeMenu(true)
+          }
+        }}
       >
-        {items.map(({ id, title, help, summary }) => (
+        <div className="section-bar flex items-center justify-between gap-1.5 border-b border-[var(--theme-border)] bg-[var(--theme-bg-subtle)] px-2 py-1">
           <button
-            key={id}
+            ref={toggle}
             type="button"
-            aria-label={title}
-            title={help}
-            aria-current={active === id ? 'true' : undefined}
-            aria-controls={`panel-${id}`}
-            aria-expanded={viewMode === 'all' || active === id}
-            aria-describedby={summary ? `help-${id} summary-${id}` : `help-${id}`}
-            onClick={() => select(id)}
-            className={`inline-flex min-h-7 min-w-0 max-w-full shrink-0 cursor-pointer items-center gap-0.5 rounded-full border px-1 text-[11px] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-600 ${
-              active === id
-                ? 'border-indigo-600 bg-indigo-600 text-white'
-                : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50'
-            }`}
+            aria-expanded={menuOpen}
+            aria-controls={menuId}
+            aria-haspopup="true"
+            title={activeTooltip}
+            onClick={() => setMenuOpen((open) => !open)}
+            onKeyDown={handleTriggerKeyDown}
+            className="section-picker flex h-7 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--theme-border)] bg-[var(--theme-bg-surface)] px-2 text-xs transition hover:border-[var(--theme-accent)] hover:bg-[var(--theme-primary-soft)]/50"
           >
-            <span className="shrink-0 font-semibold">{title}</span>
-            {summary && (
-              <span
-                id={`summary-${id}`}
-                title={typeof summary === 'string' ? summary : undefined}
-                className={`min-w-0 max-w-18 @min-[460px]:max-w-24 truncate rounded-full px-0.5 text-[10px] tabular-nums ${
-                  active === id
-                    ? 'bg-indigo-50 text-indigo-800'
-                    : 'bg-slate-100 text-slate-600'
-                }`}
-              >
-                {summary}
+            <span className="sr-only">セクション切替：</span>
+            <List
+              className="h-3.5 w-3.5 shrink-0 text-[var(--theme-primary)]"
+              aria-hidden="true"
+            />
+            <span className="min-w-0 truncate font-bold text-[var(--theme-text-main)]">
+              {activeItem?.title}
+            </span>
+            {activeSummaryText && (
+              <span className="max-w-[44%] shrink truncate rounded-full bg-[var(--theme-bg-subtle)] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[var(--desk-muted,var(--theme-text-main))]">
+                {activeSummaryText}
               </span>
             )}
-            <span id={`help-${id}`} className="sr-only">
-              {help}
-            </span>
+            <ChevronDown
+              className={`ml-auto h-3.5 w-3.5 shrink-0 text-[var(--desk-muted,var(--theme-text-main))] transition-transform duration-150 ${
+                menuOpen ? 'rotate-180 text-[var(--theme-primary)]' : ''
+              }`}
+              aria-hidden="true"
+            />
           </button>
-        ))}
-      </nav>
+
+          <div
+            id={`${menuId}-mode`}
+            role="group"
+            aria-label="表示モード切替"
+            className="inline-flex shrink-0 rounded-md border border-[var(--theme-border)] bg-[var(--theme-bg-surface)] p-px text-[11px]"
+          >
+            <button
+              type="button"
+              aria-pressed={viewMode === 'focus'}
+              onClick={() => changeViewMode('focus')}
+              className={`min-h-6 cursor-pointer rounded px-2 font-medium whitespace-nowrap transition ${
+                viewMode === 'focus'
+                  ? 'bg-[var(--theme-primary)] text-[var(--theme-primary-text)]'
+                  : 'text-[var(--desk-muted,var(--theme-text-main))] hover:bg-[var(--theme-bg-subtle)]'
+              }`}
+            >
+              1項目ずつ
+            </button>
+            <button
+              type="button"
+              aria-pressed={viewMode === 'all'}
+              onClick={() => changeViewMode('all')}
+              className={`min-h-6 cursor-pointer rounded px-2 font-medium whitespace-nowrap transition ${
+                viewMode === 'all'
+                  ? 'bg-[var(--theme-primary)] text-[var(--theme-primary-text)]'
+                  : 'text-[var(--desk-muted,var(--theme-text-main))] hover:bg-[var(--theme-bg-subtle)]'
+              }`}
+            >
+              すべて表示
+            </button>
+          </div>
+        </div>
+
+        <nav
+          ref={navRef}
+          id={menuId}
+          aria-label="編集メニュー"
+          onKeyDown={handleNavKeyDown}
+          className="section-popover absolute top-full right-2 left-2 z-40 mt-1 grid max-h-[min(60vh,360px)] grid-cols-2 gap-1.5 overflow-y-auto overscroll-contain rounded-lg border border-[var(--theme-border)] bg-[var(--theme-bg-canvas)] p-2 shadow-xl"
+        >
+          {items.map(({ id, title, help, summary }) => {
+            const isActive = active === id
+            const summaryStr = extractSummaryText(summary).trim()
+            const isMutedStatus =
+              summaryStr === '非表示' || summaryStr === '未入力'
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-label={title}
+                title={help}
+                aria-current={isActive ? 'true' : undefined}
+                aria-controls={`panel-${id}`}
+                aria-expanded={viewMode === 'all' || isActive}
+                aria-describedby={
+                  summary ? `help-${id} summary-${id}` : `help-${id}`
+                }
+                onClick={() => select(id)}
+                className={`flex min-h-9 min-w-0 cursor-pointer items-center justify-between gap-1.5 rounded-md border px-2.5 py-1.5 text-left text-[11.5px] transition ${
+                  isActive
+                    ? 'border-[var(--theme-primary)] bg-[var(--theme-primary-soft)] text-[var(--theme-primary)]'
+                    : 'border-[var(--theme-border)] bg-[var(--theme-bg-surface)] text-[var(--theme-text-main)] hover:border-[var(--theme-accent)] hover:bg-[var(--theme-primary-soft)]'
+                }`}
+              >
+                <span className="min-w-0 flex-1 truncate font-semibold">
+                  {title}
+                </span>
+                {summary && (
+                  <span
+                    id={`summary-${id}`}
+                    title={
+                      typeof summary === 'string'
+                        ? summary
+                        : summaryStr || undefined
+                    }
+                    className={`max-w-[48%] shrink-0 truncate rounded-full px-1.5 py-0.5 text-[10px] font-medium tabular-nums ${
+                      isActive
+                        ? 'bg-[var(--theme-primary)] text-[var(--theme-primary-text)]'
+                        : isMutedStatus
+                          ? 'bg-[var(--theme-bg-subtle)] text-[var(--desk-muted,var(--theme-text-main))] opacity-75'
+                          : 'bg-[var(--theme-bg-subtle)] text-[var(--desk-muted,var(--theme-text-main))]'
+                    }`}
+                  >
+                    {summary}
+                  </span>
+                )}
+                <span id={`help-${id}`} className="sr-only">
+                  {help}
+                </span>
+              </button>
+            )
+          })}
+        </nav>
+      </div>
 
       {/* The existing jump target is the viewport so tall forms start at the top. */}
       <div
         ref={body}
         id={`editor-section-${active}`}
-        className={`min-h-0 flex-1 overflow-y-auto p-3.5 ${viewMode === 'all' ? 'space-y-3.5' : ''}`}
+        className={`section-body min-h-0 flex-1 overflow-y-auto p-3.5 ${viewMode === 'all' ? 'space-y-3.5' : ''}`}
       >
-        {pageControls && <div ref={controls} className="mb-3.5">{pageControls}</div>}
+        {pageControls && (
+          <div ref={controls} className="section-controls mb-3.5">
+            {pageControls}
+          </div>
+        )}
         <ActiveSection.Provider value={{ active, viewMode }}>
           {children}
         </ActiveSection.Provider>
@@ -203,7 +402,7 @@ export function EditorSection({
       id={`panel-${sectionId}`}
       data-editor-section={sectionId}
       hidden={viewMode !== 'all' && active !== sectionId}
-      className={className}
+      className={`scroll-mt-3.5 ${className}`}
     >
       {children}
     </section>

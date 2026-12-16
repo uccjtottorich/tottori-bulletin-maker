@@ -1,0 +1,126 @@
+/* Screen chrome only. The preview paper and print tree retain their own styles. */
+@media screen {
+  .editor-theme-root {
+    --desk-ink: #392d4a;
+    --desk-muted: #665e73;
+    --desk-edge: 9px;
+    --desk-shadow: 0 2px 5px #3c24450a, 0 6px 18px #3c244506;
+    --desk-mast: linear-gradient(110deg,#392853,#604184 64%,#50356f);
+    --desk-mark: linear-gradient(90deg,#bf9650,#f5dfac,#c5a25d);
+    --desk-paper: linear-gradient(150deg,#ebe6f0,#f4f1ed);
+  }
+  .editor-theme-root[data-theme="tigers"] {
+    --desk-ink: #222225;
+    --desk-muted: #56575b;
+    --desk-edge: 5px;
+    --desk-shadow: 0 2px 4px #1111110b;
+    --desk-mast: linear-gradient(110deg,#151517,#29292b 65%,#18181a);
+    --desk-mark: repeating-linear-gradient(115deg,#f5c400 0 9px,#212123 9px 12px);
+    --desk-paper: linear-gradient(150deg,#dededb,#efefeb);
+  }
+  .editor-theme-root > header {
+    background: var(--desk-mast);
+    border-color: var(--theme-accent);
+    box-shadow: inset 0 -1px var(--theme-accent);
+  }
+  .editor-theme-root > header h1 { color: white; letter-spacing: .045em; }
+  .editor-theme-root > header h1 + p { color: #ffffffd9; font-variant-numeric: tabular-nums; }
+  .editor-theme-root > header > div:first-child > div:first-child > svg {
+    color: #ffe5ac;
+    width: 25px; height: 25px;
+  }
+  .editor-theme-root[data-theme="tigers"] > header > div:first-child > div:first-child > svg { color: var(--theme-primary-text); }
+  .editor-theme-root > header button {
+    border-radius: var(--desk-edge);
+    box-shadow: 0 1px 3px #0002;
+  }
+  .editor-theme-root > header button:has(.lucide-printer) {
+    background: #fff9ec;
+    color: var(--desk-ink);
+    box-shadow: inset 0 0 0 1px var(--theme-accent);
+  }
+  .editor-theme-root[data-theme="tigers"] > header button:has(.lucide-printer) { background: var(--theme-accent); }
+  .editor-theme-root > header button:hover { filter: brightness(.94); }
+  .editor-theme-root > header button:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+  .editor-theme-root > main > div:last-child > div:first-child { background: var(--desk-paper); }
+  .editor-theme-root .desk-panel {
+    --color-slate-500: var(--desk-muted);
+    --color-slate-600: var(--desk-muted);
+    --color-slate-700: var(--desk-ink);
+    --color-slate-800: var(--desk-ink);
+  }
+  .desk-panel > nav { background: var(--theme-bg-surface); }
+  .desk-panel > nav > button {
+    border-radius: var(--desk-edge);
+    color: var(--desk-muted);
+    background: transparent;
+    box-shadow: none;
+  }
+  .desk-panel > nav > button:hover { background: var(--theme-bg-subtle); }
+  .desk-panel > nav > button[aria-current] {
+    color: var(--theme-primary-text);
+    background: var(--theme-primary);
+    box-shadow: inset 0 -2px var(--theme-accent);
+  }
+  .desk-panel > nav > button[aria-current] > span:first-child {
+    background: var(--theme-primary-text);
+    color: var(--theme-primary);
+  }
+  .desk-panel .tab-overflow { box-shadow: 0 0 0 1px white; }
+  .desk-panel nav[aria-label="編集メニュー"] { background: var(--theme-bg-canvas); }
+  .desk-panel nav[aria-label="編集メニュー"] button { border-radius: var(--desk-edge); }
+  .desk-panel nav[aria-label="編集メニュー"] button:not([aria-current]):hover {
+    background: var(--theme-primary-soft); border-color: var(--theme-accent);
+  }
+  .editor-theme-root[data-theme] .desk-panel nav[aria-label="編集メニュー"] button[aria-current] {
+    color: var(--theme-primary); background: var(--theme-primary-soft); border-color: var(--theme-primary);
+  }
+  .desk-panel nav[aria-label="編集メニュー"] button[aria-current] > span[id] {
+    background: var(--theme-primary); color: var(--theme-primary-text);
+  }
+  .desk-panel :is(.page-density,section.rounded-lg) {
+    border-radius: var(--desk-edge); box-shadow: var(--desk-shadow);
+  }
+  .desk-panel h3 {
+    display: flex; align-items: center; gap: 7px;
+    letter-spacing: .035em; color: var(--desk-ink);
+  }
+  .desk-panel h3::before {
+    content: ""; width: 4px; height: 15px; border-radius: 3px;
+    background: var(--desk-mark); flex-shrink: 0;
+  }
+  [data-theme="tigers"] .desk-panel h3::before { width: 12px; background: var(--desk-mark); border-radius: 0; }
+  .desk-panel button:has(> [data-testid="order-item-number"]):hover {
+    background: var(--theme-primary-soft); box-shadow: inset 3px 0 var(--theme-accent);
+  }
+  .desk-panel :is(button,input,textarea,select):focus-visible {
+    outline: 2px solid var(--theme-primary); outline-offset: -2px;
+  }
+}
+
+/* The viewport owns the illustration. The white sheets scroll over it. */
+@media screen {
+  .preview-canvas[data-art] {
+    --art-veil: 56%;
+    --veil: color-mix(in srgb, var(--theme-bg-canvas) var(--art-veil), transparent);
+    background-image: linear-gradient(var(--veil),var(--veil)), var(--preview-illustration,none);
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    background-attachment: scroll;
+  }
+  .preview-canvas[data-art="imposition"] { --art-veil: 73%; }
+  .preview-canvas[data-art="sequential"] { --art-veil: 61%; }
+  .preview-canvas[data-art] .bg-white.shadow-md,
+  .preview-canvas[data-art] .bg-white.shadow-lg {
+    box-shadow: 0 2px 5px #1d12261a, 0 8px 24px #1d122620;
+  }
+}
+@media screen {
+  [data-theme="sumire"] .preview-canvas[data-art] {
+    --preview-illustration: url('./assets/preview-sumire.jpg');
+  }
+  [data-theme="tigers"] .preview-canvas[data-art] {
+    --preview-illustration: url('./assets/preview-koshien.jpg');
+  }
+}

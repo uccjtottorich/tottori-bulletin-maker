@@ -8,12 +8,14 @@ export const UI_PREVIEW_MODE_KEY = `${UI_STORAGE_PREFIX}preview-mode:v1`
 export const UI_PREVIEW_ZOOM_KEY = `${UI_STORAGE_PREFIX}preview-zoom:v1`
 export const UI_SHARED_PC_MODE_KEY = `${UI_STORAGE_PREFIX}shared-pc-mode:v1`
 export const UI_EDITOR_VIEW_MODE_KEY = `${UI_STORAGE_PREFIX}editor-view-mode:v1`
+export const UI_EDITOR_THEME_KEY = `${UI_STORAGE_PREFIX}editor-theme:v1`
 
 // Legacy UI-only keys (contain no personal data; auto-migrated and cleaned up)
 export const LEGACY_CUSTOM_DEFAULTS_KEY = 'tottori_bulletin_custom_defaults'
 export const LEGACY_PREVIEW_MODE_KEY = 'church-bulletin-maker:previewMode:v1'
 
 export type EditorViewMode = 'focus' | 'all'
+export type EditorTheme = 'sumire' | 'tigers'
 
 const ALLOWED_PREVIEW_MODES = new Set<PreviewMode>([
   'single',
@@ -128,6 +130,26 @@ export function saveEditorViewMode(mode: EditorViewMode): void {
   if (typeof localStorage === 'undefined') return
   try {
     localStorage.setItem(UI_EDITOR_VIEW_MODE_KEY, mode)
+  } catch {
+    // Ignore storage write failures
+  }
+}
+
+export function loadEditorTheme(): EditorTheme {
+  if (typeof localStorage === 'undefined') return 'sumire'
+  try {
+    return localStorage.getItem(UI_EDITOR_THEME_KEY) === 'tigers'
+      ? 'tigers'
+      : 'sumire'
+  } catch {
+    return 'sumire'
+  }
+}
+
+export function saveEditorTheme(theme: EditorTheme): void {
+  if (typeof localStorage === 'undefined') return
+  try {
+    localStorage.setItem(UI_EDITOR_THEME_KEY, theme)
   } catch {
     // Ignore storage write failures
   }

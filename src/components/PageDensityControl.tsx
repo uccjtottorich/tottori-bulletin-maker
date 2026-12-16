@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import {
   AlertTriangle,
   CheckCircle2,
+  Info,
   RotateCcw,
   Sparkles,
 } from 'lucide-react'
@@ -48,6 +49,35 @@ interface PageDensityControlProps {
 
 const PX_PER_MM = 96 / 25.4
 
+function getOverflowGuidance(pageKey: PageKey): string[] {
+  switch (pageKey) {
+    case 'page1':
+      return [
+        '自動調整を実行してください。',
+        '式順の項目や下部注記の文章を短くしてください。',
+        '「ページ調整」または各項目の「微調整」で間隔を整えてください。',
+      ]
+    case 'page2':
+      return [
+        '自動調整を実行してください。',
+        'お知らせの掲載面を変更してください（2面⇔3面）。',
+        '文章を短くしてください。',
+      ]
+    case 'page3':
+      return [
+        '自動調整を実行してください。',
+        'お知らせ・記念日・献金報告の掲載面を2面へ、または集会報告を4面へ変更してください。',
+        '文章を短くしてください。',
+      ]
+    case 'page4':
+      return [
+        '自動調整を実行してください。',
+        '集会報告を3面へ戻すか、説教メモの表示設定を見直してください。',
+        '説教メモや案内の文章を短くしてください。',
+      ]
+  }
+}
+
 export function PageDensityControl({
   pageKey,
   pageLabel,
@@ -64,12 +94,41 @@ export function PageDensityControl({
   onScriptureStyleReset,
 }: PageDensityControlProps) {
   const [open, setOpen] = useState(false)
+  const [helpPinned, setHelpPinned] = useState(false)
+  const [helpHover, setHelpHover] = useState(false)
+  const [helpFocus, setHelpFocus] = useState(false)
+  const helpId = useId()
+  const helpContainerRef = useRef<HTMLDivElement>(null)
+  const helpBtnRef = useRef<HTMLButtonElement>(null)
+  const suppressFocusOpenRef = useRef(false)
+
+  const helpOpen = helpPinned || helpHover || helpFocus
+
+  useEffect(() => {
+    if (!helpOpen) return
+    const handleOutside = (e: PointerEvent) => {
+      if (
+        e.target instanceof Node &&
+        !helpContainerRef.current?.contains(e.target)
+      ) {
+        setHelpPinned(false)
+        setHelpHover(false)
+        setHelpFocus(false)
+      }
+    }
+    document.addEventListener('pointerdown', handleOutside)
+    return () => document.removeEventListener('pointerdown', handleOutside)
+  }, [helpOpen])
 
   const occupancyPct = measurement ? Math.round(measurement.occupancy * 100) : 0
   const overflowMm =
     measurement && measurement.overflowPx > 0
       ? (measurement.overflowPx / PX_PER_MM).toFixed(1)
       : '0.0'
+  const marginPx = measurement
+    ? Math.max(0, measurement.availableHeight - measurement.usedHeight)
+    : 0
+  const marginMm = (marginPx / PX_PER_MM).toFixed(1)
   const isOverflow = measurement?.isOverflowing ?? false
 
   const base = getEffectivePageDefault(pageKey, customDefaults)
@@ -121,89 +180,197 @@ export function PageDensityControl({
   }
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white/95 px-3 py-2 shadow-2xs">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-xs font-bold text-slate-700">
-            {pageLabel}
-          </span>
-          {measurement && (
-            <span
-              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                isOverflow
-                  ? 'bg-red-100 text-red-700'
-                  : occupancyPct >= 85 && occupancyPct <= 97
-                    ? 'bg-emerald-100 text-emerald-700'
-                    : 'bg-amber-100 text-amber-800'
-              }`}
-            >
-              {isOverflow ? (
-                <AlertTriangle className="h-3 w-3" />
-              ) : (
-                <CheckCircle2 className="h-3 w-3" />
-              )}
-              占有率 {occupancyPct}%
-            </span>
+    <div
+      className="page-density relative rounded-lg border border-[var(--theme-border)] bg-[var(--theme-bg-surface)]/95 px-2.5 py-1.5 shadow-2xs"
+      data-open={open}
+    >
+      <div className="density-bar flex min-h-[26px] items-center justify-between gap-1.5">
+        <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap tabular-nums">
+          {measurement ? (
+            <>
+              <span
+                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
+                  isOverflow
+                    ? 'bg-red-100 text-red-700'
+                    : occupancyPct >= 85 && occupancyPct <= 97
+                      ? 'bg-emerald-100 text-emerald-700'
+                      : 'bg-amber-100 text-amber-800'
+                }`}
+              >
+                {isOverflow ? (
+                  <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                ) : (
+                  <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                )}
+                <span>{occupancyPct}%</span>
+              </span>
+              <span
+                className={`truncate text-[11px] font-semibold ${
+                  isOverflow ? 'text-red-700' : 'text-slate-600'
+                }`}
+              >
+                {isOverflow ? `約${overflowMm}mm 溢れ` : `余白 約${marginMm}mm`}
+              </span>
+            </>
+          ) : (
+            <span className="text-[11px] text-slate-400">計測中...</span>
           )}
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={onAutoFit}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white shadow-2xs transition hover:bg-indigo-700 active:bg-indigo-800"
+            title={`${pageLabel}を自動調整`}
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
+              isOverflow
+                ? 'bg-[var(--theme-primary)] text-[var(--theme-primary-text)] shadow-2xs hover:bg-[var(--theme-primary-hover)]'
+                : 'border border-[var(--theme-border)] bg-[var(--theme-primary-soft)] text-[var(--theme-primary)] hover:border-[var(--theme-accent)]'
+            }`}
           >
-            <Sparkles className="h-3 w-3" />
-            自動調整 (Auto-Fit)
+            <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span>自動調整</span>
           </button>
+
           <CardTuningToggleButton
             open={open}
             onToggle={() => setOpen((v) => !v)}
             isModified={isPageModified}
             label="ページ全体の基準文字サイズ・行間・間隔を調整"
+            buttonText="ページ調整"
           />
+
+          <div
+            ref={helpContainerRef}
+            className="relative flex shrink-0 items-center"
+            onMouseEnter={() => setHelpHover(true)}
+            onMouseLeave={() => setHelpHover(false)}
+            onFocus={() => {
+              if (suppressFocusOpenRef.current) {
+                suppressFocusOpenRef.current = false
+                return
+              }
+              setHelpFocus(true)
+            }}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                suppressFocusOpenRef.current = false
+                setHelpFocus(false)
+              }
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && helpOpen) {
+                e.stopPropagation()
+                suppressFocusOpenRef.current = true
+                setHelpPinned(false)
+                setHelpHover(false)
+                setHelpFocus(false)
+                helpBtnRef.current?.focus({ preventScroll: true })
+                suppressFocusOpenRef.current = false
+              }
+            }}
+          >
+            <button
+              ref={helpBtnRef}
+              type="button"
+              aria-expanded={helpOpen}
+              aria-controls={helpId}
+              aria-label={`${pageLabel}の状態詳細と対処案内`}
+              title="状態の詳細と対処案内"
+              onClick={() => {
+                if (helpPinned) {
+                  setHelpPinned(false)
+                  setHelpHover(false)
+                  setHelpFocus(false)
+                } else {
+                  setHelpPinned(true)
+                }
+              }}
+              className={`inline-flex h-[26px] w-[26px] shrink-0 cursor-pointer items-center justify-center rounded-md border transition ${
+                isOverflow
+                  ? helpOpen
+                    ? 'border-red-400 bg-red-100 text-red-700'
+                    : 'border-red-200 bg-red-50 text-red-600 hover:border-red-300 hover:bg-red-100'
+                  : helpOpen
+                    ? 'border-[var(--theme-accent)] bg-[var(--theme-primary-soft)] text-[var(--theme-primary)]'
+                    : 'border-[var(--theme-border)] bg-[var(--theme-bg-subtle)] text-slate-600 hover:border-[var(--theme-accent)] hover:text-[var(--theme-text-main)]'
+              }`}
+            >
+              <Info className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+
+            {helpOpen && (
+              <div
+                id={helpId}
+                role="region"
+                aria-label={`${pageLabel}の対処案内`}
+                className={`absolute top-full right-0 z-30 mt-1.5 w-[min(340px,calc(100vw-2rem))] rounded-md border p-2.5 text-xs shadow-lg ${
+                  isOverflow
+                    ? 'border-red-300 bg-red-50 text-red-900'
+                    : 'border-slate-200 bg-white text-slate-700'
+                }`}
+              >
+                <p
+                  className={`text-[11px] font-bold ${
+                    isOverflow ? 'text-red-800' : 'text-slate-800'
+                  }`}
+                >
+                  {pageLabel}
+                </p>
+                {isOverflow ? (
+                  <>
+                    <p className="mt-1 font-bold text-red-800">
+                      A5ページの高さから約{overflowMm}mm溢れています。
+                    </p>
+                    <ul className="mt-1 space-y-0.5 text-[11px] leading-snug text-red-800">
+                      {getOverflowGuidance(pageKey).map((line) => (
+                        <li key={line}>・{line}</li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <div className="mt-1 space-y-1 text-[11px] leading-snug text-slate-600">
+                    <p>
+                      A5ページ内に収まっています（占有率 {occupancyPct}%・余白 約
+                      {marginMm}mm）。
+                    </p>
+                    <p>
+                      ・文字や余白を整えるには「自動調整」または「ページ調整」をご利用ください。
+                    </p>
+                    <p>
+                      ・個別の項目だけを調整する場合は、各項目カードの「微調整」をご利用ください。
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
       {/* Slim occupancy meter bar */}
-      {measurement && (
-        <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-slate-200">
-          <div
-            className={`h-full transition-all duration-150 ${
-              isOverflow
-                ? 'bg-red-600'
-                : occupancyPct >= 85
-                  ? 'bg-emerald-500'
-                  : 'bg-indigo-500'
-            }`}
-            style={{ width: `${Math.min(100, occupancyPct)}%` }}
-          />
-        </div>
-      )}
-
-      {isOverflow && (
-        <div className="mt-2 flex items-start gap-2 rounded-md border border-red-300 bg-red-50 px-2.5 py-1.5 text-xs text-red-800">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-600" />
-          <div>
-            <p className="font-bold">
-              A5ページの高さから約 {overflowMm} mm 溢れています（{occupancyPct}%）
-            </p>
-            <p className="mt-0.5 text-[11px] text-red-700">
-              「自動調整」ボタンを押すか、お知らせの2面⇔3面移動・文章短縮を行ってください。
-            </p>
-          </div>
-        </div>
-      )}
+      <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-[var(--theme-border)]">
+        <div
+          className={`h-full transition-all duration-150 ${
+            isOverflow
+              ? 'bg-[var(--theme-danger)]'
+              : occupancyPct >= 85
+                ? 'bg-emerald-500'
+                : 'bg-[var(--theme-primary)]'
+          }`}
+          style={{ width: `${measurement ? Math.min(100, occupancyPct) : 0}%` }}
+        />
+      </div>
 
       <CollapsibleTuningDrawer open={open}>
-        <div className="rounded-md border border-slate-200 bg-slate-50/80 p-2.5">
+        <div className="rounded-md border border-[var(--theme-border)] bg-[var(--theme-bg-subtle)]/80 p-2.5">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="text-[11px] font-bold text-slate-700">
+              <span className="text-[11px] font-bold text-[var(--theme-text-main)]">
                 ページ全体の基準レイアウト設定
               </span>
               {hasCustom && (
-                <span className="shrink-0 rounded bg-indigo-100 px-1.5 py-0.5 text-[9.5px] font-semibold text-indigo-700">
+                <span className="shrink-0 rounded bg-[var(--theme-primary-soft)] px-1.5 py-0.5 text-[9.5px] font-semibold text-[var(--theme-primary)]">
                   基準設定済
                 </span>
               )}

@@ -192,6 +192,75 @@
 }
 
 @media screen {
+  :root,
+  .editor-theme-root[data-theme="sumire"] {
+    --theme-bg-canvas: #FAF8F5;
+    --theme-bg-surface: #FFFFFF;
+    --theme-bg-subtle: #F3EFF7;
+    --theme-primary: #6B4C9A;
+    --theme-primary-hover: #573B82;
+    --theme-primary-text: #FFFFFF;
+    --theme-primary-soft: #EFE8F8;
+    --theme-accent: #C5A25D;
+    --theme-accent-text: #5C471E;
+    --theme-border: #E4DDEB;
+    --theme-text-main: #2A2433;
+    --theme-danger: #D9383A;
+
+    --color-indigo-50: var(--theme-primary-soft);
+    --color-indigo-100: #E5DAF4;
+    --color-indigo-200: #D3C2EC;
+    --color-indigo-300: #B99FE0;
+    --color-indigo-400: var(--theme-accent);
+    --color-indigo-500: var(--theme-primary);
+    --color-indigo-600: var(--theme-primary);
+    --color-indigo-700: var(--theme-primary-hover);
+    --color-indigo-800: #442C69;
+    --color-indigo-900: var(--theme-text-main);
+    --color-slate-50: var(--theme-bg-subtle);
+    --color-slate-100: var(--theme-bg-canvas);
+    --color-slate-200: var(--theme-border);
+    --color-slate-300: #D5CCE0;
+    --color-slate-900: var(--theme-text-main);
+    --color-red-600: var(--theme-danger);
+  }
+
+  .editor-theme-root[data-theme="tigers"] {
+    --theme-bg-canvas: #F6F6F4;
+    --theme-bg-surface: #FFFFFF;
+    --theme-bg-subtle: #ECECE8;
+    --theme-primary: #1C1C1E;
+    --theme-primary-hover: #2F2F33;
+    --theme-primary-text: #FFD700;
+    --theme-primary-soft: #FFF6CC;
+    --theme-accent: #F5C400;
+    --theme-accent-text: #1A1A1A;
+    --theme-border: #DADAD3;
+    --theme-text-main: #1A1A1A;
+    --theme-danger: #D92D20;
+
+    --color-indigo-50: var(--theme-primary-soft);
+    --color-indigo-100: #FFEC99;
+    --color-indigo-200: var(--theme-accent);
+    --color-indigo-300: #E0B200;
+    --color-indigo-400: var(--theme-accent);
+    --color-indigo-500: var(--theme-primary);
+    --color-indigo-600: var(--theme-primary);
+    --color-indigo-700: var(--theme-primary-hover);
+    --color-indigo-800: var(--theme-accent-text);
+    --color-indigo-900: var(--theme-text-main);
+    --color-slate-50: var(--theme-bg-subtle);
+    --color-slate-100: var(--theme-bg-canvas);
+    --color-slate-200: var(--theme-border);
+    --color-slate-300: #C8C8BF;
+    --color-slate-900: var(--theme-text-main);
+    --color-red-600: var(--theme-danger);
+  }
+
+  .editor-theme-root[data-theme="tigers"] :is(.bg-indigo-600, .bg-indigo-700).text-white {
+    color: var(--theme-primary-text);
+  }
+
   .preview-interactive-block {
     position: relative;
     cursor: pointer;
@@ -200,9 +269,9 @@
   }
 
   .preview-interactive-block:hover {
-    outline: 1.5px dashed rgba(79, 70, 229, 0.72);
+    outline: 1.5px dashed var(--theme-primary, #6B4C9A);
     outline-offset: -1px;
-    background-color: rgba(79, 70, 229, 0.035);
+    background-color: color-mix(in srgb, var(--theme-primary, #6B4C9A) 5%, transparent);
   }
 
   .preview-block-badge {
@@ -213,8 +282,8 @@
     pointer-events: none;
     opacity: 0;
     transition: opacity 120ms ease;
-    background: rgba(79, 70, 229, 0.92);
-    color: #ffffff;
+    background: var(--theme-primary, #6B4C9A);
+    color: var(--theme-primary-text, #ffffff);
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
     font-size: 9px;
     font-weight: 700;
@@ -232,20 +301,33 @@
 
   @keyframes editorSectionFlash {
     0% {
-      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.65);
-      background-color: rgba(238, 242, 255, 0.95);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-primary, #6B4C9A) 55%, transparent);
+      background-color: var(--theme-primary-soft, #EFE8F8);
     }
     70% {
-      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.25);
-      background-color: rgba(238, 242, 255, 0.45);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-primary, #6B4C9A) 22%, transparent);
+      background-color: color-mix(in srgb, var(--theme-primary-soft, #EFE8F8) 50%, transparent);
     }
     100% {
-      box-shadow: 0 0 0 0 rgba(79, 70, 229, 0);
+      box-shadow: 0 0 0 0 transparent;
     }
   }
 
   .editor-section-highlight {
     animation: editorSectionFlash 1.6s ease-out forwards;
-    border-color: #6366f1 !important;
+    border-color: var(--theme-primary, #6B4C9A) !important;
+  }
+
+  .section-editor[data-open="false"] nav[aria-label="編集メニュー"] {
+    display: none;
+  }
+
+  .section-editor .section-picker {
+    border-radius: var(--desk-edge, 6px);
+  }
+
+  .section-editor[data-open="true"] .section-picker {
+    border-color: var(--theme-primary);
+    box-shadow: 0 0 0 1px var(--theme-primary);
   }
 }

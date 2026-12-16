@@ -16,7 +16,7 @@ import type {
   PreviewMode,
 } from '../../types/bulletin'
 import { getFontOption } from '../../utils/fonts'
-import { loadPreviewZoom, savePreviewZoom } from '../../utils/uiStorage'
+import { loadPreviewZoom, savePreviewZoom, UI_STORAGE_PREFIX } from '../../utils/uiStorage'
 import { A5PageFrame, type PageDOMRefs } from './A5PageFrame'
 import { Page1Preview } from './Page1Preview'
 import { Page2Preview } from './Page2Preview'
@@ -66,6 +66,11 @@ export function PreviewPane({
   const sheet1Ref = useRef<HTMLDivElement | null>(null)
   const sheet2Ref = useRef<HTMLDivElement | null>(null)
 
+  const artKey = UI_STORAGE_PREFIX + 'preview-art:v1'
+  const [showArt, setShowArt] = useState(() => {
+    try { return localStorage.getItem(artKey) !== 'off' }
+    catch { return true }
+  })
   const [containerWidth, setContainerWidth] = useState(720)
   const [zoomSetting, setZoomSetting] = useState<'auto' | number>(() =>
     loadPreviewZoom(),
@@ -129,8 +134,8 @@ export function PreviewPane({
       }}
       className={`relative shrink-0 overflow-hidden bg-white shadow-md transition-shadow ${
         highlightRing
-          ? 'ring-2 ring-indigo-500/80'
-          : 'ring-1 ring-slate-300'
+          ? 'ring-2 ring-[var(--theme-accent)]'
+          : 'ring-1 ring-[var(--theme-border)]'
       }`}
     >
       <div
@@ -169,8 +174,8 @@ export function PreviewPane({
           onClick={() => onSelectPage(pageKey)}
           className={`flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 font-semibold transition ${
             isActive
-              ? 'bg-indigo-600 text-white'
-              : 'bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50'
+              ? 'bg-[var(--theme-primary)] text-[var(--theme-primary-text)]'
+              : 'bg-[var(--theme-bg-surface)] text-[var(--theme-text-main)] ring-1 ring-[var(--theme-border)] hover:bg-[var(--theme-bg-subtle)]'
           }`}
         >
           <span>{PAGE_LABELS[pageKey]}</span>
@@ -195,7 +200,7 @@ export function PreviewPane({
               onSelectPage(pageKey)
               onAutoFit(pageKey)
             }}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-white px-2 py-1 text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-300 transition hover:bg-indigo-50"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-[var(--theme-bg-surface)] px-2 py-1 text-[11px] font-semibold text-[var(--theme-primary)] ring-1 ring-[var(--theme-border)] transition hover:border-[var(--theme-accent)] hover:bg-[var(--theme-primary-soft)]"
             title={`${PAGE_LABELS[pageKey]}の行間・文字サイズを自動調整`}
           >
             <Sparkles className="h-3 w-3" />
@@ -218,8 +223,8 @@ export function PreviewPane({
     return (
       <div ref={sheetRef} className="flex flex-col items-center scroll-mt-4">
         <div className="mb-2 flex w-full max-w-full flex-wrap items-center justify-between gap-2 px-1 text-xs">
-          <div className="flex items-center gap-2 font-bold text-slate-700">
-            <BookOpen className="h-3.5 w-3.5 text-indigo-600" />
+          <div className="flex items-center gap-2 font-bold text-[var(--theme-text-main)]">
+            <BookOpen className="h-3.5 w-3.5 text-[var(--theme-primary)]" />
             <span>{title}</span>
           </div>
 
@@ -235,8 +240,8 @@ export function PreviewPane({
                     onClick={() => onSelectPage(pk)}
                     className={`cursor-pointer rounded px-1.5 py-0.5 text-[11px] font-semibold ${
                       activePage === pk
-                        ? 'bg-indigo-600 text-white'
-                        : 'bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50'
+                        ? 'bg-[var(--theme-primary)] text-[var(--theme-primary-text)]'
+                        : 'bg-[var(--theme-bg-surface)] text-[var(--theme-text-main)] ring-1 ring-[var(--theme-border)] hover:bg-[var(--theme-bg-subtle)]'
                     }`}
                   >
                     {pk.replace('page', '')}面
@@ -247,8 +252,8 @@ export function PreviewPane({
                     onClick={() => onAutoFit(pk)}
                     className={`cursor-pointer rounded px-1.5 py-0.5 text-[11px] font-semibold transition ${
                       over
-                        ? 'bg-red-600 text-white hover:bg-red-700'
-                        : 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200 hover:bg-indigo-100'
+                        ? 'bg-[var(--theme-danger)] text-white hover:bg-red-700'
+                        : 'bg-[var(--theme-primary-soft)] text-[var(--theme-primary)] ring-1 ring-[var(--theme-border)] hover:border-[var(--theme-accent)]'
                     }`}
                     title={`${pk.replace('page', '')}面を自動調整`}
                   >
@@ -260,11 +265,11 @@ export function PreviewPane({
           </div>
         </div>
 
-        <div className="relative flex bg-white shadow-lg ring-1 ring-slate-300">
+        <div className="relative flex bg-white shadow-lg ring-1 ring-[var(--theme-border)]">
           {renderSingleA5(leftKey, activePage === leftKey)}
           {/* Center fold line indicator */}
-          <div className="pointer-events-none relative z-10 w-0 border-l border-dashed border-indigo-400/80">
-            <span className="absolute top-2 -left-3 rounded bg-indigo-50/90 px-1 text-[9px] font-semibold text-indigo-600 ring-1 ring-indigo-200">
+          <div className="pointer-events-none relative z-10 w-0 border-l border-dashed border-[var(--theme-accent)]">
+            <span className="absolute top-2 -left-3 rounded bg-[var(--theme-primary-soft)] px-1 text-[9px] font-semibold text-[var(--theme-accent-text)] ring-1 ring-[var(--theme-accent)]">
               折線
             </span>
           </div>
@@ -281,13 +286,13 @@ export function PreviewPane({
   }
 
   return (
-    <div className="flex h-full flex-col bg-slate-200/80">
+    <div className="flex h-full flex-col bg-[var(--theme-bg-subtle)]">
       {/* Preview Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-300 bg-white px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--theme-border)] bg-[var(--theme-bg-surface)] px-3 py-2">
         <div
           role="tablist"
           aria-label="プレビュー表示モード"
-          className="flex items-center gap-1 rounded-lg bg-slate-100 p-0.5"
+          className="flex items-center gap-1 rounded-lg bg-[var(--theme-bg-subtle)] p-0.5"
         >
           <button
             type="button"
@@ -296,8 +301,8 @@ export function PreviewPane({
             onClick={() => onPreviewModeChange('single')}
             className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
               previewMode === 'single'
-                ? 'bg-white text-indigo-700 shadow-2xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[var(--theme-bg-surface)] text-[var(--theme-primary)] shadow-2xs ring-1 ring-[var(--theme-accent)]/60'
+                : 'text-slate-600 hover:text-[var(--theme-text-main)]'
             }`}
           >
             <FileText className="h-3.5 w-3.5" />
@@ -310,8 +315,8 @@ export function PreviewPane({
             onClick={() => onPreviewModeChange('sequential')}
             className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
               previewMode === 'sequential'
-                ? 'bg-white text-indigo-700 shadow-2xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[var(--theme-bg-surface)] text-[var(--theme-primary)] shadow-2xs ring-1 ring-[var(--theme-accent)]/60'
+                : 'text-slate-600 hover:text-[var(--theme-text-main)]'
             }`}
           >
             <ListOrdered className="h-3.5 w-3.5" />
@@ -324,8 +329,8 @@ export function PreviewPane({
             onClick={() => onPreviewModeChange('imposition')}
             className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
               previewMode === 'imposition'
-                ? 'bg-white text-indigo-700 shadow-2xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[var(--theme-bg-surface)] text-[var(--theme-primary)] shadow-2xs ring-1 ring-[var(--theme-accent)]/60'
+                : 'text-slate-600 hover:text-[var(--theme-text-main)]'
             }`}
           >
             <Columns2 className="h-3.5 w-3.5" />
@@ -337,6 +342,19 @@ export function PreviewPane({
           <span className="hidden text-[11px] text-slate-500 xl:inline">
             ブロックをクリックで左側の編集欄へジャンプ
           </span>
+          <button
+            type="button"
+            aria-pressed={showArt}
+            title="プレビューの背景イラストを切り替えます（印刷には反映されません）"
+            onClick={() => {
+              setShowArt(!showArt)
+              try { localStorage.setItem(artKey, showArt ? 'off' : 'on') }
+              catch { /* Still usable when browser storage is disabled. */ }
+            }}
+            className="shrink-0 cursor-pointer rounded border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-600 aria-pressed:border-indigo-400 aria-pressed:bg-indigo-50 aria-pressed:text-indigo-800"
+          >
+            背景 {showArt ? 'ON' : 'OFF'}
+          </button>
           <div className="flex items-center gap-1 text-xs text-slate-600">
             <ZoomIn className="h-3.5 w-3.5" />
             <select
@@ -366,7 +384,8 @@ export function PreviewPane({
       {/* Scrollable Preview Canvas */}
       <div
         ref={containerRef}
-        className={`flex-1 overflow-y-auto px-4 py-5 ${
+        data-art={showArt ? previewMode : undefined}
+        className={`preview-canvas flex-1 overflow-y-auto px-4 py-5 ${
           zoomSetting === 'auto' ? 'overflow-x-hidden' : 'overflow-x-auto'
         }`}
       >

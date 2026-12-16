@@ -3,6 +3,7 @@ import {
   Download,
   FileJson,
   FolderOpen,
+  Palette,
   RotateCcw,
   ShieldAlert,
   Trash2,
@@ -17,6 +18,7 @@ import type {
   MasterDataCache,
 } from '../utils/excelMasterData'
 import { FONT_OPTIONS } from '../utils/fonts'
+import type { EditorTheme } from '../utils/uiStorage'
 import { MasterDataControl } from './MasterDataControl'
 import { WorkspaceFolderControl } from './WorkspaceFolderControl'
 
@@ -38,6 +40,8 @@ interface DataArchiveDrawerProps {
   onResetCustomDefaults: () => void
   sharedPcMode: boolean
   onToggleSharedPcMode: (enabled: boolean) => void
+  editorTheme: EditorTheme
+  onThemeChange: (theme: EditorTheme) => void
   onClearMemory: () => void
   onToast: (message: string, tone?: 'info' | 'error') => void
 }
@@ -58,6 +62,8 @@ export function DataArchiveDrawer({
   onResetCustomDefaults,
   sharedPcMode,
   onToggleSharedPcMode,
+  editorTheme,
+  onThemeChange,
   onClearMemory,
   onToast,
 }: DataArchiveDrawerProps) {
@@ -100,17 +106,17 @@ export function DataArchiveDrawer({
         role="dialog"
         aria-modal={open}
         aria-label="データ・保管庫"
-        className={`absolute top-0 right-0 flex h-full w-full max-w-[420px] flex-col border-l border-slate-200 bg-slate-100 shadow-2xl transition-transform duration-200 ease-out ${
+        className={`absolute top-0 right-0 flex h-full w-full max-w-[420px] flex-col border-l border-[var(--theme-border)] bg-[var(--theme-bg-canvas)] shadow-2xl transition-transform duration-200 ease-out ${
           open ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
-        <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
+        <div className="flex items-center justify-between border-b border-[var(--theme-border)] bg-[var(--theme-bg-surface)] px-4 py-3">
           <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-indigo-50 text-indigo-700">
+            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[var(--theme-primary-soft)] text-[var(--theme-primary)]">
               <FolderOpen className="h-4 w-4" />
             </span>
             <div>
-              <h2 className="text-sm font-bold text-slate-900">
+              <h2 className="text-sm font-bold text-[var(--theme-text-main)]">
                 データ・保管庫
               </h2>
               <p className="text-[11px] text-slate-500">
@@ -129,7 +135,59 @@ export function DataArchiveDrawer({
           </button>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto p-4">
+        <div className="flex-1 space-y-3.5 overflow-y-auto p-4">
+          {/* Compact Theme Switcher */}
+          <section className="flex items-center justify-between gap-2 rounded-lg border border-[var(--theme-border)] bg-[var(--theme-bg-surface)] px-3.5 py-2.5 shadow-2xs">
+            <span className="flex items-center gap-1.5 text-xs font-bold text-[var(--theme-text-main)]">
+              <Palette className="h-4 w-4 text-[var(--theme-primary)]" />
+              テーマ
+            </span>
+            <div
+              role="group"
+              aria-label="テーマ切替"
+              className="inline-flex rounded-md border border-[var(--theme-border)] bg-[var(--theme-bg-subtle)] p-0.5"
+            >
+              <button
+                type="button"
+                aria-pressed={editorTheme === 'sumire'}
+                onClick={() => onThemeChange('sumire')}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-semibold transition ${
+                  editorTheme === 'sumire'
+                    ? 'bg-[var(--theme-primary)] text-[var(--theme-primary-text)] shadow-2xs'
+                    : 'text-[var(--theme-text-main)] hover:bg-[var(--theme-bg-surface)]'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className="inline-flex h-2.5 w-2.5 shrink-0 overflow-hidden rounded-full ring-1 ring-black/15"
+                >
+                  <span className="h-full w-1/2 bg-[#6B4C9A]" />
+                  <span className="h-full w-1/2 bg-[#C5A25D]" />
+                </span>
+                <span>すみれ（標準）</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={editorTheme === 'tigers'}
+                onClick={() => onThemeChange('tigers')}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-semibold transition ${
+                  editorTheme === 'tigers'
+                    ? 'bg-[var(--theme-primary)] text-[var(--theme-primary-text)] shadow-2xs'
+                    : 'text-[var(--theme-text-main)] hover:bg-[var(--theme-bg-surface)]'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className="inline-flex h-2.5 w-2.5 shrink-0 overflow-hidden rounded-full ring-1 ring-black/15"
+                >
+                  <span className="h-full w-1/2 bg-[#1C1C1E]" />
+                  <span className="h-full w-1/2 bg-[#F5C400]" />
+                </span>
+                <span>タイガース</span>
+              </button>
+            </div>
+          </section>
+
           {/* 1. Workspace Folder & Fiscal-year JSON archive */}
           <WorkspaceFolderControl workspace={workspace} onFileLoaded={onClose} />
 
@@ -182,9 +240,9 @@ export function DataArchiveDrawer({
           </section>
 
           {/* 4. Global Font & Sample Reset */}
-          <section className="space-y-3 rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
+          <section className="space-y-3 rounded-lg border border-[var(--theme-border)] bg-[var(--theme-bg-surface)] p-3.5 shadow-2xs">
             <div>
-              <label className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-slate-800">
+              <label className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-[var(--theme-text-main)]">
                 <Type className="h-4 w-4 text-slate-600" />
                 統一フォント（全4面）
               </label>
@@ -248,8 +306,8 @@ export function DataArchiveDrawer({
           <section className="space-y-2.5 rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                  <ShieldAlert className="h-4 w-4 text-indigo-600" />
+                <p className="flex items-center gap-1.5 text-xs font-bold text-[var(--theme-text-main)]">
+                  <ShieldAlert className="h-4 w-4 text-[var(--theme-primary)]" />
                   共有PCモード（一時保存オフ）
                 </p>
                 <p className="mt-1 text-[10px] leading-relaxed text-slate-600">
@@ -262,8 +320,8 @@ export function DataArchiveDrawer({
                 aria-checked={sharedPcMode}
                 aria-label="共有PCモード（一時保存オフ）"
                 onClick={() => onToggleSharedPcMode(!sharedPcMode)}
-                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-1 ${
-                  sharedPcMode ? 'bg-indigo-600' : 'bg-slate-300'
+                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--theme-primary)] focus:ring-offset-1 ${
+                  sharedPcMode ? 'bg-[var(--theme-primary)]' : 'bg-slate-300'
                 }`}
               >
                 <span

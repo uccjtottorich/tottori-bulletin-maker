@@ -97,12 +97,14 @@ export function CardTuningToggleButton({
   onToggle,
   isModified = false,
   label = '余白・間隔・文字サイズを微調整',
+  buttonText = '微調整',
   compact = false,
 }: {
   open: boolean
   onToggle: () => void
   isModified?: boolean
   label?: string
+  buttonText?: string
   compact?: boolean
 }) {
   return (
@@ -114,23 +116,23 @@ export function CardTuningToggleButton({
       }}
       aria-expanded={open}
       title={label}
-      className={`relative inline-flex cursor-pointer items-center gap-1 rounded-md border transition ${
+      className={`relative inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border whitespace-nowrap transition ${
         compact ? 'px-1.5 py-1 text-[11px]' : 'px-2 py-1 text-[11px]'
       } font-medium ${
         open
-          ? 'border-indigo-400 bg-indigo-50 text-indigo-700'
-          : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900'
+          ? 'border-[var(--theme-accent)] bg-[var(--theme-primary-soft)] text-[var(--theme-primary)]'
+          : 'border-[var(--theme-border)] bg-[var(--theme-bg-subtle)] text-slate-600 hover:border-[var(--theme-accent)] hover:text-[var(--theme-text-main)]'
       }`}
     >
       <Settings
-        className={`h-3.5 w-3.5 transition-transform duration-200 ${
-          open ? 'rotate-45 text-indigo-600' : ''
+        className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${
+          open ? 'rotate-45 text-[var(--theme-primary)]' : ''
         }`}
       />
-      {!compact && <span className="hidden sm:inline">微調整</span>}
+      {!compact && <span className="hidden sm:inline">{buttonText}</span>}
       {isModified && (
         <span
-          className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-indigo-600 ring-2 ring-white"
+          className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-[var(--theme-primary)] ring-2 ring-white"
           title="標準値から微調整中"
         />
       )}
@@ -189,7 +191,7 @@ export function SliderRow({
         step={step}
         value={value}
         onChange={(e) => onChange(parseFloat(e.target.value))}
-        className="h-1.5 w-full cursor-pointer accent-indigo-600"
+        className="h-1.5 w-full cursor-pointer accent-[var(--theme-primary)]"
       />
     </label>
   )
@@ -780,7 +782,7 @@ export function LeaderLineStyleEditor({
             onClick={() => onChange(opt.key)}
             className={`cursor-pointer rounded px-2.5 py-0.5 font-semibold transition ${
               style === opt.key
-                ? 'bg-indigo-600 text-white'
+                ? 'bg-[var(--theme-primary)] text-[var(--theme-primary-text)]'
                 : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
