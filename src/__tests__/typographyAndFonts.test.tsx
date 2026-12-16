@@ -265,7 +265,9 @@ describe('UD デジタル 教科書体 N-R / N-B 構成とプレビュー・印�
     }
 
     const harness = render(<IssueHarness />)
-    const issueInput = within(harness.getByTestId('issue-editor')).getByLabelText(
+    const issueEditor = within(harness.getByTestId('issue-editor'))
+    fireEvent.click(issueEditor.getByRole('button', { name: '号数・日付・礼拝名' }))
+    const issueInput = issueEditor.getByLabelText(
       '週報 No.',
     ) as HTMLInputElement
 

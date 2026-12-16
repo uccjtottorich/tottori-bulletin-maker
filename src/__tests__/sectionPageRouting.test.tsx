@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { cleanup, fireEvent, render, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
+import { App } from '../App'
 import { Page3Editor } from '../components/editor/Page3Editor'
 import { Page4Editor } from '../components/editor/Page4Editor'
 import { Page2Preview } from '../components/preview/Page2Preview'
@@ -69,6 +70,77 @@ describe('2・3・4面 セクション別出力ページ移動・表示切替・
     cleanup()
   })
 
+  it('各面のメニューは一度に1項目だけ表示し、2面のお知らせの入力を保持する', () => {
+    const view = render(<App />)
+    const tabs = within(view.getByRole('navigation', { name: '編集ページ切替' }))
+    const pages = tabs.getAllByRole('button')
+    const menu = () => within(view.getByRole('navigation', { name: '編集メニュー' }))
+    for (const [index, page] of pages.entries()) {
+      fireEvent.click(page)
+      const buttons = menu().getAllByRole('button')
+      expect(buttons).toHaveLength([5, 6, 4, 4][index])
+      for (const button of buttons) {
+        fireEvent.click(button)
+        const panel = document.getElementById(button.getAttribute('aria-controls')!)!
+        expect(menu().getAllByRole('button', { expanded: true })).toEqual([button])
+        const title = button.getAttribute('aria-label')!
+        const help = button.querySelector('[id^="help-"]')!.textContent!
+        expect(button.title).toBe(help)
+        expect(button.getAttribute('aria-current')).toBe('true')
+        expect(help.trim().length).toBeGreaterThan(0)
+        expect(Array.from(help).length).toBeLessThanOrEqual(15)
+        expect(menu().getByRole('button', {
+          name: title,
+          description: (text) => text.startsWith(help),
+        })).toBe(button)
+        expect(within(panel).getByRole('heading').textContent).toContain(title)
+        expect(panel.hidden).toBe(false)
+        expect(panel.parentElement!.querySelectorAll('[data-editor-section]:not([hidden])')).toHaveLength(1)
+      }
+    }
+
+    fireEvent.click(pages[1])
+    const title = view.getAllByPlaceholderText('見出し（空欄も可）')[0]
+    fireEvent.change(title, { target: { value: 'テスト用の案内' } })
+    fireEvent.click(menu().getByRole('button', { name: '今週の集会と予定' }))
+    expect(title.closest('section')!.hidden).toBe(true)
+    fireEvent.click(menu().getByRole('button', { name: 'お知らせ' }))
+    expect(title.closest('section')!.hidden).toBe(false)
+    expect(view.getByDisplayValue('テスト用の案内')).toBe(title)
+  })
+
+  it('すべて表示は各面の全セクションを表示し、1項目ずつに戻っても式順の開閉と入力を保つ', () => {
+    const view = render(<App />)
+    const tabs = within(view.getByRole('navigation', { name: '編集ページ切替' }))
+    const pages = tabs.getAllByRole('button')
+    const order = within(document.getElementById('panel-p1-order')!)
+    const sermon = order.getByRole('button', { name: /説教.*主を尋ね求める/ })
+    expect(sermon.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(sermon)
+    const input = order.getByLabelText('説教の内容')
+    fireEvent.change(input, { target: { value: '「希望の朝」' } })
+
+    fireEvent.click(view.getByRole('button', { name: 'すべて表示' }))
+    for (const [index, page] of pages.entries()) {
+      fireEvent.click(page)
+      const menu = within(view.getByRole('navigation', { name: '編集メニュー' }))
+      const buttons = menu.getAllByRole('button', { expanded: true })
+      expect(buttons).toHaveLength([5, 6, 4, 4][index])
+      for (const button of buttons) {
+        expect(document.getElementById(button.getAttribute('aria-controls')!)!.hidden).toBe(false)
+      }
+    }
+
+    fireEvent.click(pages[0])
+    fireEvent.click(view.getByRole('button', { name: '1項目ずつ' }))
+    const menu = within(view.getByRole('navigation', { name: '編集メニュー' }))
+    expect(menu.getAllByRole('button', { expanded: true })).toEqual([
+      menu.getByRole('button', { name: '礼拝式順' }),
+    ])
+    expect(sermon.getAttribute('aria-expanded')).toBe('true')
+    expect(order.getByDisplayValue('「希望の朝」')).toBe(input)
+  })
+
   it('3面の「今週の記念日」「献金報告」を 2面 ⇄ 3面 で切り替えられ、プレビューと印刷出力に反映される', () => {
     const view = render(<RoutingHarness />)
     const p3Editor = within(view.getByTestId('p3-editor'))
@@ -92,6 +164,7 @@ describe('2・3・4面 セクション別出力ページ移動・表示切替・
     expect(p3Preview.queryByText('【今週の記念日】')).toBeNull()
 
     // 献金報告も 2面 へ移動
+    fireEvent.click(p3Editor.getByRole('button', { name: '献金報告' }))
     const offGroup = p3Editor.getByRole('group', {
       name: '献金報告の出力ページ',
     })
@@ -113,7 +186,9 @@ describe('2・3・4面 セクション別出力ページ移動・表示切替・
     expect(within(printPage3).queryByText('【献 金 報 告】')).toBeNull()
 
     // 3面 に戻す
+    fireEvent.click(p3Editor.getByRole('button', { name: '今週の記念日' }))
     fireEvent.click(within(annGroup).getByRole('button', { name: '3面' }))
+    fireEvent.click(p3Editor.getByRole('button', { name: '献金報告' }))
     fireEvent.click(within(offGroup).getByRole('button', { name: '3面' }))
     expect(p3Preview.getByText('【今週の記念日】')).toBeTruthy()
     expect(p3Preview.getByText('【献 金 報 告】')).toBeTruthy()
@@ -131,6 +206,7 @@ describe('2・3・4面 セクション別出力ページ移動・表示切替・
     expect(p3Preview.getByText('【集 会 報 告】')).toBeTruthy()
     expect(p4Preview.queryByText('【集 会 報 告】')).toBeNull()
 
+    fireEvent.click(p3Editor.getByRole('button', { name: '集会報告' }))
     const repGroup = p3Editor.getByRole('group', {
       name: '集会報告の出力ページ',
     })
@@ -187,6 +263,7 @@ describe('2・3・4面 セクション別出力ページ移動・表示切替・
 
     expect(p4Preview.getByText('≪説教メモ≫')).toBeTruthy()
 
+    fireEvent.click(p4Editor.getByRole('button', { name: '説教メモ・プロフィール' }))
     const visGroup = p4Editor.getByRole('group', {
       name: '説教メモの表示設定',
     })

@@ -724,7 +724,10 @@ export function App() {
       window.requestAnimationFrame(() => {
         window.requestAnimationFrame(() => {
           const target = document.getElementById(`editor-section-${sectionId}`)
-          target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          target?.scrollIntoView({
+            behavior: 'smooth',
+            block: sectionId === 'p1-order' ? 'start' : 'center',
+          })
         })
       })
     },
@@ -1047,81 +1050,9 @@ export function App() {
             </nav>
 
             {/* Editor Body: keep all 4 pages mounted and toggle visibility via CSS */}
-            <div className="flex-1 overflow-y-auto p-3.5">
+            <div className="min-h-0 flex-1">
               {/* Page 1 */}
-              <div
-                className={
-                  activePage === 'page1' ? 'block space-y-3.5' : 'hidden'
-                }
-              >
-                <PageDensityControl
-                  pageKey="page1"
-                  pageLabel={PAGE_TABS[0].label}
-                  density={doc.density.page1}
-                  measurement={measurements.page1}
-                  customDefaults={customDefaults}
-                  onChange={(next) => handleDensityChange('page1', next)}
-                  onAutoFit={() => handleAutoFit('page1')}
-                  onSavePageDefault={(layout) =>
-                    handleSavePageDefault('page1', layout)
-                  }
-                  onLongLabelOverridesReset={() =>
-                    setDoc((prev) => {
-                      const nextOverrides: Record<string, LongLabelStyle> = {}
-                      for (const item of getLongOrderLabelItems(prev.page1)) {
-                        const saved =
-                          customDefaults.longLabelOverrides?.[item.key]
-                        if (
-                          saved &&
-                          isLongLabelStyleModified(saved, item.charCount)
-                        ) {
-                          nextOverrides[item.key] = { ...saved }
-                        }
-                      }
-                      return {
-                        ...prev,
-                        page1: {
-                          ...prev.page1,
-                          longLabelOverrides: nextOverrides,
-                        },
-                      }
-                    })
-                  }
-                  onLeaderLineStyleReset={() =>
-                    setDoc((prev) => ({
-                      ...prev,
-                      page1: {
-                        ...prev.page1,
-                        leaderLineStyle:
-                          getEffectiveLeaderLineDefault(customDefaults),
-                      },
-                    }))
-                  }
-                  onServiceTitleStyleReset={() =>
-                    setDoc((prev) => ({
-                      ...prev,
-                      page1: {
-                        ...prev.page1,
-                        serviceTitleStyle: getEffectiveServiceTitleDefault(
-                          'page1.serviceTitleStyle',
-                          customDefaults,
-                        ),
-                      },
-                    }))
-                  }
-                  onScriptureStyleReset={() =>
-                    setDoc((prev) => ({
-                      ...prev,
-                      page1: {
-                        ...prev.page1,
-                        scriptureStyle: getEffectiveServiceTitleDefault(
-                          'page1.scriptureStyle',
-                          customDefaults,
-                        ),
-                      },
-                    }))
-                  }
-                />
+              <div hidden={activePage !== 'page1'} className="h-full">
                 <Page1Editor
                   doc={doc}
                   customDefaults={customDefaults}
@@ -1139,27 +1070,80 @@ export function App() {
                   }
                   highlightedSection={highlightedSection}
                   expandRequest={expandRequest}
-                />
+                >
+                  <PageDensityControl
+                    pageKey="page1"
+                    pageLabel={PAGE_TABS[0].label}
+                    density={doc.density.page1}
+                    measurement={measurements.page1}
+                    customDefaults={customDefaults}
+                    onChange={(next) => handleDensityChange('page1', next)}
+                    onAutoFit={() => handleAutoFit('page1')}
+                    onSavePageDefault={(layout) =>
+                      handleSavePageDefault('page1', layout)
+                    }
+                    onLongLabelOverridesReset={() =>
+                      setDoc((prev) => {
+                        const nextOverrides: Record<string, LongLabelStyle> = {}
+                        for (const item of getLongOrderLabelItems(prev.page1)) {
+                          const saved =
+                            customDefaults.longLabelOverrides?.[item.key]
+                          if (
+                            saved &&
+                            isLongLabelStyleModified(saved, item.charCount)
+                          ) {
+                            nextOverrides[item.key] = { ...saved }
+                          }
+                        }
+                        return {
+                          ...prev,
+                          page1: {
+                            ...prev.page1,
+                            longLabelOverrides: nextOverrides,
+                          },
+                        }
+                      })
+                    }
+                    onLeaderLineStyleReset={() =>
+                      setDoc((prev) => ({
+                        ...prev,
+                        page1: {
+                          ...prev.page1,
+                          leaderLineStyle:
+                            getEffectiveLeaderLineDefault(customDefaults),
+                        },
+                      }))
+                    }
+                    onServiceTitleStyleReset={() =>
+                      setDoc((prev) => ({
+                        ...prev,
+                        page1: {
+                          ...prev.page1,
+                          serviceTitleStyle: getEffectiveServiceTitleDefault(
+                            'page1.serviceTitleStyle',
+                            customDefaults,
+                          ),
+                        },
+                      }))
+                    }
+                    onScriptureStyleReset={() =>
+                      setDoc((prev) => ({
+                        ...prev,
+                        page1: {
+                          ...prev.page1,
+                          scriptureStyle: getEffectiveServiceTitleDefault(
+                            'page1.scriptureStyle',
+                            customDefaults,
+                          ),
+                        },
+                      }))
+                    }
+                  />
+                </Page1Editor>
               </div>
 
               {/* Page 2 */}
-              <div
-                className={
-                  activePage === 'page2' ? 'block space-y-3.5' : 'hidden'
-                }
-              >
-                <PageDensityControl
-                  pageKey="page2"
-                  pageLabel={PAGE_TABS[1].label}
-                  density={doc.density.page2}
-                  measurement={measurements.page2}
-                  customDefaults={customDefaults}
-                  onChange={(next) => handleDensityChange('page2', next)}
-                  onAutoFit={() => handleAutoFit('page2')}
-                  onSavePageDefault={(layout) =>
-                    handleSavePageDefault('page2', layout)
-                  }
-                />
+              <div hidden={activePage !== 'page2'} className="h-full">
                 <Page2Editor
                   doc={doc}
                   customDefaults={customDefaults}
@@ -1169,33 +1153,24 @@ export function App() {
                   onBeforeBulkChange={handleBeforeBulkChange}
                   highlightedSection={highlightedSection}
                   expandRequest={expandRequest}
-                />
+                >
+                  <PageDensityControl
+                    pageKey="page2"
+                    pageLabel={PAGE_TABS[1].label}
+                    density={doc.density.page2}
+                    measurement={measurements.page2}
+                    customDefaults={customDefaults}
+                    onChange={(next) => handleDensityChange('page2', next)}
+                    onAutoFit={() => handleAutoFit('page2')}
+                    onSavePageDefault={(layout) =>
+                      handleSavePageDefault('page2', layout)
+                    }
+                  />
+                </Page2Editor>
               </div>
 
               {/* Page 3 */}
-              <div
-                className={
-                  activePage === 'page3' ? 'block space-y-3.5' : 'hidden'
-                }
-              >
-                <PageDensityControl
-                  pageKey="page3"
-                  pageLabel={PAGE_TABS[2].label}
-                  density={doc.density.page3}
-                  measurement={measurements.page3}
-                  customDefaults={customDefaults}
-                  onChange={(next) => handleDensityChange('page3', next)}
-                  onAutoFit={() => handleAutoFit('page3')}
-                  onSavePageDefault={(layout) =>
-                    handleSavePageDefault('page3', layout)
-                  }
-                  onOfferingLongLabelChange={(patch) =>
-                    setDoc((prev) => ({
-                      ...prev,
-                      page3: { ...prev.page3, ...patch },
-                    }))
-                  }
-                />
+              <div hidden={activePage !== 'page3'} className="h-full">
                 <Page3Editor
                   doc={doc}
                   customDefaults={customDefaults}
@@ -1205,41 +1180,36 @@ export function App() {
                   onSaveOfferingLongLabelDefault={
                     handleSaveOfferingLongLabelDefault
                   }
-                  onJumpToPage2Notices={() => handleLeftTabClick('page2')}
+                  onJumpToPage2Notices={() => {
+                    handleLeftTabClick('page2')
+                    setExpandRequest({ sectionId: 'p2-notices', seq: Date.now() })
+                  }}
+                  expandRequest={expandRequest}
                   highlightedSection={highlightedSection}
-                />
+                >
+                  <PageDensityControl
+                    pageKey="page3"
+                    pageLabel={PAGE_TABS[2].label}
+                    density={doc.density.page3}
+                    measurement={measurements.page3}
+                    customDefaults={customDefaults}
+                    onChange={(next) => handleDensityChange('page3', next)}
+                    onAutoFit={() => handleAutoFit('page3')}
+                    onSavePageDefault={(layout) =>
+                      handleSavePageDefault('page3', layout)
+                    }
+                    onOfferingLongLabelChange={(patch) =>
+                      setDoc((prev) => ({
+                        ...prev,
+                        page3: { ...prev.page3, ...patch },
+                      }))
+                    }
+                  />
+                </Page3Editor>
               </div>
 
               {/* Page 4 */}
-              <div
-                className={
-                  activePage === 'page4' ? 'block space-y-3.5' : 'hidden'
-                }
-              >
-                <PageDensityControl
-                  pageKey="page4"
-                  pageLabel={PAGE_TABS[3].label}
-                  density={doc.density.page4}
-                  measurement={measurements.page4}
-                  customDefaults={customDefaults}
-                  onChange={(next) => handleDensityChange('page4', next)}
-                  onAutoFit={() => handleAutoFit('page4')}
-                  onSavePageDefault={(layout) =>
-                    handleSavePageDefault('page4', layout)
-                  }
-                  onServiceTitleStyleReset={() =>
-                    setDoc((prev) => ({
-                      ...prev,
-                      page4: {
-                        ...prev.page4,
-                        serviceTitleStyle: getEffectiveServiceTitleDefault(
-                          'page4.serviceTitleStyle',
-                          customDefaults,
-                        ),
-                      },
-                    }))
-                  }
-                />
+              <div hidden={activePage !== 'page4'} className="h-full">
                 <Page4Editor
                   doc={doc}
                   customDefaults={customDefaults}
@@ -1251,7 +1221,32 @@ export function App() {
                   }
                   highlightedSection={highlightedSection}
                   expandRequest={expandRequest}
-                />
+                >
+                  <PageDensityControl
+                    pageKey="page4"
+                    pageLabel={PAGE_TABS[3].label}
+                    density={doc.density.page4}
+                    measurement={measurements.page4}
+                    customDefaults={customDefaults}
+                    onChange={(next) => handleDensityChange('page4', next)}
+                    onAutoFit={() => handleAutoFit('page4')}
+                    onSavePageDefault={(layout) =>
+                      handleSavePageDefault('page4', layout)
+                    }
+                    onServiceTitleStyleReset={() =>
+                      setDoc((prev) => ({
+                        ...prev,
+                        page4: {
+                          ...prev.page4,
+                          serviceTitleStyle: getEffectiveServiceTitleDefault(
+                            'page4.serviceTitleStyle',
+                            customDefaults,
+                          ),
+                        },
+                      }))
+                    }
+                  />
+                </Page4Editor>
               </div>
             </div>
           </div>

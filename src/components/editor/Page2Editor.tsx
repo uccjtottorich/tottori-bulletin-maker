@@ -3,8 +3,6 @@ import {
   ArrowDown,
   ArrowDownToLine,
   ArrowUp,
-  ChevronDown,
-  ChevronRight,
   Plus,
   Trash2,
 } from 'lucide-react'
@@ -29,8 +27,10 @@ import {
   CardTuningToggleButton,
   CollapsibleTuningDrawer,
 } from './CardTuningPanel'
+import { EditorMenu, EditorSection } from './EditorMenu'
 
 interface Page2EditorProps {
+  children?: React.ReactNode
   doc: BulletinDocument
   customDefaults?: CustomDefaultsStore
   onUpdateDoc: (updater: (prev: BulletinDocument) => BulletinDocument) => void
@@ -68,6 +68,7 @@ const TAG_PRESETS = [
 ]
 
 export function Page2Editor({
+  children,
   doc,
   customDefaults,
   onUpdateDoc,
@@ -77,9 +78,6 @@ export function Page2Editor({
   highlightedSection,
   expandRequest,
 }: Page2EditorProps) {
-  const [optionalOpen, setOptionalOpen] = useState(
-    Boolean(doc.page2.reports.trim()),
-  )
   const [reflectOpen, setReflectOpen] = useState(false)
   const [clearNextAfterReflect, setClearNextAfterReflect] = useState(true)
 
@@ -93,13 +91,6 @@ export function Page2Editor({
   const noticeSeqRef = useRef(0)
   const noticeCardRefs = useRef<Map<string, HTMLDivElement>>(new Map())
   const noticeTitleRefs = useRef<Map<string, HTMLInputElement>>(new Map())
-
-  useEffect(() => {
-    if (!expandRequest) return
-    if (expandRequest.sectionId === 'p2-reports') {
-      setOptionalOpen(true)
-    }
-  }, [expandRequest])
 
   const { page2, notices } = doc
   const density = doc.density.page2
@@ -285,14 +276,53 @@ export function Page2Editor({
     highlightedSection === id ? 'editor-section-highlight' : ''
 
   return (
-    <div className="space-y-4">
+    <EditorMenu
+      initial="p2-this-week"
+      expandRequest={expandRequest}
+      pageControls={children}
+      items={[
+        {
+          id: 'p2-this-week',
+          title: '今週の集会と予定',
+          help: '祈祷会・集会の日程',
+          summary: `${page2.thisWeekMeetings.length}件`,
+        },
+        {
+          id: 'p2-next-week',
+          title: '次週以降の主な集会',
+          help: '来週以降の集会名・日時',
+          summary: `${page2.nextWeekMeetings.length}件`,
+        },
+        {
+          id: 'p2-seasonal-notice',
+          title: '季節・特別案内',
+          help: 'クリスマス・イースターの案内',
+          summary: seasonalNotice.enabled ? `${seasonalNotice.items.length}件` : hasSeasonalDraft ? '下書きあり' : '非表示',
+        },
+        {
+          id: 'p2-personal-news',
+          title: '個人消息',
+          help: '転居・入退院などの近況',
+          summary: personalNews.enabled ? `${personalNews.items.length}件` : '非表示',
+        },
+        {
+          id: 'p2-reports',
+          title: '報告',
+          help: '行事や委員会の報告文',
+          summary: page2.reports.trim() ? '入力済み' : '未入力',
+        },
+        {
+          id: 'p2-notices',
+          title: 'お知らせ',
+          help: '行事案内・教会からの連絡',
+          summary: `全${notices.length}件`,
+        },
+      ]}
+    >
       {/* 季節・特別案内セクション（今週の集会と予定の直上・任意表示） */}
       {!seasonalNotice.enabled ? (
-        <div
-          id="editor-section-p2-seasonal-notice"
-          data-editor-section="p2-seasonal-notice"
-          className="flex justify-center"
-        >
+        <EditorSection sectionId="p2-seasonal-notice" className="text-center">
+          <h3 className="mb-2 text-left text-sm font-bold text-slate-800">季節・特別案内</h3>
           <button
             type="button"
             onClick={enableSeasonalNotice}
@@ -306,11 +336,10 @@ export function Page2Editor({
               </span>
             )}
           </button>
-        </div>
+        </EditorSection>
       ) : (
-        <section
-          id="editor-section-p2-seasonal-notice"
-          data-editor-section="p2-seasonal-notice"
+        <EditorSection
+          sectionId="p2-seasonal-notice"
           className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${highlightClass('p2-seasonal-notice')}`}
         >
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -503,7 +532,7 @@ export function Page2Editor({
               )}
             </div>
           </div>
-        </section>
+        </EditorSection>
       )}
 
       <MeetingListSection
@@ -616,7 +645,8 @@ export function Page2Editor({
 
       {/* 個人消息（追加・削除可能） */}
       {!personalNews.enabled ? (
-        <div className="flex justify-center">
+        <EditorSection sectionId="p2-personal-news" className="text-center">
+          <h3 className="mb-2 text-left text-sm font-bold text-slate-800">個人消息</h3>
           <button
             type="button"
             onClick={enablePersonalNews}
@@ -625,11 +655,10 @@ export function Page2Editor({
             <Plus className="h-3.5 w-3.5" />
             【個人消息】セクションを追加
           </button>
-        </div>
+        </EditorSection>
       ) : (
-        <section
-          id="editor-section-p2-personal-news"
-          data-editor-section="p2-personal-news"
+        <EditorSection
+          sectionId="p2-personal-news"
           className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${highlightClass('p2-personal-news')}`}
         >
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -754,28 +783,16 @@ export function Page2Editor({
               ))}
             </div>
           )}
-        </section>
+        </EditorSection>
       )}
 
       {/* 報告（任意・空欄時非表示） */}
-      <section
-        id="editor-section-p2-reports"
-        data-editor-section="p2-reports"
+      <EditorSection
+        sectionId="p2-reports"
         className={`rounded-lg border border-slate-200 bg-white shadow-2xs ${highlightClass('p2-reports')}`}
       >
         <div className="flex items-center justify-between gap-2 px-3.5 py-2">
-          <button
-            type="button"
-            onClick={() => setOptionalOpen((v) => !v)}
-            className="flex flex-1 cursor-pointer items-center gap-1.5 py-0.5 text-left text-xs font-bold text-slate-700 hover:text-indigo-700"
-          >
-            {optionalOpen ? (
-              <ChevronDown className="h-4 w-4 shrink-0" />
-            ) : (
-              <ChevronRight className="h-4 w-4 shrink-0" />
-            )}
-            <span>【報告】（空欄時は自動非表示）</span>
-          </button>
+          <h3 className="text-sm font-bold text-slate-800">【報告】（空欄時は自動非表示）</h3>
           {!personalNews.enabled && (
             <CardTuningToggleButton
               open={personalTuningOpen}
@@ -815,32 +832,29 @@ export function Page2Editor({
             </CollapsibleTuningDrawer>
           </div>
         )}
-        {optionalOpen && (
-          <div className="space-y-3 border-t border-slate-200 p-3.5">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-600">
-                【報告】
-              </label>
-              <PlainTextarea
-                rows={2}
-                value={page2.reports}
-                onChange={(v) =>
-                  onUpdateDoc((prev) => ({
-                    ...prev,
-                    page2: { ...prev.page2, reports: v },
-                  }))
-                }
-                placeholder="空欄の場合はプレビュー・印刷に表示されません"
-              />
-            </div>
+        <div className="space-y-3 border-t border-slate-200 p-3.5">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-600">
+              【報告】
+            </label>
+            <PlainTextarea
+              rows={2}
+              value={page2.reports}
+              onChange={(v) =>
+                onUpdateDoc((prev) => ({
+                  ...prev,
+                  page2: { ...prev.page2, reports: v },
+                }))
+              }
+              placeholder="空欄の場合はプレビュー・印刷に表示されません"
+            />
           </div>
-        )}
-      </section>
+        </div>
+      </EditorSection>
 
       {/* お知らせカード管理（2面・3面共通管理） */}
-      <section
-        id="editor-section-p2-notices"
-        data-editor-section="p2-notices"
+      <EditorSection
+        sectionId="p2-notices"
         className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${highlightClass('p2-notices')}`}
       >
         <div className="mb-3 flex items-center justify-between gap-2">
@@ -1101,8 +1115,8 @@ export function Page2Editor({
             </div>
           ))}
         </div>
-      </section>
-    </div>
+      </EditorSection>
+    </EditorMenu>
   )
 }
 
@@ -1148,9 +1162,8 @@ function MeetingListSection({
   }
 
   return (
-    <section
-      id={`editor-section-${sectionId}`}
-      data-editor-section={sectionId}
+    <EditorSection
+      sectionId={sectionId}
       className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${
         highlighted ? 'editor-section-highlight' : ''
       }`}
@@ -1269,6 +1282,6 @@ function MeetingListSection({
           </div>
         ))}
       </div>
-    </section>
+    </EditorSection>
   )
 }

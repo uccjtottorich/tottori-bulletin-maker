@@ -151,6 +151,8 @@ describe('交読詩編・聖書本文のページ入力・出力・旧JSON互換
     const p4Preview = within(view.getByTestId('p4-preview'))
     const printSheets = within(view.getByTestId('print-sheets'))
 
+    fireEvent.click(p1Editor.getByRole('button', { name: /交読詩編/ }))
+    fireEvent.click(p1Editor.getByRole('button', { name: /聖書.*旧約/ }))
     // 1面: 交読詩編 '12' -> 讃美歌後部 p.12, 聖書 '新約' + '125' -> 新約 P.125
     fireEvent.change(p1Editor.getByLabelText('交読詩編のページ'), {
       target: { value: '12' },

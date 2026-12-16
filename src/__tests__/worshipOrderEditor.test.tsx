@@ -5,7 +5,7 @@ import { Page1Editor } from '../components/editor/Page1Editor'
 import { Page1Preview } from '../components/preview/Page1Preview'
 import { PrintSheets } from '../components/preview/PrintSheets'
 import { createFactorySamplePreset } from '../data/samplePreset'
-import type { BulletinDocument } from '../types/bulletin'
+import type { BulletinDocument, EditorSectionId } from '../types/bulletin'
 import { mergeWithPreset, serializeBulletinJson } from '../utils/storage'
 import { buildOrderOfWorshipRows } from '../utils/worshipOrder'
 
@@ -41,15 +41,137 @@ function EditorAndPreviewHarness({
   )
 }
 
+function selectDisplayOption(
+  editor: ReturnType<typeof within>,
+  name: 'すべて開く' | 'すべて閉じる',
+) {
+  const trigger = editor.getByRole('button', { name: '式順の表示オプション' })
+  fireEvent.click(trigger)
+  fireEvent.click(editor.getByRole('button', { name }))
+  expect(trigger.getAttribute('aria-expanded')).toBe('false')
+}
+
 describe('1面 礼拝式順の統合リスト・追加フォーム・並び替え・連動・互換性', () => {
   afterEach(() => {
     cleanup()
+  })
+
+  it('表示オプションは外側のクリックや Escape で閉じ、Escape 後はボタンに戻る', () => {
+    const view = render(<EditorAndPreviewHarness />)
+    const editor = within(view.getByTestId('editor-pane'))
+    const trigger = editor.getByRole('button', { name: '式順の表示オプション' })
+    const weekly = editor.getByRole('button', { name: '変動項目のみ開く' })
+    expect(editor.queryByRole('button', { name: 'すべて開く' })).toBeNull()
+    expect(editor.queryByRole('button', { name: 'すべて閉じる' })).toBeNull()
+
+    fireEvent.click(trigger)
+    const options = editor.getByRole('group', { name: '式順の表示オプション' })
+    const buttons = within(options).getAllByRole('button')
+    expect(buttons.map((b) => b.textContent)).toEqual(['すべて開く', 'すべて閉じる'])
+    expect(document.activeElement).toBe(buttons[0])
+    fireEvent.keyDown(buttons[0], { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(buttons[1])
+    fireEvent.keyDown(buttons[1], { key: 'Escape' })
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(trigger)
+
+    fireEvent.click(trigger)
+    fireEvent.pointerDown(weekly)
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    expect(editor.queryAllByLabelText(/^式順名 /)).toHaveLength(0)
+  })
+
+  it('変動項目のみ開くと、開会・派遣などの固定項目を閉じ、交読詩編と説教前・応答の讃美歌を開く', () => {
+    const doc = createFactorySamplePreset()
+    const view = render(<EditorAndPreviewHarness initialDoc={doc} />)
+    const editor = within(view.getByTestId('editor-pane'))
+    const rows = buildOrderOfWorshipRows(doc.page1)
+    const buttons = editor.getAllByTestId('order-item-number').map(
+      (number) => number.closest('button')!,
+    )
+    expect(buttons).toHaveLength(rows.length)
+
+    selectDisplayOption(editor, 'すべて開く')
+    fireEvent.click(editor.getByRole('button', { name: '変動項目のみ開く' }))
+
+    const weekly = new Set([
+      'call', 'psalm', 'scripture', 'sermon-hymn', 'sermon',
+      'response-hymn', 'special-birthday',
+    ])
+    rows.forEach(({ key }, index) => {
+      expect(buttons[index].getAttribute('aria-expanded'), key).toBe(
+        String(weekly.has(key)),
+      )
+    })
+    expect(editor.getByLabelText('交読詩編のページ')).toBeTruthy()
+    expect(editor.getAllByLabelText('讃美歌の内容')).toHaveLength(2)
+  })
+
+  it('メニュー切替時にも要約を表示し、移動後も同じ式順行の編集状態を維持する', () => {
+    const view = render(<EditorAndPreviewHarness />)
+    const editor = within(view.getByTestId('editor-pane'))
+    const preview = within(view.getByTestId('preview-pane'))
+    const issue = editor.getByRole('button', { name: '号数・日付・礼拝名' })
+    const order = editor.getByRole('button', { name: '礼拝式順' })
+    expect(issue.getAttribute('aria-expanded')).toBe('false')
+    expect(issue.textContent).toContain('2026-12-06')
+    expect(editor.getByRole('button', { name: '奉仕者' }).textContent).toContain('司式')
+    expect(editor.queryByLabelText('説教の内容')).toBeNull()
+
+    const sermon = editor.getByRole('button', { name: /説教.*主を尋ね求める/ })
+    fireEvent.click(sermon)
+    fireEvent.change(editor.getByLabelText('説教の内容'), { target: { value: '「新しい朝」' } })
+    expect(preview.getByText('「新しい朝」')).toBeTruthy()
+    expect(sermon.textContent).toContain('「新しい朝」')
+    fireEvent.click(editor.getByRole('button', { name: '説教を上に移動' }))
+    expect(sermon.getAttribute('aria-expanded')).toBe('true')
+    expect(editor.getAllByLabelText(/^式順名 /)).toHaveLength(1)
+    fireEvent.click(issue)
+    expect(order.getAttribute('aria-expanded')).toBe('false')
+    expect(order.textContent).toMatch(/計 .*項目/)
+    fireEvent.click(order)
+    expect(editor.getByDisplayValue('「新しい朝」')).toBeTruthy()
+    selectDisplayOption(editor, 'すべて開く')
+    expect(editor.getAllByLabelText(/^式順名 /)).toHaveLength(editor.getAllByTestId('order-item-number').length)
+    selectDisplayOption(editor, 'すべて閉じる')
+    expect(editor.queryAllByLabelText(/^式順名 /)).toHaveLength(0)
+    expect(preview.getByText('「新しい朝」')).toBeTruthy()
+  })
+
+  it('プレビューから同じ箇所を再選択しても、対応するセクションだけを開く', () => {
+    const doc = createFactorySamplePreset()
+    const renderEditor = (sectionId: EditorSectionId, seq: number) => (
+      <Page1Editor
+        doc={doc}
+        onUpdateDoc={() => {}}
+        onChangeDensity={() => {}}
+        expandRequest={{ sectionId, seq }}
+      />
+    )
+    const view = render(renderEditor('p1-issue', 1))
+    const issue = view.getByRole('button', { name: '号数・日付・礼拝名' })
+    const order = view.getByRole('button', { name: '礼拝式順' })
+    const ministers = view.getByRole('button', { name: '奉仕者' })
+    expect(issue.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(issue)
+    fireEvent.click(order)
+    view.rerender(renderEditor('p1-ministers', 2))
+    expect(ministers.getAttribute('aria-expanded')).toBe('true')
+    expect(issue.getAttribute('aria-expanded')).toBe('false')
+    expect(order.getAttribute('aria-expanded')).toBe('false')
+    view.rerender(renderEditor('p1-order', 3))
+    expect(order.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(ministers)
+    expect(order.getAttribute('aria-expanded')).toBe('false')
+    view.rerender(renderEditor('p1-order', 4))
+    expect(order.getAttribute('aria-expanded')).toBe('true')
   })
 
   it('旧「特別式順トグル」セクションが存在せず、「+ 式順を追加」から指定位置への挿入・クイック入力チップが機能する', () => {
     const view = render(<EditorAndPreviewHarness />)
     const editor = within(view.getByTestId('editor-pane'))
 
+    selectDisplayOption(editor, 'すべて開く')
     expect(editor.queryByText(/特別式順トグル/)).toBeNull()
 
     const addBtn = editor.getByRole('button', { name: /式順を追加/ })
@@ -90,6 +212,7 @@ describe('1面 礼拝式順の統合リスト・追加フォーム・並び替�
     const editor = within(view.getByTestId('editor-pane'))
     const preview = within(view.getByTestId('preview-pane'))
 
+    selectDisplayOption(editor, 'すべて開く')
     // 従来トグルがなかった「招詞」にも ◎ トグルがあり、ON/OFF がプレビューに反映される
     const callStandBtn = editor.getByRole('button', {
       name: '招詞の起立マーク◎',
@@ -125,21 +248,26 @@ describe('1面 礼拝式順の統合リスト・追加フォーム・並び替�
     const editor = within(view.getByTestId('editor-pane'))
     const preview = within(view.getByTestId('preview-pane'))
 
+    fireEvent.click(editor.getByRole('button', { name: '奉仕者' }))
     // 初期状態では聖餐式がなく、配餐欄は非表示
     expect(editor.queryByText(/配餐（/)).toBeNull()
     expect(preview.queryByText(/配.*餐/)).toBeNull()
 
     // クイックチップから「聖餐式」を追加
+    fireEvent.click(editor.getByRole('button', { name: '礼拝式順' }))
     fireEvent.click(editor.getByRole('button', { name: /式順を追加/ }))
     fireEvent.click(editor.getByRole('button', { name: '聖餐式' }))
     fireEvent.click(editor.getByRole('button', { name: '追加する' }))
 
+    fireEvent.click(editor.getByRole('button', { name: '奉仕者' }))
     expect(editor.getByText(/配餐（/)).toBeTruthy()
     expect(preview.getByText('讃８１「主の食卓を囲み」')).toBeTruthy()
     expect(preview.getByText('：（未入力）')).toBeTruthy()
 
     // 削除すると配餐欄も再び非表示
+    fireEvent.click(editor.getByRole('button', { name: '礼拝式順' }))
     fireEvent.click(editor.getByRole('button', { name: '聖餐式を削除' }))
+    fireEvent.click(editor.getByRole('button', { name: '奉仕者' }))
     expect(editor.queryByText(/配餐（/)).toBeNull()
     expect(preview.queryByText('：（未入力）')).toBeNull()
   })
@@ -153,6 +281,7 @@ describe('1面 礼拝式順の統合リスト・追加フォーム・並び替�
     const view = render(<EditorAndPreviewHarness initialDoc={doc} />)
     const editor = within(view.getByTestId('editor-pane'))
 
+    selectDisplayOption(editor, 'すべて開く')
     fireEvent.click(editor.getByRole('button', { name: '数字表記を整える' }))
 
     expect((editor.getByLabelText('主の祈りの内容') as HTMLInputElement).value).toBe(
@@ -232,6 +361,7 @@ describe('1面 礼拝式順の統合リスト・追加フォーム・並び替�
     const view = render(<EditorAndPreviewHarness />)
     const editor = within(view.getByTestId('editor-pane'))
 
+    selectDisplayOption(editor, 'すべて開く')
     // リスト行（1行目: 前奏）の各要素のクラスを確認
     const standBtn = editor.getByRole('button', { name: '前奏の起立マーク◎' })
     expect(standBtn.classList.contains('shrink-0')).toBe(true)
@@ -280,6 +410,7 @@ describe('1面 礼拝式順の統合リスト・追加フォーム・並び替�
     const preview = within(view.getByTestId('preview-pane'))
     const printPane = within(view.getByTestId('print-pane'))
 
+    selectDisplayOption(editor, 'すべて開く')
     const getOrderNumbers = () =>
       editor
         .getAllByTestId('order-item-number')
@@ -290,24 +421,21 @@ describe('1面 礼拝式順の統合リスト・追加フォーム・並び替�
       Array.from({ length: initialCount }, (_, i) => String(i + 1)),
     )
 
-    // 「礼拝式順」見出しの右側に総項目数が表示され、スタイルクラスを持つ
-    const headingEl = editor.getByRole('heading', { name: '礼拝式順' })
+    // 「礼拝式順」メニューに総項目数が表示される
+    const headingEl = editor.getByRole('button', { name: '礼拝式順' })
     const countEl = editor.getByTestId('order-item-count')
-    expect(headingEl.nextElementSibling).toBe(countEl)
+    expect(headingEl.contains(countEl)).toBe(true)
     expect(countEl.textContent?.trim()).toBe(`計 ${initialCount}項目`)
-    expect(countEl.classList.contains('text-xs')).toBe(true)
-    expect(countEl.classList.contains('text-slate-500')).toBe(true)
-    expect(countEl.classList.contains('tabular-nums')).toBe(true)
 
-    // 先頭行の連番要素の配置（◎ボタン直前）とスタイルクラスを確認
+    // 連番は折りたたみボタン内にあり、対応する行の入力欄だけを開閉する
     const firstNumEl = editor.getAllByTestId('order-item-number')[0]
-    const firstStandBtn = editor.getByRole('button', {
-      name: '前奏の起立マーク◎',
-    })
-    expect(firstNumEl.nextElementSibling).toBe(firstStandBtn)
-    expect(firstNumEl.classList.contains('w-6')).toBe(true)
-    expect(firstNumEl.classList.contains('shrink-0')).toBe(true)
+    const firstToggle = firstNumEl.closest('button')!
+    expect(firstToggle.firstElementChild).toBe(firstNumEl)
     expect(firstNumEl.classList.contains('tabular-nums')).toBe(true)
+    fireEvent.click(firstToggle)
+    expect(editor.queryByLabelText('前奏の起立マーク◎')).toBeNull()
+    expect(editor.getByLabelText('招詞の起立マーク◎')).toBeTruthy()
+    fireEvent.click(firstToggle)
 
     // 「+ 式順を追加」で末尾に追加すると連番が 1..N+1、総項目数が 計 N+1項目 に更新される
     fireEvent.click(editor.getByRole('button', { name: /式順を追加/ }))

@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowDown,
   ArrowUp,
   Check,
-  ChevronDown,
   ChevronRight,
+  Ellipsis,
   Image as ImageIcon,
   Plus,
   RotateCcw,
@@ -71,7 +71,11 @@ import {
   SPECIAL_ORDER_PRESETS,
   syncPage1FromOrderItems,
 } from '../../utils/worshipOrder'
-import { getOrderItemPageKind } from '../../utils/scripturePage'
+import {
+  appendPageLabel,
+  formatOrderItemPageLabel,
+  getOrderItemPageKind,
+} from '../../utils/scripturePage'
 import { PageNumberInputRow } from './OrderItemPageRow'
 import { PlainInput, PlainTextarea } from '../PlainInputs'
 import {
@@ -83,8 +87,10 @@ import {
   type PerItemLongLabelEntry,
   ServiceTitleStyleEditor,
 } from './CardTuningPanel'
+import { EditorMenu, EditorSection } from './EditorMenu'
 
 interface Page1EditorProps {
+  children?: React.ReactNode
   doc: BulletinDocument
   customDefaults?: CustomDefaultsStore
   onUpdateDoc: (updater: (prev: BulletinDocument) => BulletinDocument) => void
@@ -104,6 +110,169 @@ interface Page1EditorProps {
   onSaveChurchHeaderLayoutDefault?: (layout: ChurchHeaderLayout) => void
   highlightedSection?: EditorSectionId | null
   expandRequest?: { sectionId: EditorSectionId; seq: number } | null
+}
+
+function Page1Section({
+  sectionId,
+  title,
+  highlightedSection,
+  tuning,
+  children,
+}: {
+  sectionId: EditorSectionId
+  title: string
+  highlightedSection?: EditorSectionId | null
+  tuning: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <EditorSection
+      sectionId={sectionId}
+      className={`rounded-lg border border-slate-200 bg-white px-3 pb-3 shadow-2xs ${highlightedSection === sectionId ? 'editor-section-highlight' : ''}`}
+    >
+      <div className="flex items-center justify-between gap-2 py-2">
+        <h3 className="text-sm font-bold text-slate-800">{title}</h3>
+        {tuning}
+      </div>
+      {children}
+    </EditorSection>
+  )
+}
+
+function OrderDisplayOptions({
+  onOpenAll,
+  onCloseAll,
+}: {
+  onOpenAll: () => void
+  onCloseAll: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const menuId = useId()
+  const trigger = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+
+  const dismiss = () => {
+    setOpen(false)
+    trigger.current?.focus({ preventScroll: true })
+  }
+
+  useLayoutEffect(() => {
+    if (!open) return
+    const panel = menu.current!
+    panel.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    panel.querySelector('button')?.focus({ preventScroll: true })
+
+    const closeOutside = (event: PointerEvent) => {
+      if (!panel.parentElement?.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', closeOutside, true)
+    return () => document.removeEventListener('pointerdown', closeOutside, true)
+  }, [open])
+
+  return (
+    <div
+      className="relative"
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+          setOpen(false)
+        }
+      }}
+      onKeyDown={(event) => {
+        if (open && event.key === 'Escape') {
+          event.preventDefault()
+          dismiss()
+        } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault()
+          if (!open) setOpen(true)
+          else {
+            const buttons = menu.current!.querySelectorAll('button')
+            buttons[event.target === buttons[0] ? 1 : 0].focus()
+          }
+        }
+      }}
+    >
+      <button
+        ref={trigger}
+        type="button"
+        aria-label="式順の表示オプション"
+        title="式順の表示オプション"
+        aria-expanded={open}
+        aria-controls={menuId}
+        onClick={() => setOpen(!open)}
+        className="flex h-7 w-8 cursor-pointer items-center justify-center rounded-md border border-slate-200 text-slate-600 hover:bg-indigo-50 focus-visible:outline-indigo-600 aria-expanded:border-indigo-300 aria-expanded:bg-indigo-50 aria-expanded:text-indigo-700"
+      >
+        <Ellipsis aria-hidden="true" className="size-4" />
+      </button>
+      <div
+        ref={menu}
+        id={menuId}
+        hidden={!open}
+        role="group"
+        aria-label="式順の表示オプション"
+        className="absolute top-full right-0 z-10 mt-1 w-36 scroll-mb-3 rounded-lg border border-slate-200 bg-white p-1 text-xs text-slate-700 shadow-lg"
+      >
+        {[
+          { label: 'すべて開く', run: onOpenAll },
+          { label: 'すべて閉じる', run: onCloseAll },
+        ].map(({ label, run }) => (
+          <button
+            key={label}
+            type="button"
+            className="block w-full cursor-pointer rounded px-3 py-2 text-left hover:bg-indigo-50 focus-visible:bg-indigo-50 focus-visible:outline-indigo-600"
+            onClick={() => {
+              run()
+              dismiss()
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+const orderColumns =
+  'grid grid-cols-[1.5rem_1rem_5.25rem_minmax(0,1fr)_3.5rem_1rem] items-center gap-1 px-1.5'
+
+function OrderRow({
+  item,
+  number,
+  open,
+  onToggle,
+  children,
+}: {
+  item: WorshipOrderItem
+  number: number
+  open: boolean
+  onToggle: () => void
+  children: ReactNode
+}) {
+  const bodyId = useId()
+  const content = appendPageLabel(item.content, formatOrderItemPageLabel(item))
+  return (
+    <div>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={bodyId}
+        onClick={onToggle}
+        className={`${orderColumns} w-full cursor-pointer py-2 text-left text-xs hover:bg-indigo-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-600 ${open ? 'bg-indigo-50 text-indigo-900' : 'text-slate-700'}`}
+      >
+        <span data-testid="order-item-number" className="w-6 text-center text-slate-500 tabular-nums">
+          {number}
+        </span>
+        <span className="font-bold text-indigo-600">{item.stand && '◎'}</span>
+        <span className="truncate font-semibold" title={item.label}>{item.label || '式順名未入力'}</span>
+        <span className="truncate" title={content}>{content}</span>
+        <span className="truncate text-center text-slate-500" title={item.leader}>{item.leader}</span>
+        <ChevronRight className={`size-3.5 ${open ? 'rotate-90 text-indigo-600' : 'text-slate-400'}`} />
+      </button>
+      <div id={bodyId} hidden={!open} className="space-y-2 bg-indigo-50/50 p-2">
+        {open && children}
+      </div>
+    </div>
+  )
 }
 
 interface HeaderSliderRowProps {
@@ -148,6 +317,7 @@ function HeaderSliderRow({
 }
 
 export function Page1Editor({
+  children,
   doc,
   customDefaults,
   onUpdateDoc,
@@ -161,13 +331,20 @@ export function Page1Editor({
   highlightedSection,
   expandRequest,
 }: Page1EditorProps) {
-  const [headerOpen, setHeaderOpen] = useState(false)
-  const [noteOpen, setNoteOpen] = useState(false)
-
   const [issueTuningOpen, setIssueTuningOpen] = useState(false)
   const [orderTuningOpen, setOrderTuningOpen] = useState(false)
   const [ministersTuningOpen, setMinistersTuningOpen] = useState(false)
   const [headerTuningOpen, setHeaderTuningOpen] = useState(false)
+
+  const [openRows, setOpenRows] = useState<Set<string>>(() => new Set())
+  const setRowOpen = (id: string, open: boolean) => {
+    setOpenRows((prev) => {
+      const next = new Set(prev)
+      if (open) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }
 
   const [addFormOpen, setAddFormOpen] = useState(false)
   const [insertIndex, setInsertIndex] = useState<number>(0)
@@ -199,12 +376,6 @@ export function Page1Editor({
   useEffect(() => {
     setIssueText(String(doc.issueNumber))
   }, [doc.issueNumber])
-
-  useEffect(() => {
-    if (!expandRequest) return
-    if (expandRequest.sectionId === 'p1-church-header') setHeaderOpen(true)
-    if (expandRequest.sectionId === 'p1-note') setNoteOpen(true)
-  }, [expandRequest])
 
   const { page1, churchHeader } = doc
   const density = doc.density.page1
@@ -363,6 +534,7 @@ export function Page1Editor({
       stand: draftStand,
     }
     updateOrderItems((items) => insertOrderItemAt(items, insertIndex, newItem))
+    setRowOpen(newItem.id, true)
     setDraftLabel('')
     setDraftContent('')
     setDraftLeader('')
@@ -489,17 +661,54 @@ export function Page1Editor({
     highlightedSection === id ? 'editor-section-highlight' : ''
 
   return (
-    <div className="space-y-4">
+    <EditorMenu
+      initial="p1-order"
+      expandRequest={expandRequest}
+      pageControls={children}
+      items={[
+        {
+          id: 'p1-issue',
+          title: '号数・日付・礼拝名',
+          help: '週報番号・礼拝日・開始時刻',
+          summary: (
+            <span title={`${doc.date}　No.${doc.issueNumber}　${page1.serviceTitle}`}>
+              {doc.date || '日付未入力'}
+              <span className="hidden @min-[460px]:inline">　No.{doc.issueNumber}　{page1.serviceTitle}</span>
+            </span>
+          ),
+        },
+        {
+          id: 'p1-order',
+          title: '礼拝式順',
+          help: '聖書・讃美歌・説教題',
+          summary: <span data-testid="order-item-count">計 {orderItems.length}項目</span>,
+        },
+        {
+          id: 'p1-ministers',
+          title: '奉仕者',
+          help: '説教者・司式者・奏楽者・当番',
+          summary: `説教 ${page1.preacher || '未入力'}　司式 ${page1.presider || '未入力'}　奏楽 ${page1.organist || '未入力'}`,
+        },
+        {
+          id: 'p1-church-header',
+          title: '教会ヘッダー設定',
+          help: '教会名・連絡先・会堂の絵',
+          summary: churchHeader.churchName,
+        },
+        {
+          id: 'p1-note',
+          title: '下部注記（起立案内）',
+          help: '起立の案内文と表示位置',
+          summary: page1.bottomNote ? '入力済み' : '未入力',
+        },
+      ]}
+    >
       {/* 号数・日付・基本情報 */}
-      <section
-        id="editor-section-p1-issue"
-        data-editor-section="p1-issue"
-        className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${highlightClass('p1-issue')}`}
-      >
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-slate-800">
-            号数・日付・礼拝名
-          </h3>
+      <Page1Section
+        sectionId="p1-issue"
+        title="号数・日付・礼拝名"
+        highlightedSection={highlightedSection}
+        tuning={
           <CardTuningToggleButton
             open={issueTuningOpen}
             onToggle={() => setIssueTuningOpen((v) => !v)}
@@ -509,7 +718,8 @@ export function Page1Editor({
             )}
             label="主日・節気名の横幅・字間・文字サイズを微調整"
           />
-        </div>
+        }
+      >
         <div className="grid grid-cols-3 gap-3">
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-600">
@@ -540,6 +750,7 @@ export function Page1Editor({
             </label>
             <input
               type="date"
+              aria-label="主日日付"
               value={doc.date}
               onChange={(e) =>
                 onUpdateDoc((prev) => ({ ...prev, date: e.target.value }))
@@ -563,6 +774,7 @@ export function Page1Editor({
             教会暦・礼拝名
           </label>
           <PlainInput
+            aria-label="教会暦・礼拝名"
             value={page1.serviceTitle}
             onChange={(v) => updatePage1('serviceTitle', v)}
             placeholder="例: 降誕前節第3主日礼拝"
@@ -589,80 +801,103 @@ export function Page1Editor({
             }
           />
         </CollapsibleTuningDrawer>
-      </section>
+      </Page1Section>
 
       {/* 礼拝式順項目 */}
-      <section
-        id="editor-section-p1-order"
-        data-editor-section="p1-order"
-        className={`rounded-lg border border-slate-200 bg-white px-3 py-3.5 shadow-2xs ${highlightClass('p1-order')}`}
+      <Page1Section
+        sectionId="p1-order"
+        title="礼拝式順"
+        highlightedSection={highlightedSection}
+        tuning={
+          <CardTuningToggleButton
+            open={orderTuningOpen}
+            onToggle={() => setOrderTuningOpen((v) => !v)}
+            isModified={isOrderModified}
+            label="礼拝式順の間隔・5文字以上ラベル・聖書欄・リーダー線を微調整"
+          />
+        }
       >
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-baseline gap-2">
-            <h3 className="text-sm font-bold text-slate-800">礼拝式順</h3>
-            <span
-              data-testid="order-item-count"
-              className="text-xs font-medium text-slate-500 tabular-nums"
-            >
-              計 {orderItems.length}項目
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="mb-2 flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleToggleAddForm}
+            className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition ${
+              addFormOpen
+                ? 'border-indigo-500 bg-indigo-600 text-white'
+                : 'border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
+            }`}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            式順を追加
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onUpdateDoc((prev) => {
+                const formattedItems = getEffectiveOrderItems(prev.page1).map(
+                  (item) => ({
+                    ...item,
+                    label: formatWorshipNumerals(item.label),
+                    content: formatWorshipNumerals(item.content),
+                    ...(item.subLine !== undefined
+                      ? { subLine: formatWorshipNumerals(item.subLine) }
+                      : {}),
+                  }),
+                )
+                const synced = syncPage1FromOrderItems(
+                  {
+                    ...prev.page1,
+                    startTime: formatWorshipNumerals(prev.page1.startTime),
+                    serviceTitle: formatWorshipNumerals(
+                      prev.page1.serviceTitle,
+                    ),
+                    communionDuty: formatWorshipNumerals(
+                      prev.page1.communionDuty ?? '',
+                    ),
+                  },
+                  formattedItems,
+                )
+                return {
+                  ...prev,
+                  page1: synced,
+                }
+              })
+            }
+            title="数字・英字を全角（ｐ.XX のページ数字のみ半角）に整形"
+            className="cursor-pointer rounded-md border border-slate-300 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100"
+          >
+            数字表記を整える
+          </button>
+          <div className="ml-auto flex items-center gap-1 text-[11px] font-semibold text-indigo-700">
             <button
               type="button"
-              onClick={handleToggleAddForm}
-              className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition ${
-                addFormOpen
-                  ? 'border-indigo-500 bg-indigo-600 text-white'
-                  : 'border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
-              }`}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              式順を追加
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                onUpdateDoc((prev) => {
-                  const formattedItems = getEffectiveOrderItems(prev.page1).map(
-                    (item) => ({
-                      ...item,
-                      label: formatWorshipNumerals(item.label),
-                      content: formatWorshipNumerals(item.content),
-                      ...(item.subLine !== undefined
-                        ? { subLine: formatWorshipNumerals(item.subLine) }
-                        : {}),
-                    }),
+              className="cursor-pointer rounded px-1.5 py-1 hover:bg-indigo-50"
+              onClick={() => {
+                const variableIds = orderItems
+                  .filter(
+                    // 次週予告の可変枠をIDで判定。讃美歌は開会・派遣を除く中間の2枠。
+                    (item) =>
+                      item.id === 'call' ||
+                      item.id === 'psalm' ||
+                      item.id === 'responsive-psalm' ||
+                      item.id === 'scripture' ||
+                      item.id === 'sermon-hymn' ||
+                      item.id === 'sermon' ||
+                      item.id === 'response-hymn' ||
+                      item.id.startsWith('hymn-') ||
+                      item.id.startsWith('custom-') ||
+                      item.id.startsWith('special-'),
                   )
-                  const synced = syncPage1FromOrderItems(
-                    {
-                      ...prev.page1,
-                      startTime: formatWorshipNumerals(prev.page1.startTime),
-                      serviceTitle: formatWorshipNumerals(
-                        prev.page1.serviceTitle,
-                      ),
-                      communionDuty: formatWorshipNumerals(
-                        prev.page1.communionDuty ?? '',
-                      ),
-                    },
-                    formattedItems,
-                  )
-                  return {
-                    ...prev,
-                    page1: synced,
-                  }
-                })
-              }
-              title="数字・英字を全角（ｐ.XX のページ数字のみ半角）に整形"
-              className="cursor-pointer rounded-md border border-slate-300 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100"
+                  .map((item) => item.id)
+                setOpenRows(new Set(variableIds))
+              }}
+              title="聖書・交読詩編・讃美歌・説教など毎週変わる項目だけ開く"
             >
-              数字表記を整える
+              変動項目のみ開く
             </button>
-            <CardTuningToggleButton
-              open={orderTuningOpen}
-              onToggle={() => setOrderTuningOpen((v) => !v)}
-              isModified={isOrderModified}
-              label="礼拝式順の間隔・5文字以上ラベル・聖書欄・リーダー線を微調整"
+            <OrderDisplayOptions
+              onOpenAll={() => setOpenRows(new Set(orderItems.map((item) => item.id)))}
+              onCloseAll={() => setOpenRows(new Set())}
             />
           </div>
         </div>
@@ -835,17 +1070,23 @@ export function Page1Editor({
           </div>
         </CollapsibleTuningDrawer>
 
-        <div className="space-y-1.5">
+        <div className="@container divide-y divide-slate-200 overflow-hidden rounded-md border border-slate-200">
+          <div aria-hidden="true" className={`${orderColumns} bg-slate-50 py-1.5 text-[11px] font-medium text-slate-500`}>
+            <span className="text-center">No.</span>
+            <span>◎</span>
+            <span>式順名</span>
+            <span>内容・讃美歌等</span>
+            <span className="text-center">担当</span>
+          </div>
           {orderItems.map((item, idx) => (
-            <div key={item.id} className="min-w-0 space-y-1">
-              <div className="flex w-full min-w-0 items-center gap-[3px]">
-                <span
-                  data-testid="order-item-number"
-                  aria-hidden="true"
-                  className="w-6 shrink-0 select-none pr-0.5 text-right text-xs font-medium text-slate-500 tabular-nums"
-                >
-                  {idx + 1}
-                </span>
+            <OrderRow
+              key={item.id}
+              item={item}
+              number={idx + 1}
+              open={openRows.has(item.id)}
+              onToggle={() => setRowOpen(item.id, !openRows.has(item.id))}
+            >
+              <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   aria-pressed={item.stand}
@@ -889,7 +1130,7 @@ export function Page1Editor({
                     )
                   }
                   placeholder="内容（空欄可）"
-                  className="flex-1 min-w-0 px-1.5 py-1 text-sm"
+                  className="order-last min-w-0 flex-1 basis-full px-1.5 py-1 text-sm @min-[460px]:order-none @min-[460px]:basis-0"
                 />
                 <PlainInput
                   aria-label={`${item.label || '式順'}の担当`}
@@ -904,7 +1145,7 @@ export function Page1Editor({
                   placeholder="担当"
                   className="w-20 shrink-0 px-1 py-1.5 text-center text-xs"
                 />
-                <div className="flex shrink-0 items-center gap-0.5">
+                <div className="ml-auto flex shrink-0 items-center gap-1">
                   <button
                     type="button"
                     disabled={idx === 0}
@@ -913,7 +1154,7 @@ export function Page1Editor({
                     onClick={() =>
                       updateOrderItems((items) => moveOrderItem(items, idx, -1))
                     }
-                    className="inline-flex h-7 w-[22px] shrink-0 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
+                    className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
                   >
                     <ArrowUp className="h-3.5 w-3.5" />
                   </button>
@@ -925,7 +1166,7 @@ export function Page1Editor({
                     onClick={() =>
                       updateOrderItems((items) => moveOrderItem(items, idx, 1))
                     }
-                    className="inline-flex h-7 w-[22px] shrink-0 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
+                    className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
                   >
                     <ArrowDown className="h-3.5 w-3.5" />
                   </button>
@@ -933,7 +1174,8 @@ export function Page1Editor({
                     type="button"
                     aria-label={`${item.label || '式順'}を削除`}
                     title="削除"
-                    onClick={() =>
+                    onClick={() => {
+                      setRowOpen(item.id, false)
                       updateOrderItems(
                         (items) => removeOrderItem(items, item.id),
                         (prev) => {
@@ -943,8 +1185,8 @@ export function Page1Editor({
                           return { longLabelOverrides: nextOverrides }
                         },
                       )
-                    }
-                    className="inline-flex h-7 w-[22px] shrink-0 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-400 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                    }}
+                    className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-400 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -997,19 +1239,17 @@ export function Page1Editor({
                   />
                 </div>
               )}
-            </div>
+            </OrderRow>
           ))}
         </div>
-      </section>
+      </Page1Section>
 
       {/* 奉仕者欄 */}
-      <section
-        id="editor-section-p1-ministers"
-        data-editor-section="p1-ministers"
-        className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${highlightClass('p1-ministers')}`}
-      >
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-slate-800">奉仕者欄</h3>
+      <Page1Section
+        sectionId="p1-ministers"
+        title="奉仕者"
+        highlightedSection={highlightedSection}
+        tuning={
           <CardTuningToggleButton
             open={ministersTuningOpen}
             onToggle={() => setMinistersTuningOpen((v) => !v)}
@@ -1021,7 +1261,8 @@ export function Page1Editor({
             )}
             label="奉仕者欄・下部注記の文字サイズ・行間・間隔を微調整"
           />
-        </div>
+        }
+      >
         <div className="space-y-2.5">
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-600">
@@ -1093,27 +1334,15 @@ export function Page1Editor({
             }
           />
         </CollapsibleTuningDrawer>
-      </section>
+      </Page1Section>
 
-      {/* 教会ヘッダー（折りたたみ） */}
-      <section
-        id="editor-section-p1-church-header"
-        data-editor-section="p1-church-header"
+      {/* 教会ヘッダー */}
+      <EditorSection
+        sectionId="p1-church-header"
         className={`rounded-lg border border-slate-200 bg-white shadow-2xs ${highlightClass('p1-church-header')}`}
       >
         <div className="flex items-center justify-between gap-2 px-3.5 py-2">
-          <button
-            type="button"
-            onClick={() => setHeaderOpen((v) => !v)}
-            className="flex flex-1 cursor-pointer items-center gap-1.5 py-0.5 text-left text-xs font-bold text-slate-700 hover:text-indigo-700"
-          >
-            {headerOpen ? (
-              <ChevronDown className="h-4 w-4 shrink-0" />
-            ) : (
-              <ChevronRight className="h-4 w-4 shrink-0" />
-            )}
-            <span>教会ヘッダー設定（固定情報・イラスト）</span>
-          </button>
+          <h3 className="text-sm font-bold text-slate-800">教会ヘッダー設定（固定情報・イラスト）</h3>
           <CardTuningToggleButton
             open={headerTuningOpen}
             onToggle={() => setHeaderTuningOpen((v) => !v)}
@@ -1377,190 +1606,183 @@ export function Page1Editor({
             </CollapsibleTuningDrawer>
           </div>
         )}
-        {headerOpen && (
-          <div className="space-y-2.5 border-t border-slate-200 p-3.5">
-            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
-              <input
-                type="checkbox"
-                checked={churchHeader.showIllustration}
-                onChange={(e) =>
-                  onUpdateDoc((prev) => ({
-                    ...prev,
-                    churchHeader: {
-                      ...prev.churchHeader,
-                      showIllustration: e.target.checked,
-                    },
-                  }))
-                }
-                className="accent-indigo-600"
-              />
-              会堂ペン画イラストを表示する
-            </label>
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                ref={illustrationFileInputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif"
-                aria-label="イラスト画像ファイルを選択"
-                onChange={handleIllustrationUpload}
-                className="hidden"
-              />
-              <button
-                type="button"
-                onClick={() => illustrationFileInputRef.current?.click()}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
-              >
-                <ImageIcon className="h-3.5 w-3.5" />
-                イラスト画像を変更
-              </button>
-              <button
-                type="button"
-                disabled={!hasCustomIllustration}
-                onClick={() => {
-                  setIllustrationError(null)
-                  onUpdateDoc((prev) => ({
-                    ...prev,
-                    churchHeader: {
-                      ...prev.churchHeader,
-                      customIllustrationDataUrl: '',
-                    },
-                  }))
-                }}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <RotateCcw className="h-3 w-3" />
-                初期イラストに戻す
-              </button>
-              {hasCustomIllustration && (
-                <span className="text-[11px] font-medium text-emerald-700">
-                  カスタム画像適用中
-                </span>
-              )}
-            </div>
-            {illustrationError && (
-              <p className="rounded border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] text-red-700">
-                {illustrationError}
-              </p>
+        <div className="space-y-2.5 border-t border-slate-200 p-3.5">
+          <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
+            <input
+              type="checkbox"
+              checked={churchHeader.showIllustration}
+              onChange={(e) =>
+                onUpdateDoc((prev) => ({
+                  ...prev,
+                  churchHeader: {
+                    ...prev.churchHeader,
+                    showIllustration: e.target.checked,
+                  },
+                }))
+              }
+              className="accent-indigo-600"
+            />
+            会堂ペン画イラストを表示する
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={illustrationFileInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif"
+              aria-label="イラスト画像ファイルを選択"
+              onChange={handleIllustrationUpload}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => illustrationFileInputRef.current?.click()}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
+            >
+              <ImageIcon className="h-3.5 w-3.5" />
+              イラスト画像を変更
+            </button>
+            <button
+              type="button"
+              disabled={!hasCustomIllustration}
+              onClick={() => {
+                setIllustrationError(null)
+                onUpdateDoc((prev) => ({
+                  ...prev,
+                  churchHeader: {
+                    ...prev.churchHeader,
+                    customIllustrationDataUrl: '',
+                  },
+                }))
+              }}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <RotateCcw className="h-3 w-3" />
+              初期イラストに戻す
+            </button>
+            {hasCustomIllustration && (
+              <span className="text-[11px] font-medium text-emerald-700">
+                カスタム画像適用中
+              </span>
             )}
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="mb-1 block text-[11px] font-medium text-slate-600">
-                  教団名
-                </label>
-                <PlainInput
-                  value={churchHeader.denomination}
-                  onChange={(v) =>
-                    onUpdateDoc((prev) => ({
-                      ...prev,
-                      churchHeader: { ...prev.churchHeader, denomination: v },
-                    }))
-                  }
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-medium text-slate-600">
-                  教会名
-                </label>
-                <PlainInput
-                  value={churchHeader.churchName}
-                  onChange={(v) =>
-                    onUpdateDoc((prev) => ({
-                      ...prev,
-                      churchHeader: { ...prev.churchHeader, churchName: v },
-                    }))
-                  }
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="mb-1 block text-[11px] font-medium text-slate-600">
-                  創立表記
-                </label>
-                <PlainInput
-                  value={churchHeader.founded}
-                  onChange={(v) =>
-                    onUpdateDoc((prev) => ({
-                      ...prev,
-                      churchHeader: { ...prev.churchHeader, founded: v },
-                    }))
-                  }
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-medium text-slate-600">
-                  牧師
-                </label>
-                <PlainInput
-                  value={churchHeader.pastors}
-                  onChange={(v) =>
-                    onUpdateDoc((prev) => ({
-                      ...prev,
-                      churchHeader: { ...prev.churchHeader, pastors: v },
-                    }))
-                  }
-                />
-              </div>
-            </div>
+          </div>
+          {illustrationError && (
+            <p className="rounded border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] text-red-700">
+              {illustrationError}
+            </p>
+          )}
+          <div className="grid grid-cols-2 gap-2.5">
             <div>
               <label className="mb-1 block text-[11px] font-medium text-slate-600">
-                住所
+                教団名
               </label>
               <PlainInput
-                value={churchHeader.address}
+                value={churchHeader.denomination}
                 onChange={(v) =>
                   onUpdateDoc((prev) => ({
                     ...prev,
-                    churchHeader: { ...prev.churchHeader, address: v },
+                    churchHeader: { ...prev.churchHeader, denomination: v },
                   }))
                 }
               />
             </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="mb-1 block text-[11px] font-medium text-slate-600">
-                  TEL / FAX
-                </label>
-                <PlainInput
-                  value={churchHeader.contact}
-                  onChange={(v) =>
-                    onUpdateDoc((prev) => ({
-                      ...prev,
-                      churchHeader: { ...prev.churchHeader, contact: v },
-                    }))
-                  }
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-medium text-slate-600">
-                  Homepage
-                </label>
-                <PlainInput
-                  value={churchHeader.homepage}
-                  onChange={(v) =>
-                    onUpdateDoc((prev) => ({
-                      ...prev,
-                      churchHeader: { ...prev.churchHeader, homepage: v },
-                    }))
-                  }
-                />
-              </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                教会名
+              </label>
+              <PlainInput
+                value={churchHeader.churchName}
+                onChange={(v) =>
+                  onUpdateDoc((prev) => ({
+                    ...prev,
+                    churchHeader: { ...prev.churchHeader, churchName: v },
+                  }))
+                }
+              />
             </div>
           </div>
-        )}
-      </section>
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                創立表記
+              </label>
+              <PlainInput
+                value={churchHeader.founded}
+                onChange={(v) =>
+                  onUpdateDoc((prev) => ({
+                    ...prev,
+                    churchHeader: { ...prev.churchHeader, founded: v },
+                  }))
+                }
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                牧師
+              </label>
+              <PlainInput
+                value={churchHeader.pastors}
+                onChange={(v) =>
+                  onUpdateDoc((prev) => ({
+                    ...prev,
+                    churchHeader: { ...prev.churchHeader, pastors: v },
+                  }))
+                }
+              />
+            </div>
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-medium text-slate-600">
+              住所
+            </label>
+            <PlainInput
+              value={churchHeader.address}
+              onChange={(v) =>
+                onUpdateDoc((prev) => ({
+                  ...prev,
+                  churchHeader: { ...prev.churchHeader, address: v },
+                }))
+              }
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                TEL / FAX
+              </label>
+              <PlainInput
+                value={churchHeader.contact}
+                onChange={(v) =>
+                  onUpdateDoc((prev) => ({
+                    ...prev,
+                    churchHeader: { ...prev.churchHeader, contact: v },
+                  }))
+                }
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                Homepage
+              </label>
+              <PlainInput
+                value={churchHeader.homepage}
+                onChange={(v) =>
+                  onUpdateDoc((prev) => ({
+                    ...prev,
+                    churchHeader: { ...prev.churchHeader, homepage: v },
+                  }))
+                }
+              />
+            </div>
+          </div>
+        </div>
+      </EditorSection>
 
-      {/* 下部注記（折りたたみ） */}
-      <section
-        id="editor-section-p1-note"
-        data-editor-section="p1-note"
+      {/* 下部注記 */}
+      <EditorSection
+        sectionId="p1-note"
         className={`rounded-lg border border-slate-200 bg-white shadow-2xs ${highlightClass('p1-note')}`}
       >
-        <button
-          type="button"
-          onClick={() => setNoteOpen((v) => !v)}
-          className="flex w-full cursor-pointer items-center justify-between px-3.5 py-2.5 text-left text-xs font-bold text-slate-700 hover:bg-slate-50"
-        >
+        <h3 className="px-3.5 py-2.5 text-sm font-bold text-slate-800">
           <span className="flex items-center gap-1.5">
             <span>下部注記（起立案内）</span>
             {isBottomNoteOffsetModified && (
@@ -1571,50 +1793,43 @@ export function Page1Editor({
               />
             )}
           </span>
-          {noteOpen ? (
-            <ChevronDown className="h-4 w-4" />
-          ) : (
-            <ChevronRight className="h-4 w-4" />
-          )}
-        </button>
-        {noteOpen && (
-          <div className="space-y-2.5 border-t border-slate-200 p-3.5">
-            <PlainTextarea
-              rows={2}
-              value={page1.bottomNote}
-              onChange={(v) => updatePage1('bottomNote', v)}
-            />
-            <div className="space-y-1.5 rounded-md border border-slate-200 bg-slate-50/70 p-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-slate-700">
-                  表示位置の微調整
-                </span>
-                <button
-                  type="button"
-                  disabled={!isBottomNoteOffsetModified}
-                  onClick={() =>
-                    updatePage1('bottomNoteOffsetY', DEFAULT_BOTTOM_NOTE_OFFSET_Y)
-                  }
-                  className="inline-flex cursor-pointer items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <RotateCcw className="h-2.5 w-2.5" />
-                  既定値に戻す
-                </button>
-              </div>
-              <HeaderSliderRow
-                label="Y軸(上下)"
-                ariaLabel="下部注記のY軸位置"
-                value={bottomNoteOffsetY}
-                min={BOTTOM_NOTE_OFFSET_Y_BOUNDS.min}
-                max={BOTTOM_NOTE_OFFSET_Y_BOUNDS.max}
-                step={BOTTOM_NOTE_OFFSET_Y_BOUNDS.step}
-                displayValue={`${bottomNoteOffsetY > 0 ? '+' : ''}${bottomNoteOffsetY.toFixed(1)}mm`}
-                onChange={(v) => updatePage1('bottomNoteOffsetY', v)}
-              />
+        </h3>
+        <div className="space-y-2.5 border-t border-slate-200 p-3.5">
+          <PlainTextarea
+            rows={2}
+            value={page1.bottomNote}
+            onChange={(v) => updatePage1('bottomNote', v)}
+          />
+          <div className="space-y-1.5 rounded-md border border-slate-200 bg-slate-50/70 p-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-slate-700">
+                表示位置の微調整
+              </span>
+              <button
+                type="button"
+                disabled={!isBottomNoteOffsetModified}
+                onClick={() =>
+                  updatePage1('bottomNoteOffsetY', DEFAULT_BOTTOM_NOTE_OFFSET_Y)
+                }
+                className="inline-flex cursor-pointer items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <RotateCcw className="h-2.5 w-2.5" />
+                既定値に戻す
+              </button>
             </div>
+            <HeaderSliderRow
+              label="Y軸(上下)"
+              ariaLabel="下部注記のY軸位置"
+              value={bottomNoteOffsetY}
+              min={BOTTOM_NOTE_OFFSET_Y_BOUNDS.min}
+              max={BOTTOM_NOTE_OFFSET_Y_BOUNDS.max}
+              step={BOTTOM_NOTE_OFFSET_Y_BOUNDS.step}
+              displayValue={`${bottomNoteOffsetY > 0 ? '+' : ''}${bottomNoteOffsetY.toFixed(1)}mm`}
+              onChange={(v) => updatePage1('bottomNoteOffsetY', v)}
+            />
           </div>
-        )}
-      </section>
-    </div>
+        </div>
+      </EditorSection>
+    </EditorMenu>
   )
 }

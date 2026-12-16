@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { Plus, Trash2 } from 'lucide-react'
 import type {
   BulletinDocument,
   CustomDefaultsStore,
@@ -27,8 +27,10 @@ import {
   CollapsibleTuningDrawer,
   ServiceTitleStyleEditor,
 } from './CardTuningPanel'
+import { EditorMenu, EditorSection } from './EditorMenu'
 
 interface Page4EditorProps {
+  children?: React.ReactNode
   doc: BulletinDocument
   customDefaults?: CustomDefaultsStore
   onUpdateDoc: (updater: (prev: BulletinDocument) => BulletinDocument) => void
@@ -47,6 +49,7 @@ interface Page4EditorProps {
 }
 
 export function Page4Editor({
+  children,
   doc,
   customDefaults,
   onUpdateDoc,
@@ -56,19 +59,10 @@ export function Page4Editor({
   highlightedSection,
   expandRequest,
 }: Page4EditorProps) {
-  const [guidanceOpen, setGuidanceOpen] = useState(false)
-  const [regularOpen, setRegularOpen] = useState(false)
-
   const [nextWeekTuningOpen, setNextWeekTuningOpen] = useState(false)
   const [memoTuningOpen, setMemoTuningOpen] = useState(false)
   const [guidanceTuningOpen, setGuidanceTuningOpen] = useState(false)
   const [regularTuningOpen, setRegularTuningOpen] = useState(false)
-
-  useEffect(() => {
-    if (!expandRequest) return
-    if (expandRequest.sectionId === 'p4-worship-guide') setGuidanceOpen(true)
-    if (expandRequest.sectionId === 'p4-regular-meetings') setRegularOpen(true)
-  }, [expandRequest])
 
   const { page4 } = doc
   const density = doc.density.page4
@@ -118,11 +112,40 @@ export function Page4Editor({
     highlightedSection === id ? 'editor-section-highlight' : ''
 
   return (
-    <div className="space-y-4">
+    <EditorMenu
+      initial="p4-next-week"
+      expandRequest={expandRequest}
+      pageControls={children}
+      items={[
+        {
+          id: 'p4-next-week',
+          title: '次週礼拝予告',
+          help: '次週の聖書・説教題・讃美歌',
+          summary: page4.nextWeek.dateLabel,
+        },
+        {
+          id: 'p4-sermon-memo',
+          title: '説教メモ・プロフィール',
+          help: '説教の要旨・説教者の紹介文',
+          summary: page4.showSermonMemo === false ? '非表示' : '表示',
+        },
+        {
+          id: 'p4-worship-guide',
+          title: '礼拝・信仰案内',
+          help: '礼拝の心得・信仰生活の案内',
+          summary: '固定案内文',
+        },
+        {
+          id: 'p4-regular-meetings',
+          title: '定例集会',
+          help: '集会名・曜日・開始時刻',
+          summary: `${page4.regularMeetings.length}件`,
+        },
+      ]}
+    >
       {/* 次週礼拝予告 */}
-      <section
-        id="editor-section-p4-next-week"
-        data-editor-section="p4-next-week"
+      <EditorSection
+        sectionId="p4-next-week"
         className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${highlightClass('p4-next-week')}`}
       >
         <div className="mb-3 flex items-center justify-between gap-2">
@@ -349,12 +372,11 @@ export function Page4Editor({
             />
           </div>
         </div>
-      </section>
+      </EditorSection>
 
       {/* 説教メモ / 説教者プロフィール */}
-      <section
-        id="editor-section-p4-sermon-memo"
-        data-editor-section="p4-sermon-memo"
+      <EditorSection
+        sectionId="p4-sermon-memo"
         className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${highlightClass('p4-sermon-memo')}`}
       >
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -506,27 +528,20 @@ export function Page4Editor({
             />
           </div>
         </div>
-      </section>
+      </EditorSection>
 
-      {/* 礼拝のために・信仰生活のために（折りたたみ） */}
-      <section
-        id="editor-section-p4-worship-guide"
-        data-editor-section="p4-worship-guide"
+      {/* 礼拝のために・信仰生活のために */}
+      <EditorSection
+        sectionId="p4-worship-guide"
         className={`rounded-lg border border-slate-200 bg-white shadow-2xs ${highlightClass('p4-worship-guide')}`}
       >
         <div className="flex items-center justify-between gap-2 px-3.5 py-2">
-          <button
-            type="button"
-            onClick={() => setGuidanceOpen((v) => !v)}
-            className="flex flex-1 cursor-pointer items-center gap-1.5 py-0.5 text-left text-xs font-bold text-slate-700 hover:text-indigo-700"
-          >
-            {guidanceOpen ? (
-              <ChevronDown className="h-4 w-4 shrink-0" />
-            ) : (
-              <ChevronRight className="h-4 w-4 shrink-0" />
-            )}
-            <span>【礼拝のために】・【信仰生活のために】（固定案内文）</span>
-          </button>
+          <div>
+            <h3 className="text-sm font-bold text-slate-800">礼拝・信仰案内</h3>
+            <p className="text-[11px] text-slate-500">
+              【礼拝のために】・【信仰生活のために】（固定案内文）
+            </p>
+          </div>
           <CardTuningToggleButton
             open={guidanceTuningOpen}
             onToggle={() => setGuidanceTuningOpen((v) => !v)}
@@ -560,108 +575,93 @@ export function Page4Editor({
             </CollapsibleTuningDrawer>
           </div>
         )}
-        {guidanceOpen && (
-          <div className="space-y-3 border-t border-slate-200 p-3.5">
-            <div>
-              <div className="mb-1.5 flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-700">
-                  【礼拝のために】
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onUpdateDoc((prev) => ({
-                      ...prev,
-                      page4: {
-                        ...prev.page4,
-                        forWorship: [...prev.page4.forWorship, ''],
-                      },
-                    }))
-                  }
-                  className="inline-flex cursor-pointer items-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700"
-                >
-                  <Plus className="h-3 w-3" />
-                  段落追加
-                </button>
-              </div>
-              <div className="space-y-2">
-                {page4.forWorship.map((line, i) => (
-                  <div key={i} className="flex items-start gap-1.5">
-                    <PlainTextarea
-                      rows={2}
-                      value={line}
-                      onChange={(v) =>
-                        onUpdateDoc((prev) => ({
-                          ...prev,
-                          page4: {
-                            ...prev.page4,
-                            forWorship: prev.page4.forWorship.map((item, idx) =>
-                              idx === i ? v : item,
-                            ),
-                          },
-                        }))
-                      }
-                    />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateDoc((prev) => ({
-                          ...prev,
-                          page4: {
-                            ...prev.page4,
-                            forWorship: prev.page4.forWorship.filter(
-                              (_, idx) => idx !== i,
-                            ),
-                          },
-                        }))
-                      }
-                      className="mt-1 cursor-pointer rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">
-                【信仰生活のために】
-              </label>
-              <PlainTextarea
-                rows={3}
-                value={page4.forFaithLife}
-                onChange={(v) =>
+        <div className="space-y-3 border-t border-slate-200 p-3.5">
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-700">
+                【礼拝のために】
+              </span>
+              <button
+                type="button"
+                onClick={() =>
                   onUpdateDoc((prev) => ({
                     ...prev,
-                    page4: { ...prev.page4, forFaithLife: v },
+                    page4: {
+                      ...prev.page4,
+                      forWorship: [...prev.page4.forWorship, ''],
+                    },
                   }))
                 }
-              />
+                className="inline-flex cursor-pointer items-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700"
+              >
+                <Plus className="h-3 w-3" />
+                段落追加
+              </button>
+            </div>
+            <div className="space-y-2">
+              {page4.forWorship.map((line, i) => (
+                <div key={i} className="flex items-start gap-1.5">
+                  <PlainTextarea
+                    rows={2}
+                    value={line}
+                    onChange={(v) =>
+                      onUpdateDoc((prev) => ({
+                        ...prev,
+                        page4: {
+                          ...prev.page4,
+                          forWorship: prev.page4.forWorship.map((item, idx) =>
+                            idx === i ? v : item,
+                          ),
+                        },
+                      }))
+                    }
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateDoc((prev) => ({
+                        ...prev,
+                        page4: {
+                          ...prev.page4,
+                          forWorship: prev.page4.forWorship.filter(
+                            (_, idx) => idx !== i,
+                          ),
+                        },
+                      }))
+                    }
+                    className="mt-1 cursor-pointer rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
             </div>
           </div>
-        )}
-      </section>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700">
+              【信仰生活のために】
+            </label>
+            <PlainTextarea
+              rows={3}
+              value={page4.forFaithLife}
+              onChange={(v) =>
+                onUpdateDoc((prev) => ({
+                  ...prev,
+                  page4: { ...prev.page4, forFaithLife: v },
+                }))
+              }
+            />
+          </div>
+        </div>
+      </EditorSection>
 
-      {/* 定例集会（折りたたみ） */}
-      <section
-        id="editor-section-p4-regular-meetings"
-        data-editor-section="p4-regular-meetings"
+      {/* 定例集会 */}
+      <EditorSection
+        sectionId="p4-regular-meetings"
         className={`rounded-lg border border-slate-200 bg-white shadow-2xs ${highlightClass('p4-regular-meetings')}`}
       >
         <div className="flex items-center justify-between gap-2 px-3.5 py-2">
-          <button
-            type="button"
-            onClick={() => setRegularOpen((v) => !v)}
-            className="flex flex-1 cursor-pointer items-center gap-1.5 py-0.5 text-left text-xs font-bold text-slate-700 hover:text-indigo-700"
-          >
-            {regularOpen ? (
-              <ChevronDown className="h-4 w-4 shrink-0" />
-            ) : (
-              <ChevronRight className="h-4 w-4 shrink-0" />
-            )}
-            <span>定例集会ボックス（下部固定枠）</span>
-          </button>
+          <h3 className="text-sm font-bold text-slate-800">定例集会ボックス（下部固定枠）</h3>
           <CardTuningToggleButton
             open={regularTuningOpen}
             onToggle={() => setRegularTuningOpen((v) => !v)}
@@ -695,104 +695,100 @@ export function Page4Editor({
             </CollapsibleTuningDrawer>
           </div>
         )}
-        {regularOpen && (
-          <div className="space-y-3 border-t border-slate-200 p-3.5">
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <span className="mb-1 block text-[11px] font-medium text-slate-600">
-                  配置位置
-                </span>
-                <div className="inline-flex w-full rounded-md border border-slate-200 bg-slate-50 p-0.5 text-[11px]">
-                  {(
-                    [
-                      { key: 'bottom', label: '下部（現行準拠）' },
-                      { key: 'top', label: '上部' },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.key}
-                      type="button"
-                      onClick={() =>
-                        onUpdateDoc((prev) => ({
-                          ...prev,
-                          page4: {
-                            ...prev.page4,
-                            regularMeetingsPosition: opt.key,
-                          },
-                        }))
-                      }
-                      className={`flex-1 cursor-pointer rounded px-2 py-1 font-semibold transition ${
-                        (page4.regularMeetingsPosition ?? 'bottom') === opt.key
-                          ? 'bg-indigo-600 text-white'
-                          : 'text-slate-600 hover:bg-slate-200'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <span className="mb-1 block text-[11px] font-medium text-slate-600">
-                  ラベル表記
-                </span>
-                <div className="inline-flex w-full rounded-md border border-slate-200 bg-slate-50 p-0.5 text-[11px]">
-                  {(
-                    [
-                      { key: 'stacked', label: '2段（現行準拠）' },
-                      { key: 'vertical', label: '縦書き' },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.key}
-                      type="button"
-                      onClick={() =>
-                        onUpdateDoc((prev) => ({
-                          ...prev,
-                          page4: {
-                            ...prev.page4,
-                            regularMeetingsLabelStyle: opt.key,
-                          },
-                        }))
-                      }
-                      className={`flex-1 cursor-pointer rounded px-2 py-1 font-semibold transition ${
-                        (page4.regularMeetingsLabelStyle ?? 'stacked') === opt.key
-                          ? 'bg-indigo-600 text-white'
-                          : 'text-slate-600 hover:bg-slate-200'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
+        <div className="space-y-3 border-t border-slate-200 p-3.5">
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <span className="mb-1 block text-[11px] font-medium text-slate-600">
+                配置位置
+              </span>
+              <div className="inline-flex w-full rounded-md border border-slate-200 bg-slate-50 p-0.5 text-[11px]">
+                {(
+                  [
+                    { key: 'bottom', label: '下部（現行準拠）' },
+                    { key: 'top', label: '上部' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() =>
+                      onUpdateDoc((prev) => ({
+                        ...prev,
+                        page4: {
+                          ...prev.page4,
+                          regularMeetingsPosition: opt.key,
+                        },
+                      }))
+                    }
+                    className={`flex-1 cursor-pointer rounded px-2 py-1 font-semibold transition ${
+                      (page4.regularMeetingsPosition ?? 'bottom') === opt.key
+                        ? 'bg-indigo-600 text-white'
+                        : 'text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
               </div>
             </div>
-
-            <div className="space-y-2">
-              {page4.regularMeetings.map((rm) => (
-                <div
-                  key={rm.id}
-                  className="grid grid-cols-[1fr_6rem_5rem] gap-2"
-                >
-                  <PlainInput
-                    value={rm.name}
-                    onChange={(v) => updateRegularMeeting(rm.id, { name: v })}
-                  />
-                  <PlainInput
-                    value={rm.day}
-                    onChange={(v) => updateRegularMeeting(rm.id, { day: v })}
-                  />
-                  <PlainInput
-                    value={rm.time}
-                    onChange={(v) => updateRegularMeeting(rm.id, { time: v })}
-                  />
-                </div>
-              ))}
+            <div>
+              <span className="mb-1 block text-[11px] font-medium text-slate-600">
+                ラベル表記
+              </span>
+              <div className="inline-flex w-full rounded-md border border-slate-200 bg-slate-50 p-0.5 text-[11px]">
+                {(
+                  [
+                    { key: 'stacked', label: '2段（現行準拠）' },
+                    { key: 'vertical', label: '縦書き' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() =>
+                      onUpdateDoc((prev) => ({
+                        ...prev,
+                        page4: {
+                          ...prev.page4,
+                          regularMeetingsLabelStyle: opt.key,
+                        },
+                      }))
+                    }
+                    className={`flex-1 cursor-pointer rounded px-2 py-1 font-semibold transition ${
+                      (page4.regularMeetingsLabelStyle ?? 'stacked') === opt.key
+                        ? 'bg-indigo-600 text-white'
+                        : 'text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
-        )}
-      </section>
-    </div>
+          <div className="space-y-2">
+            {page4.regularMeetings.map((rm) => (
+              <div
+                key={rm.id}
+                className="grid grid-cols-[1fr_6rem_5rem] gap-2"
+              >
+                <PlainInput
+                  value={rm.name}
+                  onChange={(v) => updateRegularMeeting(rm.id, { name: v })}
+                />
+                <PlainInput
+                  value={rm.day}
+                  onChange={(v) => updateRegularMeeting(rm.id, { day: v })}
+                />
+                <PlainInput
+                  value={rm.time}
+                  onChange={(v) => updateRegularMeeting(rm.id, { time: v })}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      </EditorSection>
+    </EditorMenu>
   )
 }

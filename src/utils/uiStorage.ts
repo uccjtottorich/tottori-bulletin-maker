@@ -7,10 +7,13 @@ export const UI_P1_ADJUST_DEFAULTS_KEY = `${UI_STORAGE_PREFIX}p1-adjust-defaults
 export const UI_PREVIEW_MODE_KEY = `${UI_STORAGE_PREFIX}preview-mode:v1`
 export const UI_PREVIEW_ZOOM_KEY = `${UI_STORAGE_PREFIX}preview-zoom:v1`
 export const UI_SHARED_PC_MODE_KEY = `${UI_STORAGE_PREFIX}shared-pc-mode:v1`
+export const UI_EDITOR_VIEW_MODE_KEY = `${UI_STORAGE_PREFIX}editor-view-mode:v1`
 
 // Legacy UI-only keys (contain no personal data; auto-migrated and cleaned up)
 export const LEGACY_CUSTOM_DEFAULTS_KEY = 'tottori_bulletin_custom_defaults'
 export const LEGACY_PREVIEW_MODE_KEY = 'church-bulletin-maker:previewMode:v1'
+
+export type EditorViewMode = 'focus' | 'all'
 
 const ALLOWED_PREVIEW_MODES = new Set<PreviewMode>([
   'single',
@@ -106,6 +109,25 @@ export function saveSharedPcMode(enabled: boolean): void {
   if (typeof localStorage === 'undefined') return
   try {
     localStorage.setItem(UI_SHARED_PC_MODE_KEY, enabled ? 'true' : 'false')
+  } catch {
+    // Ignore storage write failures
+  }
+}
+
+export function loadEditorViewMode(): EditorViewMode {
+  if (typeof localStorage === 'undefined') return 'focus'
+  try {
+    const raw = localStorage.getItem(UI_EDITOR_VIEW_MODE_KEY)
+    return raw === 'all' ? 'all' : 'focus'
+  } catch {
+    return 'focus'
+  }
+}
+
+export function saveEditorViewMode(mode: EditorViewMode): void {
+  if (typeof localStorage === 'undefined') return
+  try {
+    localStorage.setItem(UI_EDITOR_VIEW_MODE_KEY, mode)
   } catch {
     // Ignore storage write failures
   }

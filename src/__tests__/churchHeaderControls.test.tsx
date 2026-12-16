@@ -283,6 +283,7 @@ describe('1面 教会ヘッダー独立制御・イラスト差し替え・繰�
     const editor = within(view.getByTestId('p1-editor'))
     const preview = within(view.getByTestId('p1-preview'))
 
+    fireEvent.click(editor.getByRole('button', { name: /教会ヘッダー設定/ }))
     fireEvent.click(
       editor.getByTitle(
         '教会ヘッダーの文字サイズ・行間・サイズ・位置を微調整',
@@ -547,6 +548,7 @@ describe('1面 教会ヘッダー独立制御・イラスト差し替え・繰�
     }
 
     const view1 = render(<App />)
+    fireEvent.click(view1.getByRole('button', { name: /教会ヘッダー設定/ }))
     fireEvent.click(
       view1.getByTitle('教会ヘッダーの文字サイズ・行間・サイズ・位置を微調整'),
     )
@@ -608,6 +610,7 @@ describe('1面 教会ヘッダー独立制御・イラスト差し替え・繰�
     sessionStorage.clear()
 
     const view2 = render(<App />)
+    fireEvent.click(view2.getByRole('button', { name: /教会ヘッダー設定/ }))
     fireEvent.click(
       view2.getByTitle('教会ヘッダーの文字サイズ・行間・サイズ・位置を微調整'),
     )
@@ -708,6 +711,7 @@ describe('1面 教会ヘッダー独立制御・イラスト差し替え・繰�
     await waitFor(() => {
       expect(view.getByDisplayValue('77')).toBeTruthy()
     })
+    fireEvent.click(view.getByRole('button', { name: /教会ヘッダー設定/ }))
     fireEvent.click(
       view.getByTitle('教会ヘッダーの文字サイズ・行間・サイズ・位置を微調整'),
     )
@@ -734,6 +738,7 @@ describe('1面 教会ヘッダー独立制御・イラスト差し替え・繰�
     const view1 = render(<HeaderHarness />)
     const editor1 = within(view1.getByTestId('p1-editor'))
     const preview1 = within(view1.getByTestId('p1-preview'))
+    fireEvent.click(editor1.getByRole('button', { name: /教会ヘッダー設定/ }))
     fireEvent.click(
       editor1.getByTitle('教会ヘッダーの文字サイズ・行間・サイズ・位置を微調整'),
     )
@@ -773,6 +778,7 @@ describe('1面 教会ヘッダー独立制御・イラスト差し替え・繰�
     const editor2 = within(view2.getByTestId('p1-editor'))
     const preview2 = within(view2.getByTestId('p1-preview'))
     const printEl2 = view2.getByTestId('print-sheets')
+    fireEvent.click(editor2.getByRole('button', { name: /教会ヘッダー設定/ }))
     const gearBtn2 = editor2.getByTitle(
       '教会ヘッダーの文字サイズ・行間・サイズ・位置を微調整',
     )

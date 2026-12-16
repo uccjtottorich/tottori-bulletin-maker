@@ -33,8 +33,10 @@ import {
   CollapsibleTuningDrawer,
   LongLabelStyleEditor,
 } from './CardTuningPanel'
+import { EditorMenu, EditorSection } from './EditorMenu'
 
 interface Page3EditorProps {
+  children?: React.ReactNode
   doc: BulletinDocument
   customDefaults?: CustomDefaultsStore
   onUpdateDoc: (updater: (prev: BulletinDocument) => BulletinDocument) => void
@@ -47,9 +49,11 @@ interface Page3EditorProps {
   onSaveOfferingLongLabelDefault?: (style: LongLabelStyle) => void
   onJumpToPage2Notices: () => void
   highlightedSection?: EditorSectionId | null
+  expandRequest?: { sectionId: EditorSectionId; seq: number } | null
 }
 
 export function Page3Editor({
+  children,
   doc,
   customDefaults,
   onUpdateDoc,
@@ -58,6 +62,7 @@ export function Page3Editor({
   onSaveOfferingLongLabelDefault,
   onJumpToPage2Notices,
   highlightedSection,
+  expandRequest,
 }: Page3EditorProps) {
   const [noticesTuningOpen, setNoticesTuningOpen] = useState(false)
   const [anniversariesTuningOpen, setAnniversariesTuningOpen] = useState(false)
@@ -163,16 +168,45 @@ export function Page3Editor({
     highlightedSection === id ? 'editor-section-highlight' : ''
 
   return (
-    <div className="space-y-4">
+    <EditorMenu
+      initial="p3-anniversaries"
+      expandRequest={expandRequest}
+      pageControls={children}
+      items={[
+        {
+          id: 'p3-anniversaries',
+          title: '今週の記念日',
+          help: '誕生・受洗・就眠の日付と氏名',
+          summary: `${page3.anniversariesPage ?? 3}面`,
+        },
+        {
+          id: 'p3-offerings',
+          title: '献金報告',
+          help: '礼拝献金・月定献金・特別献金',
+          summary: `${page3.offeringsPage ?? 3}面`,
+        },
+        {
+          id: 'p3-meeting-reports',
+          title: '集会報告',
+          help: '集会名・開催日・出席人数',
+          summary: `${page3.meetingReports.length}件・${page3.meetingReportsPage ?? 3}面`,
+        },
+        {
+          id: 'p3-notices',
+          title: 'お知らせ（後半）',
+          help: '案内の本文・2面への移動',
+          summary: `${page3Notices.length}件`,
+        },
+      ]}
+    >
       {/* 3面配置のお知らせサマリ＋クイック編集 */}
-      <section
-        id="editor-section-p3-notices"
-        data-editor-section="p3-notices"
+      <EditorSection
+        sectionId="p3-notices"
         className={`rounded-lg border border-amber-200 bg-amber-50/40 p-3.5 shadow-2xs ${highlightClass('p3-notices')}`}
       >
         <div className="mb-2 flex items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-slate-800">
-            【お知らせ（後半・3面配置）】({page3Notices.length}件)
+            【お知らせ（後半）】<span className="text-xs font-medium">3面配置（{page3Notices.length}件）</span>
           </h3>
           <div className="flex items-center gap-1.5">
             <button
@@ -264,12 +298,11 @@ export function Page3Editor({
             ))}
           </div>
         )}
-      </section>
+      </EditorSection>
 
       {/* 今週の記念日 */}
-      <section
-        id="editor-section-p3-anniversaries"
-        data-editor-section="p3-anniversaries"
+      <EditorSection
+        sectionId="p3-anniversaries"
         className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${highlightClass('p3-anniversaries')}`}
       >
         <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
@@ -370,12 +403,11 @@ export function Page3Editor({
             onChange={(next) => updateAnniversaries('memorial', next)}
           />
         </div>
-      </section>
+      </EditorSection>
 
       {/* 献金報告 */}
-      <section
-        id="editor-section-p3-offerings"
-        data-editor-section="p3-offerings"
+      <EditorSection
+        sectionId="p3-offerings"
         className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${highlightClass('p3-offerings')}`}
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -655,12 +687,11 @@ export function Page3Editor({
             )}
           </div>
         </div>
-      </section>
+      </EditorSection>
 
       {/* 集会報告 */}
-      <section
-        id="editor-section-p3-meeting-reports"
-        data-editor-section="p3-meeting-reports"
+      <EditorSection
+        sectionId="p3-meeting-reports"
         className={`rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs ${highlightClass('p3-meeting-reports')}`}
       >
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -880,8 +911,8 @@ export function Page3Editor({
             )
           })}
         </div>
-      </section>
-    </div>
+      </EditorSection>
+    </EditorMenu>
   )
 }
 
