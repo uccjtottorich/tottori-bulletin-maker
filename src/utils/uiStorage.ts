@@ -3,6 +3,7 @@ import type { PreviewMode } from '../types/bulletin'
 export const UI_STORAGE_PREFIX = 'tottori-bulletin-ui:'
 
 export const UI_CUSTOM_DEFAULTS_KEY = `${UI_STORAGE_PREFIX}custom-defaults:v1`
+export const UI_P1_ADJUST_DEFAULTS_KEY = `${UI_STORAGE_PREFIX}p1-adjust-defaults:v1`
 export const UI_PREVIEW_MODE_KEY = `${UI_STORAGE_PREFIX}preview-mode:v1`
 export const UI_PREVIEW_ZOOM_KEY = `${UI_STORAGE_PREFIX}preview-zoom:v1`
 export const UI_SHARED_PC_MODE_KEY = `${UI_STORAGE_PREFIX}shared-pc-mode:v1`

@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import {
   ArrowDown,
   ArrowUp,
+  Check,
   ChevronDown,
   ChevronRight,
   Image as ImageIcon,
   Plus,
   RotateCcw,
+  Save,
   X,
 } from 'lucide-react'
 import type {
@@ -34,12 +36,16 @@ import {
   normalizeBottomNoteOffsetY,
 } from '../../utils/autoFit'
 import {
+  cloneChurchHeaderLayout,
   cloneDefaultChurchHeaderLayout,
+  getEffectiveChurchHeaderLayoutDefault,
   HEADER_LAYOUT_BOUNDS,
   isChurchHeaderLayoutModified,
+  loadSavedChurchHeaderLayoutDefault,
   normalizeChurchHeaderLayout,
   normalizeCustomIllustrationDataUrl,
   resizeIllustrationFileToDataUrl,
+  saveChurchHeaderLayoutDefault,
 } from '../../utils/churchHeaderLayout'
 import {
   getEffectiveLeaderLineDefault,
@@ -94,6 +100,8 @@ interface Page1EditorProps {
   ) => void
   onSaveLeaderLineDefault?: (style: LeaderLineStyle) => void
   onSaveLongLabelDefault?: (rowKey: string, style: LongLabelStyle) => void
+  savedChurchHeaderLayoutDefault?: ChurchHeaderLayout | null
+  onSaveChurchHeaderLayoutDefault?: (layout: ChurchHeaderLayout) => void
   highlightedSection?: EditorSectionId | null
   expandRequest?: { sectionId: EditorSectionId; seq: number } | null
 }
@@ -148,6 +156,8 @@ export function Page1Editor({
   onSaveServiceTitleStyleDefault,
   onSaveLeaderLineDefault,
   onSaveLongLabelDefault,
+  savedChurchHeaderLayoutDefault,
+  onSaveChurchHeaderLayoutDefault,
   highlightedSection,
   expandRequest,
 }: Page1EditorProps) {
@@ -170,6 +180,21 @@ export function Page1Editor({
     null,
   )
   const illustrationFileInputRef = useRef<HTMLInputElement>(null)
+  const [localSavedHeaderDefault, setLocalSavedHeaderDefault] =
+    useState<ChurchHeaderLayout | null>(() =>
+      loadSavedChurchHeaderLayoutDefault(),
+    )
+  const [headerDefaultSavedFeedback, setHeaderDefaultSavedFeedback] =
+    useState(false)
+  const headerDefaultFeedbackTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (headerDefaultFeedbackTimerRef.current !== null) {
+        window.clearTimeout(headerDefaultFeedbackTimerRef.current)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     setIssueText(String(doc.issueNumber))
@@ -185,8 +210,24 @@ export function Page1Editor({
   const density = doc.density.page1
   const orderItems = getEffectiveOrderItems(page1)
   const hasCommunion = hasCommunionOrderItem(page1)
-  const headerLayout = normalizeChurchHeaderLayout(churchHeader.layout)
-  const isHeaderLayoutModified = isChurchHeaderLayoutModified(headerLayout)
+  const resolvedSavedHeaderDefault =
+    savedChurchHeaderLayoutDefault !== undefined
+      ? savedChurchHeaderLayoutDefault
+      : localSavedHeaderDefault
+  const hasSavedHeaderDefault = Boolean(resolvedSavedHeaderDefault)
+  const effectiveHeaderLayoutDefault = getEffectiveChurchHeaderLayoutDefault(
+    resolvedSavedHeaderDefault,
+  )
+  const headerLayout = normalizeChurchHeaderLayout(
+    churchHeader.layout,
+    effectiveHeaderLayoutDefault,
+  )
+  const isHeaderLayoutModifiedFromFactory =
+    isChurchHeaderLayoutModified(headerLayout)
+  const isHeaderLayoutModifiedFromDefault = isChurchHeaderLayoutModified(
+    headerLayout,
+    effectiveHeaderLayoutDefault,
+  )
   const bottomNoteOffsetY = normalizeBottomNoteOffsetY(page1.bottomNoteOffsetY)
   const isBottomNoteOffsetModified =
     Math.abs(bottomNoteOffsetY - DEFAULT_BOTTOM_NOTE_OFFSET_Y) > 1e-6
@@ -199,7 +240,10 @@ export function Page1Editor({
     patch: Partial<ChurchHeaderLayout[K]>,
   ) => {
     onUpdateDoc((prev) => {
-      const current = normalizeChurchHeaderLayout(prev.churchHeader.layout)
+      const current = normalizeChurchHeaderLayout(
+        prev.churchHeader.layout,
+        effectiveHeaderLayoutDefault,
+      )
       return {
         ...prev,
         churchHeader: {
@@ -214,6 +258,39 @@ export function Page1Editor({
         },
       }
     })
+  }
+
+  const handleSaveHeaderLayoutAsDefault = () => {
+    if (onSaveChurchHeaderLayoutDefault) {
+      onSaveChurchHeaderLayoutDefault(headerLayout)
+    } else {
+      setLocalSavedHeaderDefault(saveChurchHeaderLayoutDefault(headerLayout))
+    }
+    setHeaderDefaultSavedFeedback(true)
+    if (headerDefaultFeedbackTimerRef.current !== null) {
+      window.clearTimeout(headerDefaultFeedbackTimerRef.current)
+    }
+    headerDefaultFeedbackTimerRef.current = window.setTimeout(() => {
+      setHeaderDefaultSavedFeedback(false)
+      headerDefaultFeedbackTimerRef.current = null
+    }, 1500)
+  }
+
+  const handleResetHeaderLayoutToSavedDefault = () => {
+    const latestSaved = loadSavedChurchHeaderLayoutDefault()
+    if (savedChurchHeaderLayoutDefault === undefined) {
+      setLocalSavedHeaderDefault(latestSaved)
+    }
+    const targetLayout = latestSaved
+      ? cloneChurchHeaderLayout(latestSaved)
+      : getEffectiveChurchHeaderLayoutDefault(resolvedSavedHeaderDefault)
+    onUpdateDoc((prev) => ({
+      ...prev,
+      churchHeader: {
+        ...prev.churchHeader,
+        layout: cloneChurchHeaderLayout(targetLayout),
+      },
+    }))
   }
 
   const handleIllustrationUpload = async (
@@ -1046,7 +1123,7 @@ export function Page1Editor({
                 'header',
                 density,
                 customDefaults,
-              ) || isHeaderLayoutModified
+              ) || isHeaderLayoutModifiedFromDefault
             }
             label="教会ヘッダーの文字サイズ・行間・サイズ・位置を微調整"
             compact
@@ -1072,12 +1149,20 @@ export function Page1Editor({
                 />
                 <div className="space-y-2.5 rounded-md border border-slate-200 bg-slate-50/70 p-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold text-slate-700">
-                      サイズ・位置の独立調整
-                    </span>
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span className="text-[11px] font-bold text-slate-700">
+                        サイズ・位置の独立調整
+                      </span>
+                      {hasSavedHeaderDefault && (
+                        <span className="shrink-0 rounded bg-indigo-100 px-1.5 py-0.5 text-[9.5px] font-semibold text-indigo-700">
+                          基準設定済
+                        </span>
+                      )}
+                    </div>
                     <button
                       type="button"
-                      disabled={!isHeaderLayoutModified}
+                      disabled={!isHeaderLayoutModifiedFromFactory}
+                      title="初期定義値（工場出荷時）に戻す"
                       onClick={() =>
                         onUpdateDoc((prev) => ({
                           ...prev,
@@ -1254,6 +1339,38 @@ export function Page1Editor({
                         updateHeaderLayout('infoBlock', { lineHeight: v })
                       }
                     />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-slate-200 pt-2">
+                    <button
+                      type="button"
+                      onClick={handleSaveHeaderLayoutAsDefault}
+                      className={`inline-flex cursor-pointer items-center gap-1 rounded border px-2 py-1 text-[10.5px] font-semibold transition ${
+                        headerDefaultSavedFeedback
+                          ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                          : 'border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100'
+                      }`}
+                    >
+                      {headerDefaultSavedFeedback ? (
+                        <>
+                          <Check className="h-3 w-3" />
+                          <span>保存しました</span>
+                        </>
+                      ) : (
+                        <>
+                          <Save className="h-3 w-3" />
+                          <span>現在の設定をデフォルトに保存</span>
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleResetHeaderLayoutToSavedDefault}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[10.5px] font-medium text-slate-600 transition hover:bg-slate-100"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      <span>デフォルト値に戻す</span>
+                    </button>
                   </div>
                 </div>
               </div>

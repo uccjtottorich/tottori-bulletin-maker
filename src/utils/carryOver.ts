@@ -26,6 +26,7 @@ import {
   normalizeTestament,
 } from './scripturePage'
 import {
+  getEffectiveChurchHeaderLayoutDefault,
   normalizeChurchHeaderLayout,
   normalizeCustomIllustrationDataUrl,
 } from './churchHeaderLayout'
@@ -375,7 +376,10 @@ export function carryOverToNextWeek(
       customIllustrationDataUrl: normalizeCustomIllustrationDataUrl(
         doc.churchHeader.customIllustrationDataUrl,
       ),
-      layout: normalizeChurchHeaderLayout(doc.churchHeader.layout),
+      layout: normalizeChurchHeaderLayout(
+        doc.churchHeader.layout,
+        getEffectiveChurchHeaderLayoutDefault(),
+      ),
     },
     density: nextDensity,
     page1: {

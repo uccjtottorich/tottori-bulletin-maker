@@ -10,7 +10,10 @@ import {
   DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM,
   DEFAULT_OFFERING_LONG_LABEL_SCALE_X,
 } from '../utils/autoFit'
-import { cloneDefaultChurchHeaderLayout } from '../utils/churchHeaderLayout'
+import {
+  cloneDefaultChurchHeaderLayout,
+  getEffectiveChurchHeaderLayoutDefault,
+} from '../utils/churchHeaderLayout'
 import {
   buildBaselineDensityForPage,
   getEffectiveLeaderLineDefault,
@@ -514,6 +517,10 @@ export function createSamplePreset(
 
   return {
     ...base,
+    churchHeader: {
+      ...base.churchHeader,
+      layout: getEffectiveChurchHeaderLayoutDefault(),
+    },
     density: {
       page1: buildBaselineDensityForPage('page1', store),
       page2: buildBaselineDensityForPage('page2', store),

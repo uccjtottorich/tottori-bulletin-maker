@@ -4,6 +4,9 @@ import type {
   HeaderIllustrationLayout,
   HeaderInfoBlockLayout,
 } from '../types/bulletin'
+import { UI_P1_ADJUST_DEFAULTS_KEY } from './uiStorage'
+
+export const P1_ADJUST_DEFAULTS_STORAGE_KEY = UI_P1_ADJUST_DEFAULTS_KEY
 
 export const HEADER_LAYOUT_BOUNDS = {
   illustration: {
@@ -29,14 +32,20 @@ export const DEFAULT_CHURCH_HEADER_LAYOUT: ChurchHeaderLayout = {
   infoBlock: { fontScale: 100, lineHeight: 1.19 },
 }
 
-export function cloneDefaultChurchHeaderLayout(): ChurchHeaderLayout {
+export function cloneChurchHeaderLayout(
+  layout: ChurchHeaderLayout,
+): ChurchHeaderLayout {
   return {
-    illustration: { ...DEFAULT_CHURCH_HEADER_LAYOUT.illustration },
-    bulletinTitle: { ...DEFAULT_CHURCH_HEADER_LAYOUT.bulletinTitle },
-    denomination: { ...DEFAULT_CHURCH_HEADER_LAYOUT.denomination },
-    churchName: { ...DEFAULT_CHURCH_HEADER_LAYOUT.churchName },
-    infoBlock: { ...DEFAULT_CHURCH_HEADER_LAYOUT.infoBlock },
+    illustration: { ...layout.illustration },
+    bulletinTitle: { ...layout.bulletinTitle },
+    denomination: { ...layout.denomination },
+    churchName: { ...layout.churchName },
+    infoBlock: { ...layout.infoBlock },
   }
+}
+
+export function cloneDefaultChurchHeaderLayout(): ChurchHeaderLayout {
+  return cloneChurchHeaderLayout(DEFAULT_CHURCH_HEADER_LAYOUT)
 }
 
 function clampFinite(
@@ -113,30 +122,29 @@ function normalizeInfoBlockLayout(
   }
 }
 
-export function normalizeChurchHeaderLayout(raw: unknown): ChurchHeaderLayout {
-  if (!raw || typeof raw !== 'object') return cloneDefaultChurchHeaderLayout()
+export function normalizeChurchHeaderLayout(
+  raw: unknown,
+  fallback: ChurchHeaderLayout = DEFAULT_CHURCH_HEADER_LAYOUT,
+): ChurchHeaderLayout {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return cloneChurchHeaderLayout(fallback)
+  }
   const rec = raw as Record<string, unknown>
   return {
     illustration: normalizeIllustrationLayout(
       rec.illustration,
-      DEFAULT_CHURCH_HEADER_LAYOUT.illustration,
+      fallback.illustration,
     ),
     bulletinTitle: normalizeElementLayout(
       rec.bulletinTitle,
-      DEFAULT_CHURCH_HEADER_LAYOUT.bulletinTitle,
+      fallback.bulletinTitle,
     ),
     denomination: normalizeElementLayout(
       rec.denomination,
-      DEFAULT_CHURCH_HEADER_LAYOUT.denomination,
+      fallback.denomination,
     ),
-    churchName: normalizeElementLayout(
-      rec.churchName,
-      DEFAULT_CHURCH_HEADER_LAYOUT.churchName,
-    ),
-    infoBlock: normalizeInfoBlockLayout(
-      rec.infoBlock,
-      DEFAULT_CHURCH_HEADER_LAYOUT.infoBlock,
-    ),
+    churchName: normalizeElementLayout(rec.churchName, fallback.churchName),
+    infoBlock: normalizeInfoBlockLayout(rec.infoBlock, fallback.infoBlock),
   }
 }
 
@@ -149,21 +157,100 @@ export function normalizeCustomIllustrationDataUrl(raw: unknown): string {
 
 export function isChurchHeaderLayoutModified(
   layout: ChurchHeaderLayout,
+  baseline: ChurchHeaderLayout = DEFAULT_CHURCH_HEADER_LAYOUT,
 ): boolean {
-  const d = DEFAULT_CHURCH_HEADER_LAYOUT
   return (
-    layout.illustration.scale !== d.illustration.scale ||
-    layout.illustration.offsetX !== d.illustration.offsetX ||
-    layout.illustration.offsetY !== d.illustration.offsetY ||
-    layout.bulletinTitle.scale !== d.bulletinTitle.scale ||
-    layout.bulletinTitle.offsetX !== d.bulletinTitle.offsetX ||
-    layout.denomination.scale !== d.denomination.scale ||
-    layout.denomination.offsetX !== d.denomination.offsetX ||
-    layout.churchName.scale !== d.churchName.scale ||
-    layout.churchName.offsetX !== d.churchName.offsetX ||
-    layout.infoBlock.fontScale !== d.infoBlock.fontScale ||
-    Math.abs(layout.infoBlock.lineHeight - d.infoBlock.lineHeight) > 1e-6
+    Math.abs(layout.illustration.scale - baseline.illustration.scale) > 1e-6 ||
+    Math.abs(layout.illustration.offsetX - baseline.illustration.offsetX) >
+      1e-6 ||
+    Math.abs(layout.illustration.offsetY - baseline.illustration.offsetY) >
+      1e-6 ||
+    Math.abs(layout.bulletinTitle.scale - baseline.bulletinTitle.scale) >
+      1e-6 ||
+    Math.abs(layout.bulletinTitle.offsetX - baseline.bulletinTitle.offsetX) >
+      1e-6 ||
+    Math.abs(layout.denomination.scale - baseline.denomination.scale) > 1e-6 ||
+    Math.abs(layout.denomination.offsetX - baseline.denomination.offsetX) >
+      1e-6 ||
+    Math.abs(layout.churchName.scale - baseline.churchName.scale) > 1e-6 ||
+    Math.abs(layout.churchName.offsetX - baseline.churchName.offsetX) >
+      1e-6 ||
+    Math.abs(layout.infoBlock.fontScale - baseline.infoBlock.fontScale) >
+      1e-6 ||
+    Math.abs(layout.infoBlock.lineHeight - baseline.infoBlock.lineHeight) > 1e-6
   )
+}
+
+const HEADER_LAYOUT_SECTIONS = [
+  'illustration',
+  'bulletinTitle',
+  'denomination',
+  'churchName',
+  'infoBlock',
+] as const
+
+export function loadSavedChurchHeaderLayoutDefault(): ChurchHeaderLayout | null {
+  if (typeof localStorage === 'undefined') return null
+  try {
+    const rawText = localStorage.getItem(P1_ADJUST_DEFAULTS_STORAGE_KEY)
+    if (!rawText) return null
+    const parsed = JSON.parse(rawText) as unknown
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return null
+    }
+    const rec = parsed as Record<string, unknown>
+    const hasKnownSection = HEADER_LAYOUT_SECTIONS.some((key) => {
+      const val = rec[key]
+      return Boolean(val && typeof val === 'object' && !Array.isArray(val))
+    })
+    if (!hasKnownSection) return null
+    return normalizeChurchHeaderLayout(parsed, DEFAULT_CHURCH_HEADER_LAYOUT)
+  } catch {
+    return null
+  }
+}
+
+export function saveChurchHeaderLayoutDefault(
+  layout: ChurchHeaderLayout,
+): ChurchHeaderLayout {
+  const normalized = normalizeChurchHeaderLayout(
+    layout,
+    DEFAULT_CHURCH_HEADER_LAYOUT,
+  )
+  if (typeof localStorage !== 'undefined') {
+    try {
+      localStorage.setItem(
+        P1_ADJUST_DEFAULTS_STORAGE_KEY,
+        JSON.stringify(normalized),
+      )
+    } catch {
+      // Ignore storage quota errors cleanly
+    }
+  }
+  return normalized
+}
+
+export function clearSavedChurchHeaderLayoutDefault(): void {
+  if (typeof localStorage === 'undefined') return
+  try {
+    localStorage.removeItem(P1_ADJUST_DEFAULTS_STORAGE_KEY)
+  } catch {
+    // Ignore storage removal errors cleanly
+  }
+}
+
+export function getEffectiveChurchHeaderLayoutDefault(
+  savedOverride?: ChurchHeaderLayout | null,
+): ChurchHeaderLayout {
+  if (savedOverride !== undefined) {
+    return savedOverride
+      ? cloneChurchHeaderLayout(savedOverride)
+      : cloneDefaultChurchHeaderLayout()
+  }
+  const saved = loadSavedChurchHeaderLayoutDefault()
+  return saved
+    ? cloneChurchHeaderLayout(saved)
+    : cloneDefaultChurchHeaderLayout()
 }
 
 function readFileAsDataUrl(file: File): Promise<string> {

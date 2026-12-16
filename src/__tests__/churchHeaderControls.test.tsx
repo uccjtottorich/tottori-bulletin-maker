@@ -1,17 +1,27 @@
 import { useState } from 'react'
-import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from '../App'
 import { Page1Editor } from '../components/editor/Page1Editor'
 import { Page1Preview } from '../components/preview/Page1Preview'
 import { PrintSheets } from '../components/preview/PrintSheets'
-import { createFactorySamplePreset } from '../data/samplePreset'
-import type { BulletinDocument } from '../types/bulletin'
+import {
+  createFactorySamplePreset,
+  createSamplePreset,
+} from '../data/samplePreset'
+import type { BulletinDocument, ChurchHeaderLayout } from '../types/bulletin'
 import { carryOverToNextWeek } from '../utils/carryOver'
-import { DEFAULT_CHURCH_HEADER_LAYOUT } from '../utils/churchHeaderLayout'
+import {
+  DEFAULT_CHURCH_HEADER_LAYOUT,
+  loadSavedChurchHeaderLayoutDefault,
+  P1_ADJUST_DEFAULTS_STORAGE_KEY,
+  saveChurchHeaderLayoutDefault,
+} from '../utils/churchHeaderLayout'
 import {
   CURRENT_BULLETIN_SCHEMA_VERSION,
   mergeWithPreset,
   parseBulletinJson,
+  serializeBulletinJson,
   UnsupportedSchemaVersionError,
 } from '../utils/storage'
 
@@ -44,8 +54,17 @@ function HeaderHarness({ initialDoc }: { initialDoc?: BulletinDocument }) {
 }
 
 describe('1面 教会ヘッダー独立制御・イラスト差し替え・繰越・旧JSON互換', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    sessionStorage.clear()
+  })
+
   afterEach(() => {
     cleanup()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    localStorage.clear()
+    sessionStorage.clear()
   })
 
   it('教会イラストを拡大・縮小・X/Y軸移動しても独立レイヤーで動作し、週報タイトルや教団・教会名に影響しない', () => {
@@ -514,5 +533,315 @@ describe('1面 教会ヘッダー独立制御・イラスト差し替え・繰�
       page1: { bottomNoteOffsetY: 50 },
     })
     expect(clampedHigh.page1.bottomNoteOffsetY).toBe(15)
+  })
+
+  it('サイズ・位置の独立調整をデフォルト保存すると1.5秒フィードバックが表示され、リロード・新規作成・印刷プレビューに反映される', () => {
+    vi.useFakeTimers()
+
+    const customLayout: ChurchHeaderLayout = {
+      illustration: { scale: 122, offsetX: 3.5, offsetY: -2 },
+      bulletinTitle: { scale: 95, offsetX: 1.5 },
+      denomination: { scale: 105, offsetX: -1 },
+      churchName: { scale: 118, offsetX: 2.5 },
+      infoBlock: { fontScale: 94, lineHeight: 1.32 },
+    }
+
+    const view1 = render(<App />)
+    fireEvent.click(
+      view1.getByTitle('教会ヘッダーの文字サイズ・行間・サイズ・位置を微調整'),
+    )
+
+    fireEvent.change(view1.getByLabelText('教会イラストのサイズ'), {
+      target: { value: String(customLayout.illustration.scale) },
+    })
+    fireEvent.change(view1.getByLabelText('教会イラストのX軸位置'), {
+      target: { value: String(customLayout.illustration.offsetX) },
+    })
+    fireEvent.change(view1.getByLabelText('教会イラストのY軸位置'), {
+      target: { value: String(customLayout.illustration.offsetY) },
+    })
+    fireEvent.change(view1.getByLabelText('週報タイトルのサイズ'), {
+      target: { value: String(customLayout.bulletinTitle.scale) },
+    })
+    fireEvent.change(view1.getByLabelText('週報タイトルのX軸位置'), {
+      target: { value: String(customLayout.bulletinTitle.offsetX) },
+    })
+    fireEvent.change(view1.getByLabelText('教団名のサイズ'), {
+      target: { value: String(customLayout.denomination.scale) },
+    })
+    fireEvent.change(view1.getByLabelText('教団名のX軸位置'), {
+      target: { value: String(customLayout.denomination.offsetX) },
+    })
+    fireEvent.change(view1.getByLabelText('教会名のサイズ'), {
+      target: { value: String(customLayout.churchName.scale) },
+    })
+    fireEvent.change(view1.getByLabelText('教会名のX軸位置'), {
+      target: { value: String(customLayout.churchName.offsetX) },
+    })
+    fireEvent.change(view1.getByLabelText('下部情報ブロックの文字サイズ'), {
+      target: { value: String(customLayout.infoBlock.fontScale) },
+    })
+    fireEvent.change(view1.getByLabelText('下部情報ブロックの行間'), {
+      target: { value: String(customLayout.infoBlock.lineHeight) },
+    })
+
+    const saveBtn = view1.getByRole('button', {
+      name: '現在の設定をデフォルトに保存',
+    })
+    fireEvent.click(saveBtn)
+
+    expect(view1.getByText('保存しました')).toBeTruthy()
+    expect(
+      JSON.parse(localStorage.getItem(P1_ADJUST_DEFAULTS_STORAGE_KEY)!),
+    ).toEqual(customLayout)
+
+    act(() => {
+      vi.advanceTimersByTime(1500)
+    })
+    expect(view1.queryByText('保存しました')).toBeNull()
+    expect(
+      view1.getByRole('button', { name: '現在の設定をデフォルトに保存' }),
+    ).toBeTruthy()
+
+    // リロード相当（sessionStorage クリア + 再マウント）で保存済みデフォルト値が反映され、印刷プレビューも崩れず一致すること
+    cleanup()
+    sessionStorage.clear()
+
+    const view2 = render(<App />)
+    fireEvent.click(
+      view2.getByTitle('教会ヘッダーの文字サイズ・行間・サイズ・位置を微調整'),
+    )
+
+    expect(
+      (view2.getByLabelText('教会イラストのサイズ') as HTMLInputElement).value,
+    ).toBe('122')
+    expect(
+      (view2.getByLabelText('教団名のサイズ') as HTMLInputElement).value,
+    ).toBe('105')
+    expect(
+      (view2.getByLabelText('教会名のX軸位置') as HTMLInputElement).value,
+    ).toBe('2.5')
+    expect(
+      (view2.getByLabelText('下部情報ブロックの行間') as HTMLInputElement)
+        .value,
+    ).toBe('1.32')
+
+    const gearBtn2 = view2.getByTitle(
+      '教会ヘッダーの文字サイズ・行間・サイズ・位置を微調整',
+    )
+    expect(gearBtn2.querySelector('[title="標準値から微調整中"]')).toBeNull()
+
+    const printSheet = view2.container.querySelector(
+      '.print-only [data-page="page1"]',
+    ) as HTMLElement
+    expect(printSheet).not.toBeNull()
+    const printImg = within(printSheet).getByAltText(
+      '教会イラスト',
+    ) as HTMLImageElement
+    expect(printImg.style.height).toBe(`${(39 * 122) / 100}mm`)
+    expect(printImg.style.transform).toBe('translate(3.5mm, -2mm)')
+    expect(within(printSheet).getByText('日本基督教団').style.transform).toBe(
+      'translateX(-1mm)',
+    )
+    expect(within(printSheet).getByText('〇〇教会').style.transform).toBe(
+      'translateX(2.5mm)',
+    )
+
+    // 新規作成（初期サンプルデータを復元）でも保存済みデフォルト値が維持されること
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    fireEvent.change(view2.getByLabelText('教会イラストのサイズ'), {
+      target: { value: '80' },
+    })
+    fireEvent.click(view2.getByRole('button', { name: /データ・保管庫/ }))
+    fireEvent.click(
+      view2.getByRole('button', { name: /初期サンプルデータを復元/ }),
+    )
+    expect(
+      (view2.getByLabelText('教会イラストのサイズ') as HTMLInputElement).value,
+    ).toBe('122')
+    expect(createSamplePreset().churchHeader.layout).toEqual(customLayout)
+  })
+
+  it('既存JSON読込時はJSON内の調整値を優先し、調整フィールド未定義の旧JSONのみ保存済みデフォルト値を補完する', async () => {
+    const savedDefault: ChurchHeaderLayout = {
+      illustration: { scale: 130, offsetX: 5, offsetY: -3 },
+      bulletinTitle: { scale: 92, offsetX: -2 },
+      denomination: { scale: 104, offsetX: 1 },
+      churchName: { scale: 120, offsetX: 3 },
+      infoBlock: { fontScale: 90, lineHeight: 1.35 },
+    }
+    saveChurchHeaderLayoutDefault(savedDefault)
+
+    // 1. churchHeader.layout を明示的に含む既存JSONはファイルの値を優先
+    const explicitLayout: ChurchHeaderLayout = {
+      illustration: { scale: 100, offsetX: 0, offsetY: 0 },
+      bulletinTitle: { scale: 100, offsetX: 0 },
+      denomination: { scale: 100, offsetX: 0 },
+      churchName: { scale: 100, offsetX: 0 },
+      infoBlock: { fontScale: 100, lineHeight: 1.25 },
+    }
+    const existingDoc = createFactorySamplePreset()
+    existingDoc.issueNumber = 77
+    existingDoc.churchHeader.churchName = '架空既存レイアウト教会'
+    existingDoc.churchHeader.layout = explicitLayout
+    const existingJsonText = serializeBulletinJson(existingDoc, true)
+
+    const loadedExplicit = parseBulletinJson(existingJsonText)
+    expect(loadedExplicit.churchHeader.layout).toEqual(explicitLayout)
+
+    // App の JSON読込でもファイル内レイアウトが優先され、印刷出力にも反映されること
+    const view = render(<App />)
+    fireEvent.click(view.getByRole('button', { name: /データ・保管庫/ }))
+    const fileInput = document.querySelector(
+      'input[type="file"]:not([accept])',
+    ) as HTMLInputElement
+    const existingFile = new File([existingJsonText], 'existing.json', {
+      type: 'application/json',
+    })
+    Object.defineProperty(existingFile, 'text', {
+      value: async () => existingJsonText,
+    })
+    await act(async () => {
+      fireEvent.change(fileInput, { target: { files: [existingFile] } })
+    })
+
+    await waitFor(() => {
+      expect(view.getByDisplayValue('77')).toBeTruthy()
+    })
+    fireEvent.click(
+      view.getByTitle('教会ヘッダーの文字サイズ・行間・サイズ・位置を微調整'),
+    )
+    expect(
+      (view.getByLabelText('教会イラストのサイズ') as HTMLInputElement).value,
+    ).toBe('100')
+    expect(
+      (view.getByLabelText('下部情報ブロックの行間') as HTMLInputElement)
+        .value,
+    ).toBe('1.25')
+
+    // 2. churchHeader.layout が未定義の旧JSONは localStorage の保存済みデフォルト値で補完される
+    const legacyWithoutLayout = JSON.stringify({
+      version: 1,
+      issueNumber: 12,
+      churchHeader: { churchName: '架空旧レイアウト補完教会' },
+    })
+    const loadedLegacy = parseBulletinJson(legacyWithoutLayout)
+    expect(loadedLegacy.churchHeader.layout).toEqual(savedDefault)
+  })
+
+  it('「デフォルト値に戻す」は未保存時に初期定義値へ、保存済み時は保存済みデフォルト値へ戻し、繰越時は編集中値を維持する', () => {
+    // 1. localStorage 未保存時: 初期定義値に戻る
+    const view1 = render(<HeaderHarness />)
+    const editor1 = within(view1.getByTestId('p1-editor'))
+    const preview1 = within(view1.getByTestId('p1-preview'))
+    fireEvent.click(
+      editor1.getByTitle('教会ヘッダーの文字サイズ・行間・サイズ・位置を微調整'),
+    )
+    fireEvent.change(editor1.getByLabelText('教会イラストのサイズ'), {
+      target: { value: '140' },
+    })
+    fireEvent.change(editor1.getByLabelText('教団名のX軸位置'), {
+      target: { value: '4' },
+    })
+    fireEvent.click(
+      editor1.getByRole('button', { name: 'デフォルト値に戻す' }),
+    )
+    expect(
+      (editor1.getByLabelText('教会イラストのサイズ') as HTMLInputElement)
+        .value,
+    ).toBe(String(DEFAULT_CHURCH_HEADER_LAYOUT.illustration.scale))
+    expect(
+      (editor1.getByLabelText('教団名のX軸位置') as HTMLInputElement).value,
+    ).toBe(String(DEFAULT_CHURCH_HEADER_LAYOUT.denomination.offsetX))
+    expect(
+      (preview1.getByAltText('教会イラスト') as HTMLImageElement).style.height,
+    ).toBe(`${(39 * DEFAULT_CHURCH_HEADER_LAYOUT.illustration.scale) / 100}mm`)
+
+    cleanup()
+
+    // 2. localStorage 保存済み時: 保存済みデフォルト値に戻り、印刷出力も一致する
+    const savedDefault: ChurchHeaderLayout = {
+      illustration: { scale: 115, offsetX: 2.5, offsetY: -1.5 },
+      bulletinTitle: { scale: 98, offsetX: 1 },
+      denomination: { scale: 108, offsetX: -0.5 },
+      churchName: { scale: 114, offsetX: 1.5 },
+      infoBlock: { fontScale: 96, lineHeight: 1.28 },
+    }
+    saveChurchHeaderLayoutDefault(savedDefault)
+
+    const view2 = render(<HeaderHarness initialDoc={createSamplePreset()} />)
+    const editor2 = within(view2.getByTestId('p1-editor'))
+    const preview2 = within(view2.getByTestId('p1-preview'))
+    const printEl2 = view2.getByTestId('print-sheets')
+    const gearBtn2 = editor2.getByTitle(
+      '教会ヘッダーの文字サイズ・行間・サイズ・位置を微調整',
+    )
+    fireEvent.click(gearBtn2)
+
+    fireEvent.change(editor2.getByLabelText('教会イラストのサイズ'), {
+      target: { value: '85' },
+    })
+    fireEvent.change(editor2.getByLabelText('教会名のX軸位置'), {
+      target: { value: '-5' },
+    })
+    expect(gearBtn2.querySelector('[title="標準値から微調整中"]')).toBeTruthy()
+
+    fireEvent.click(
+      editor2.getByRole('button', { name: 'デフォルト値に戻す' }),
+    )
+    expect(
+      (editor2.getByLabelText('教会イラストのサイズ') as HTMLInputElement)
+        .value,
+    ).toBe('115')
+    expect(
+      (editor2.getByLabelText('教会名のX軸位置') as HTMLInputElement).value,
+    ).toBe('1.5')
+    expect(gearBtn2.querySelector('[title="標準値から微調整中"]')).toBeNull()
+    expect(
+      (preview2.getByAltText('教会イラスト') as HTMLImageElement).style.height,
+    ).toBe(`${(39 * 115) / 100}mm`)
+    const printPage1 = printEl2.querySelector(
+      '[data-page="page1"]',
+    ) as HTMLElement
+    expect(
+      (within(printPage1).getByAltText('教会イラスト') as HTMLImageElement)
+        .style.height,
+    ).toBe(`${(39 * 115) / 100}mm`)
+
+    // 3. 「次週へ繰越」は localStorage のデフォルト値ではなく現在の編集中調整値を引き継ぐ
+    const editingDoc = createSamplePreset()
+    editingDoc.churchHeader.layout = {
+      illustration: { scale: 90, offsetX: -2, offsetY: 3 },
+      bulletinTitle: { scale: 105, offsetX: 2 },
+      denomination: { scale: 102, offsetX: 1.5 },
+      churchName: { scale: 107, offsetX: -2.5 },
+      infoBlock: { fontScale: 91, lineHeight: 1.42 },
+    }
+    const carried = carryOverToNextWeek(editingDoc)
+    expect(carried.churchHeader.layout).toEqual(editingDoc.churchHeader.layout)
+    expect(carried.churchHeader.layout).not.toEqual(savedDefault)
+  })
+
+  it('localStorage に破損JSONや範囲外数値が保存されていても安全にフォールバック・クランプする', () => {
+    localStorage.setItem(P1_ADJUST_DEFAULTS_STORAGE_KEY, '{broken json')
+    expect(loadSavedChurchHeaderLayoutDefault()).toBeNull()
+    expect(createSamplePreset().churchHeader.layout).toEqual(
+      DEFAULT_CHURCH_HEADER_LAYOUT,
+    )
+
+    localStorage.setItem(
+      P1_ADJUST_DEFAULTS_STORAGE_KEY,
+      JSON.stringify({
+        illustration: { scale: 999, offsetX: -100, offsetY: 100 },
+        infoBlock: { fontScale: 10, lineHeight: 9 },
+      }),
+    )
+    expect(loadSavedChurchHeaderLayoutDefault()).toEqual({
+      illustration: { scale: 150, offsetX: -15, offsetY: 20 },
+      bulletinTitle: DEFAULT_CHURCH_HEADER_LAYOUT.bulletinTitle,
+      denomination: DEFAULT_CHURCH_HEADER_LAYOUT.denomination,
+      churchName: DEFAULT_CHURCH_HEADER_LAYOUT.churchName,
+      infoBlock: { fontScale: 70, lineHeight: 1.6 },
+    })
   })
 })

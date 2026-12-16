@@ -2,6 +2,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as XLSX from 'xlsx'
 import { createFactorySamplePreset } from '../data/samplePreset'
 import {
+  clearSavedChurchHeaderLayoutDefault,
+  DEFAULT_CHURCH_HEADER_LAYOUT,
+  loadSavedChurchHeaderLayoutDefault,
+  P1_ADJUST_DEFAULTS_STORAGE_KEY,
+  saveChurchHeaderLayoutDefault,
+} from '../utils/churchHeaderLayout'
+import {
   clearCustomDefaults,
   createEmptyCustomDefaults,
   CUSTOM_DEFAULTS_STORAGE_KEY,
@@ -199,5 +206,25 @@ describe('個人情報の永続保存防止・UI設定分離・共有PCモード
     expect(def.cssBoldFamily).toContain("'UD Digi Kyokasho N-B'")
     expect(def.cssBoldFamily).toContain("'UDDigiKyokashoN-B'")
     expect(def.cssBoldFamily).not.toContain('Klee One')
+  })
+
+  it('1面サイズ・位置の独立調整デフォルトも tottori-bulletin-ui: プレフィックスで数値のみ保存され個人情報を含まない', () => {
+    saveChurchHeaderLayoutDefault({
+      ...DEFAULT_CHURCH_HEADER_LAYOUT,
+      illustration: { scale: 120, offsetX: 2.5, offsetY: -1 },
+    })
+
+    expect(P1_ADJUST_DEFAULTS_STORAGE_KEY.startsWith(UI_STORAGE_PREFIX)).toBe(
+      true,
+    )
+    expect(Object.keys(localStorage)).toEqual([P1_ADJUST_DEFAULTS_STORAGE_KEY])
+    expect(loadSavedChurchHeaderLayoutDefault()?.illustration).toEqual({
+      scale: 120,
+      offsetX: 2.5,
+      offsetY: -1,
+    })
+
+    clearSavedChurchHeaderLayoutDefault()
+    expect(localStorage.getItem(P1_ADJUST_DEFAULTS_STORAGE_KEY)).toBeNull()
   })
 })

@@ -28,6 +28,7 @@ import {
   ZERO_BLOCK_OFFSETS,
 } from './autoFit'
 import {
+  getEffectiveChurchHeaderLayoutDefault,
   normalizeChurchHeaderLayout,
   normalizeCustomIllustrationDataUrl,
 } from './churchHeaderLayout'
@@ -476,7 +477,10 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
       customIllustrationDataUrl: normalizeCustomIllustrationDataUrl(
         raw.churchHeader?.customIllustrationDataUrl,
       ),
-      layout: normalizeChurchHeaderLayout(raw.churchHeader?.layout),
+      layout: normalizeChurchHeaderLayout(
+        raw.churchHeader?.layout,
+        getEffectiveChurchHeaderLayoutDefault(),
+      ),
     },
     density: {
       page1: mergeDensity('page1'),

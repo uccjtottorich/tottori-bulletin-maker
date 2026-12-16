@@ -31,6 +31,7 @@ import { createSamplePreset } from './data/samplePreset'
 import { useWorkspaceFolder } from './hooks/useWorkspaceFolder'
 import type {
   BulletinDocument,
+  ChurchHeaderLayout,
   CustomDefaultsStore,
   CustomLayoutDefault,
   EditorSectionId,
@@ -46,6 +47,11 @@ import type {
 } from './types/bulletin'
 import { computeAutoFit, isLongLabelStyleModified } from './utils/autoFit'
 import { carryOverToNextWeek } from './utils/carryOver'
+import {
+  clearSavedChurchHeaderLayoutDefault,
+  loadSavedChurchHeaderLayoutDefault,
+  saveChurchHeaderLayoutDefault,
+} from './utils/churchHeaderLayout'
 import {
   clearCustomDefaults,
   getBlockDefaultId,
@@ -119,6 +125,10 @@ export function App() {
   const [customDefaults, setCustomDefaults] = useState<CustomDefaultsStore>(() =>
     loadCustomDefaults(),
   )
+  const [savedChurchHeaderLayoutDefault, setSavedChurchHeaderLayoutDefault] =
+    useState<ChurchHeaderLayout | null>(() =>
+      loadSavedChurchHeaderLayoutDefault(),
+    )
   const [sharedPcMode, setSharedPcMode] = useState<boolean>(() =>
     loadSharedPcMode(),
   )
@@ -371,6 +381,13 @@ export function App() {
     [updateCustomDefaults],
   )
 
+  const handleSaveChurchHeaderLayoutDefault = useCallback(
+    (layout: ChurchHeaderLayout) => {
+      setSavedChurchHeaderLayoutDefault(saveChurchHeaderLayoutDefault(layout))
+    },
+    [],
+  )
+
   const handleResetCustomDefaults = useCallback(() => {
     if (
       window.confirm(
@@ -378,6 +395,8 @@ export function App() {
       )
     ) {
       setCustomDefaults(clearCustomDefaults())
+      clearSavedChurchHeaderLayoutDefault()
+      setSavedChurchHeaderLayoutDefault(null)
       showToast('微調整の基準値を初期値に戻しました')
     }
   }, [showToast])
@@ -1114,6 +1133,10 @@ export function App() {
                   }
                   onSaveLeaderLineDefault={handleSaveLeaderLineDefault}
                   onSaveLongLabelDefault={handleSaveLongLabelDefault}
+                  savedChurchHeaderLayoutDefault={savedChurchHeaderLayoutDefault}
+                  onSaveChurchHeaderLayoutDefault={
+                    handleSaveChurchHeaderLayoutDefault
+                  }
                   highlightedSection={highlightedSection}
                   expandRequest={expandRequest}
                 />
@@ -1266,7 +1289,10 @@ export function App() {
             setDoc((prev) => ({ ...prev, fontFamily }))
           }
           onResetSample={handleResetSample}
-          hasCustomDefaults={hasAnyCustomDefaults(customDefaults)}
+          hasCustomDefaults={
+            hasAnyCustomDefaults(customDefaults) ||
+            Boolean(savedChurchHeaderLayoutDefault)
+          }
           onResetCustomDefaults={handleResetCustomDefaults}
           sharedPcMode={sharedPcMode}
           onToggleSharedPcMode={handleToggleSharedPcMode}
