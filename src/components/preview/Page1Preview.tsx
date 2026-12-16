@@ -1,8 +1,9 @@
-import { Fragment } from 'react'
+import { Fragment, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import churchIllustration from '../../assets/church-illustration.jpg'
 import type {
   BulletinDocument,
   EditorSectionId,
+  FontFamilyKey,
   LeaderLineStyle,
   PageKey,
 } from '../../types/bulletin'
@@ -10,6 +11,7 @@ import {
   cleanWorshipLabel,
   DEFAULT_SERVICE_TITLE_STYLE,
   getBlockContainerStyle,
+  getEffectiveBlockLayout,
   getEffectiveLongLabelStyle,
   getServiceTitleInlineStyle,
   normalizeBottomNoteOffsetY,
@@ -18,6 +20,19 @@ import {
   normalizeChurchHeaderLayout,
   normalizeCustomIllustrationDataUrl,
 } from '../../utils/churchHeaderLayout'
+import { getFontOption } from '../../utils/fonts'
+import {
+  buildOrderContentFitCacheKey,
+  computeOrderContentAutoFit,
+  computeOrderContentAutoFitByEm,
+  getCachedOrderContentFit,
+  getOrderContentEffectiveWidthEm,
+  measureOffscreenOrderContentAutoFit,
+  ORDER_CONTENT_RIGHT_GAP_EM,
+  setCachedOrderContentFit,
+  subscribeOrderContentFit,
+  TRAILING_LEADER_RESERVE_PX,
+} from '../../utils/orderContentAutoFit'
 import { appendPageLabel } from '../../utils/scripturePage'
 import {
   formatFullwidthJapaneseDate,
@@ -93,6 +108,179 @@ function RoleCell({ role }: { role: string }) {
   return <JustifiedLabel text={trimmed} className="w-[3.5em]" />
 }
 
+function OrderContentColumn({
+  rowKey,
+  displayContent,
+  fontFamily,
+  cssFontFamily,
+  fontSizePt,
+  fontSizeOffsetPt,
+  leaderStyle,
+  hasLeader,
+}: {
+  rowKey: string
+  displayContent: string
+  fontFamily: FontFamilyKey
+  cssFontFamily: string
+  fontSizePt: number
+  fontSizeOffsetPt: number
+  leaderStyle: LeaderLineStyle
+  hasLeader: boolean
+}) {
+  const boxRef = useRef<HTMLDivElement>(null)
+  const textRef = useRef<HTMLSpanElement>(null)
+  const hasTrailingLeader = hasLeader && leaderStyle !== 'none'
+  const effectiveFontSizePt = Math.max(4, fontSizePt + fontSizeOffsetPt)
+  const cacheKey = buildOrderContentFitCacheKey({
+    fontFamily,
+    fontSizePt: effectiveFontSizePt,
+    hasTrailingLeader,
+    text: displayContent,
+  })
+
+  const cached = useSyncExternalStore(
+    (onStoreChange) => subscribeOrderContentFit(cacheKey, onStoreChange),
+    () => getCachedOrderContentFit(cacheKey),
+    () => getCachedOrderContentFit(cacheKey),
+  )
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const boxEl = boxRef.current
+      const textEl = textRef.current
+      if (boxEl && textEl && boxEl.clientWidth > 0) {
+        const boxStyle = window.getComputedStyle(boxEl)
+        const emPx = effectiveFontSizePt * (96 / 72)
+        const padLeft = parseFloat(boxStyle.paddingLeft) || 0
+        const rawPadRight = boxStyle.paddingRight
+        let padRightPx = rawPadRight.endsWith('em')
+          ? (parseFloat(rawPadRight) || 0) * emPx
+          : parseFloat(rawPadRight) || 0
+        if (padRightPx <= 0) {
+          padRightPx = ORDER_CONTENT_RIGHT_GAP_EM * emPx
+        }
+        const leaderReservePx = hasTrailingLeader
+          ? TRAILING_LEADER_RESERVE_PX
+          : 0
+        const availablePx =
+          boxEl.clientWidth - padLeft - padRightPx - leaderReservePx
+
+        const prevCssText = textEl.style.cssText
+        textEl.style.display = 'inline-block'
+        textEl.style.whiteSpace = 'nowrap'
+        textEl.style.maxWidth = 'none'
+        textEl.style.width = 'auto'
+        textEl.style.transform = 'none'
+        textEl.style.letterSpacing = ''
+
+        if (textEl.scrollWidth > 0 && availablePx > 0) {
+          const result = computeOrderContentAutoFit(
+            displayContent,
+            availablePx,
+            (ls) => {
+              textEl.style.letterSpacing =
+                ls === 0 ? '' : `${ls.toFixed(2)}em`
+              return textEl.scrollWidth
+            },
+            { tolerance: 0.5 },
+          )
+          textEl.style.cssText = prevCssText
+          setCachedOrderContentFit(cacheKey, result)
+        } else {
+          textEl.style.cssText = prevCssText
+        }
+      } else if (!getCachedOrderContentFit(cacheKey)) {
+        const offscreen = measureOffscreenOrderContentAutoFit({
+          text: displayContent,
+          cssFontFamily,
+          fontSizePt: effectiveFontSizePt,
+          hasTrailingLeader,
+        })
+        if (offscreen) {
+          setCachedOrderContentFit(cacheKey, offscreen)
+        }
+      }
+    }
+
+    measure()
+    const boxEl = boxRef.current
+    const observer =
+      boxEl && typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(measure)
+        : null
+    if (observer && boxEl) observer.observe(boxEl)
+
+    let active = true
+    document.fonts?.ready
+      ?.then(() => {
+        if (active) measure()
+      })
+      .catch(() => {})
+    window.addEventListener('beforeprint', measure)
+
+    return () => {
+      active = false
+      observer?.disconnect()
+      window.removeEventListener('beforeprint', measure)
+    }
+  }, [
+    cacheKey,
+    cssFontFamily,
+    displayContent,
+    effectiveFontSizePt,
+    hasTrailingLeader,
+  ])
+
+  const fit =
+    cached ??
+    computeOrderContentAutoFitByEm(
+      displayContent,
+      getOrderContentEffectiveWidthEm(effectiveFontSizePt, {
+        hasTrailingLeader,
+      }),
+    )
+
+  const inlineStyle = fit.isAutoFitted
+    ? {
+        display: 'inline-block' as const,
+        whiteSpace: 'nowrap' as const,
+        ...(fit.letterSpacingEm < 0
+          ? { letterSpacing: `${fit.letterSpacingEm.toFixed(2)}em` }
+          : {}),
+        ...(fit.scaleX < 1
+          ? {
+              maxWidth: '100%',
+              transformOrigin: 'left center',
+              transform: `scaleX(${fit.scaleX.toFixed(4)})`,
+            }
+          : {}),
+        ...(fontSizeOffsetPt !== 0
+          ? { fontSize: `calc(1em + ${fontSizeOffsetPt}pt)` }
+          : {}),
+      }
+    : fontSizeOffsetPt !== 0
+      ? { fontSize: `calc(1em + ${fontSizeOffsetPt}pt)` }
+      : undefined
+
+  return (
+    <div
+      ref={boxRef}
+      data-order-content-col={rowKey}
+      className="flex min-w-0 flex-1 items-center pr-[1em]"
+    >
+      <span
+        ref={textRef}
+        data-order-content-text={rowKey}
+        className="min-w-0 text-left leading-snug"
+        style={inlineStyle}
+      >
+        {displayContent}
+      </span>
+      {hasLeader && <TrailingLeaderLine style={leaderStyle} />}
+    </div>
+  )
+}
+
 export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
   const { churchHeader, page1, issueNumber, date } = doc
   const leaderStyle = page1.leaderLineStyle ?? 'none'
@@ -131,6 +319,15 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
     ) : null
 
   const rows = buildOrderOfWorshipRows(page1)
+  const orderFontSizePt = getEffectiveBlockLayout(
+    doc.density.page1,
+    'orderOfWorship',
+  ).fontSizePt
+  const fontOption = getFontOption(doc.fontFamily)
+  const scriptureStyle = page1.scriptureStyle ?? DEFAULT_SERVICE_TITLE_STYLE
+  const hasManualScriptureHorizontal =
+    scriptureStyle.scaleX !== 100 ||
+    Math.abs(scriptureStyle.letterSpacingEm) > 1e-6
 
   return (
     <div className="flex flex-col text-neutral-900">
@@ -387,13 +584,14 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
                           </span>
                         </div>
 
-                        {/* Content left-aligned + trailing leader line */}
-                        <div className="flex min-w-0 flex-1 items-center">
-                          {row.key === 'scripture' ? (
-                            (() => {
-                              const scriptureStyle =
-                                page1.scriptureStyle ??
-                                DEFAULT_SERVICE_TITLE_STYLE
+                        {/* Content left-aligned + 1em right gap + trailing leader line */}
+                        {row.key === 'scripture' &&
+                        hasManualScriptureHorizontal ? (
+                          <div
+                            data-order-content-col="scripture"
+                            className="flex min-w-0 flex-1 items-center pr-[1em]"
+                          >
+                            {(() => {
                               const useFullWidthBox =
                                 leaderStyle === 'none' &&
                                 scriptureStyle.scaleX < 100
@@ -419,14 +617,27 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
                                   </span>
                                 </span>
                               )
-                            })()
-                          ) : (
-                            <span className="min-w-0 text-left leading-snug">
-                              {displayContent}
-                            </span>
-                          )}
-                          {hasLeader && <TrailingLeaderLine style={leaderStyle} />}
-                        </div>
+                            })()}
+                            {hasLeader && (
+                              <TrailingLeaderLine style={leaderStyle} />
+                            )}
+                          </div>
+                        ) : (
+                          <OrderContentColumn
+                            rowKey={row.key}
+                            displayContent={displayContent}
+                            fontFamily={doc.fontFamily}
+                            cssFontFamily={fontOption.cssFamily}
+                            fontSizePt={orderFontSizePt}
+                            fontSizeOffsetPt={
+                              row.key === 'scripture'
+                                ? scriptureStyle.fontSizeOffsetPt
+                                : 0
+                            }
+                            leaderStyle={leaderStyle}
+                            hasLeader={hasLeader}
+                          />
+                        )}
                       </>
                     ) : (
                       <>
