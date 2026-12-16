@@ -314,6 +314,8 @@ export interface Page3Data {
   meetingReports: MeetingReportItem[]
 }
 
+export const DEFAULT_NEXT_WEEK_HYMNS = '83-  -  -91'
+
 export interface NextWeekPreviewData {
   dateLabel: string
   serviceTitle: string

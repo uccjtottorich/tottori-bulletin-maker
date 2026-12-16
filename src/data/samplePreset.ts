@@ -2,6 +2,7 @@ import {
   type BulletinDocument,
   CURRENT_BULLETIN_SCHEMA_VERSION,
   type CustomDefaultsStore,
+  DEFAULT_NEXT_WEEK_HYMNS,
 } from '../types/bulletin'
 import {
   cloneDefaultDensity,
@@ -472,7 +473,7 @@ export function createFactorySamplePreset(): BulletinDocument {
         scripturePage: '1474',
         scriptureTestament: '旧約',
         callToWorship: '93-1-13',
-        hymns: '83-229-580-91',
+        hymns: DEFAULT_NEXT_WEEK_HYMNS,
         responsivePsalm: '85：1〜14',
         responsivePsalmPage: '',
         preacher: '△△ △△牧師',

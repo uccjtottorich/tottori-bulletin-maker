@@ -698,6 +698,10 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
           ...base.page4.nextWeek,
           ...(rawNextWeek as Partial<NextWeekPreviewData>),
         }
+        merged.hymns =
+          typeof rawNextWeek.hymns === 'string'
+            ? rawNextWeek.hymns
+            : base.page4.nextWeek.hymns
         const nwScripture = resolveStructuredPage({
           rawContent: rawNextWeek.scripture,
           rawPage: rawNextWeek.scripturePage,

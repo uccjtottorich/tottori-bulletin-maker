@@ -1,6 +1,17 @@
-import { describe, expect, it } from 'vitest'
-import { createFactorySamplePreset } from '../data/samplePreset'
-import type { BulletinDocument } from '../types/bulletin'
+import React, { useState } from 'react'
+import { cleanup, fireEvent, render } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from '../App'
+import { Page4Editor } from '../components/editor/Page4Editor'
+import { Page4Preview } from '../components/preview/Page4Preview'
+import {
+  createFactorySamplePreset,
+  createSamplePreset,
+} from '../data/samplePreset'
+import {
+  type BulletinDocument,
+  DEFAULT_NEXT_WEEK_HYMNS,
+} from '../types/bulletin'
 import { getEffectiveOrderItems } from '../utils/worshipOrder'
 import {
   addDaysIso,
@@ -8,11 +19,26 @@ import {
   getCarryOverSummary,
 } from '../utils/carryOver'
 import {
+  parseBulletinJson,
+  serializeBulletinJson,
+} from '../utils/storage'
+import {
   getJapaneseFiscalYearLabel,
   getWorkspaceJsonRelativePath,
 } from '../utils/workspaceFolder'
 
 describe('次週へ繰越および会計年度切替ロジック', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    sessionStorage.clear()
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+    localStorage.clear()
+    sessionStorage.clear()
+  })
   it('addDaysIso が月跨ぎ・うるう年・年跨ぎを正確に計算する', () => {
     expect(addDaysIso('2027-03-28', 7)).toBe('2027-04-04')
     expect(addDaysIso('2028-02-27', 7)).toBe('2028-03-05') // 2028年はうるう年
@@ -176,6 +202,7 @@ describe('次週へ繰越および会計年度切替ロジック', () => {
     expect(aprilDoc.page3.offerings.worshipAmount).toBe('')
     expect(aprilDoc.page4.sermonMemoBody).toBe('')
     expect(aprilDoc.page4.nextWeek.dateLabel).toBe('4月11日')
+    expect(aprilDoc.page4.nextWeek.hymns).toBe(DEFAULT_NEXT_WEEK_HYMNS)
     expect(aprilDoc.page4.nextWeek.scripturePage).toBe('')
     expect(aprilDoc.page4.nextWeek.responsivePsalmPage).toBe('')
   })
@@ -184,5 +211,137 @@ describe('次週へ繰越および会計年度切替ロジック', () => {
     expect(getJapaneseFiscalYearLabel('2027-03-31')).toBe('2026年度')
     expect(getJapaneseFiscalYearLabel('2027-04-01')).toBe('2027年度')
     expect(getJapaneseFiscalYearLabel('2027-01-03')).toBe('2026年度')
+  })
+
+  it('次週礼拝予告の「讃美歌」は初回起動・新規作成時にデフォルト値 "83-  -  -91" となり、自由に編集・追記できる', () => {
+    expect(DEFAULT_NEXT_WEEK_HYMNS).toBe('83-  -  -91')
+    expect(createSamplePreset().page4.nextWeek.hymns).toBe('83-  -  -91')
+
+    // 初回起動時の App 入力欄に value としてセットされ、readOnly ではなく自由編集可能であること
+    const appView = render(React.createElement(App))
+    const hymnInput = appView.getByLabelText(
+      '次週 讃美歌',
+    ) as HTMLInputElement
+    expect(hymnInput.value).toBe('83-  -  -91')
+    expect(hymnInput.readOnly).toBe(false)
+
+    // 間の2曲を書き足す・5曲以上に書き換える編集がそのまま反映されること
+    fireEvent.change(hymnInput, { target: { value: '83-229-580-91' } })
+    expect(hymnInput.value).toBe('83-229-580-91')
+
+    fireEvent.change(hymnInput, { target: { value: '83-229-580-123-91' } })
+    expect(hymnInput.value).toBe('83-229-580-123-91')
+
+    // 「初期サンプルデータを復元（新規作成）」でもデフォルト値 "83-  -  -91" が復元されること
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    fireEvent.click(appView.getByRole('button', { name: /データ・保管庫/ }))
+    fireEvent.click(
+      appView.getByRole('button', { name: /初期サンプルデータを復元/ }),
+    )
+    expect(
+      (appView.getByLabelText('次週 讃美歌') as HTMLInputElement).value,
+    ).toBe('83-  -  -91')
+  })
+
+  it('未記入デフォルト ("83-  -  -91" / "８３-  -  -９１") や一部空欄のまま繰り越しても1面の説教前・応答讃美歌を誤上書きせず、次週枠はデフォルトに戻る', () => {
+    const base = createFactorySamplePreset()
+    base.page1.openingHymn = '讃83(1)「聖なるかな」'
+    base.page1.sermonHymn = '讃235「久しく待ちにし」'
+    base.page1.responseHymn = '讃432「重荷を負う者」'
+    base.page1.sendingHymn = '讃91「神の恵みゆたかに受け」'
+
+    // 半角デフォルトのまま繰越
+    const docHalf = {
+      ...base,
+      page4: {
+        ...base.page4,
+        nextWeek: { ...base.page4.nextWeek, hymns: '83-  -  -91' },
+      },
+    }
+    const carriedHalf = carryOverToNextWeek(docHalf)
+    expect(carriedHalf.page1.openingHymn).toBe('讃83(1)「聖なるかな」')
+    expect(carriedHalf.page1.sermonHymn).toBe('讃235「久しく待ちにし」')
+    expect(carriedHalf.page1.responseHymn).toBe('讃432「重荷を負う者」')
+    expect(carriedHalf.page1.sendingHymn).toBe('讃91「神の恵みゆたかに受け」')
+    expect(carriedHalf.page4.nextWeek.hymns).toBe('83-  -  -91')
+
+    // 全角整形後＋1曲だけ記入した状態での繰越
+    const docPartial = {
+      ...base,
+      page4: {
+        ...base.page4,
+        nextWeek: { ...base.page4.nextWeek, hymns: '８３-229-  -９１' },
+      },
+    }
+    const carriedPartial = carryOverToNextWeek(docPartial)
+    expect(carriedPartial.page1.sermonHymn).toBe('讃229')
+    expect(carriedPartial.page1.responseHymn).toBe('讃432「重荷を負う者」')
+    expect(carriedPartial.page4.nextWeek.hymns).toBe('83-  -  -91')
+  })
+
+  it('既存JSON読み込み時は保存済みの讃美歌値（5曲以上・変更済み・空文字）を優先し、未定義の旧JSONのみデフォルト補完する', () => {
+    // 5曲以上
+    const fiveSongsDoc = createFactorySamplePreset()
+    fiveSongsDoc.page4.nextWeek.hymns = '83-229-580-123-91'
+    const loadedFive = parseBulletinJson(serializeBulletinJson(fiveSongsDoc))
+    expect(loadedFive.page4.nextWeek.hymns).toBe('83-229-580-123-91')
+
+    // 自由記述の変更済み文字列
+    const customDoc = createFactorySamplePreset()
+    customDoc.page4.nextWeek.hymns = '83-100-200'
+    const loadedCustom = parseBulletinJson(serializeBulletinJson(customDoc))
+    expect(loadedCustom.page4.nextWeek.hymns).toBe('83-100-200')
+
+    // 意図的に空文字で保存されたJSON
+    const emptyDoc = createFactorySamplePreset()
+    emptyDoc.page4.nextWeek.hymns = ''
+    const loadedEmpty = parseBulletinJson(serializeBulletinJson(emptyDoc))
+    expect(loadedEmpty.page4.nextWeek.hymns).toBe('')
+
+    // page4.nextWeek.hymns 自体が存在しない旧JSON
+    const legacyNoHymns = parseBulletinJson(
+      JSON.stringify({
+        version: 1,
+        page4: { nextWeek: { dateLabel: '12月20日' } },
+      }),
+    )
+    expect(legacyNoHymns.page4.nextWeek.hymns).toBe('83-  -  -91')
+  })
+
+  it('「数字表記を整える」実行時もデフォルト値や5曲入力の表記が崩れずプレビューと整合する', () => {
+    function Page4Harness() {
+      const [doc, setDoc] = useState<BulletinDocument>(() =>
+        createFactorySamplePreset(),
+      )
+      return React.createElement(
+        'div',
+        null,
+        React.createElement(Page4Editor, {
+          doc,
+          onUpdateDoc: setDoc,
+          onChangeDensity: (next) =>
+            setDoc((prev) => ({
+              ...prev,
+              density: { ...prev.density, page4: next },
+            })),
+        }),
+        React.createElement(Page4Preview, { doc }),
+      )
+    }
+
+    const view = render(React.createElement(Page4Harness))
+    const input = view.getByLabelText('次週 讃美歌') as HTMLInputElement
+    expect(input.value).toBe('83-  -  -91')
+
+    fireEvent.click(view.getByRole('button', { name: '数字表記を整える' }))
+    expect(input.value).toBe('８３-  -  -９１')
+    expect(
+      view.getByText('８３-  -  -９１', { normalizer: (s) => s }),
+    ).toBeTruthy()
+
+    // 5曲入力でも整形が崩れないこと
+    fireEvent.change(input, { target: { value: '83-229-580-123-91' } })
+    fireEvent.click(view.getByRole('button', { name: '数字表記を整える' }))
+    expect(input.value).toBe('８３-２２９-５８０-１２３-９１')
   })
 })

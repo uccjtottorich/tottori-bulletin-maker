@@ -291,6 +291,7 @@ export function Page4Editor({
                 讃美歌
               </label>
               <PlainInput
+                aria-label="次週 讃美歌"
                 value={page4.nextWeek.hymns}
                 onChange={(v) => updateNextWeek('hymns', v)}
               />

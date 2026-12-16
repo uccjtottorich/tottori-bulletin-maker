@@ -1,10 +1,11 @@
-import type {
-  BulletinDocument,
-  CustomDefaultsStore,
-  MeetingItem,
-  MeetingReportItem,
-  PageKey,
-  SeasonalNoticeSection,
+import {
+  type BulletinDocument,
+  type CustomDefaultsStore,
+  DEFAULT_NEXT_WEEK_HYMNS,
+  type MeetingItem,
+  type MeetingReportItem,
+  type PageKey,
+  type SeasonalNoticeSection,
 } from '../types/bulletin'
 import {
   cloneBlockOverrides,
@@ -105,8 +106,37 @@ function parseHymnList(
   // Normalize fullwidth digits/hyphens before splitting
   const normalized = hymnsRaw
     .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
-    .replace(/[ー−―‐]/g, '-')
+    .replace(/[ー−―‐－]/g, '-')
     .trim()
+
+  const hyphenSlots = normalized.split('-').map((p) => p.trim())
+  if (
+    hyphenSlots.length === 4 &&
+    hyphenSlots.some((p) => p.length === 0)
+  ) {
+    return {
+      openingHymn: formatHymnFromNumber(
+        hyphenSlots[0],
+        current.openingHymn,
+        'opening',
+      ),
+      sermonHymn: formatHymnFromNumber(
+        hyphenSlots[1],
+        current.sermonHymn,
+        'sermon',
+      ),
+      responseHymn: formatHymnFromNumber(
+        hyphenSlots[2],
+        current.responseHymn,
+        'response',
+      ),
+      sendingHymn: formatHymnFromNumber(
+        hyphenSlots[3],
+        current.sendingHymn,
+        'sending',
+      ),
+    }
+  }
 
   const parts = normalized
     .split(/[-、,\s　]+/)
@@ -558,7 +588,7 @@ export function carryOverToNextWeek(
         scripturePage: '',
         scriptureTestament: '旧約',
         callToWorship: '',
-        hymns: '',
+        hymns: DEFAULT_NEXT_WEEK_HYMNS,
         responsivePsalm: '',
         responsivePsalmPage: '',
         preacher: '',
