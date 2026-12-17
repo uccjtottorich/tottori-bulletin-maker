@@ -2,6 +2,7 @@ import { cleanup, render, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { A5PageFrame } from '../components/preview/A5PageFrame'
 import {
+  formatCategoryLabel,
   Page3Preview,
   shouldUsePerDayAnniversaryLayout,
 } from '../components/preview/Page3Preview'
@@ -75,6 +76,18 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     cleanup()
   })
 
+  it('formatCategoryLabel が2文字は全角空白入り全角括弧、3文字以上は空白なし全角括弧に整形する', () => {
+    expect(formatCategoryLabel('誕生')).toBe('（誕　生）')
+    expect(formatCategoryLabel('誕　生')).toBe('（誕　生）')
+    expect(formatCategoryLabel('受洗')).toBe('（受　洗）')
+    expect(formatCategoryLabel('就眠')).toBe('（就　眠）')
+    expect(formatCategoryLabel('礼拝')).toBe('（礼　拝）')
+    expect(formatCategoryLabel('月定')).toBe('（月　定）')
+    expect(formatCategoryLabel('特別')).toBe('（特　別）')
+    expect(formatCategoryLabel('クリスマス')).toBe('（クリスマス）')
+    expect(formatCategoryLabel('社会事業')).toBe('（社会事業）')
+  })
+
   it('shouldUsePerDayAnniversaryLayout が1日の最大人数>=3または合計人数>=12で per-day を返す', () => {
     expect(shouldUsePerDayAnniversaryLayout([])).toBe(false)
     expect(
@@ -123,11 +136,9 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     expect(annSection).not.toBeNull()
     if (!annSection) return
 
-    // 旧左ラベル（（誕　生）等）はこのセクション内に出ない
-    expect(annSection.textContent).not.toContain('（誕　生）')
-    expect(annSection.textContent).not.toContain('（受　洗）')
-    expect(annSection.textContent).not.toContain('（就　眠）')
+    // 小見出しに中点や四角は使わず、全角括弧太字（（誕　生）等）で表示する
     expect(annSection.textContent).not.toContain('■')
+    expect(annSection.textContent).not.toContain('・')
 
     const birthGroup = annSection.querySelector(
       '[data-anniversary-category="birth"]',
@@ -143,18 +154,16 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     expect(baptismGroup.dataset.anniversaryLayout).toBe('per-day')
     expect(memorialGroup.dataset.anniversaryLayout).toBe('inline')
 
-    for (const [group, label] of [
-      [birthGroup, '誕生'],
-      [baptismGroup, '受洗'],
-      [memorialGroup, '就眠'],
+    for (const [group, expectedHeading] of [
+      [birthGroup, '（誕　生）'],
+      [baptismGroup, '（受　洗）'],
+      [memorialGroup, '（就　眠）'],
     ] as const) {
       const heading = group.querySelector('h3')
       expect(heading).not.toBeNull()
       expect(heading?.className).toContain('bulletin-bold')
       expect(heading?.className).toContain('font-bold')
-      expect(heading?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-        `・ ${label}`,
-      )
+      expect(heading?.textContent).toBe(expectedHeading)
     }
 
     // per-day グリッド（パイプなし・左列日付+全角1文字相当pr-[1em]・本文pl-[0.75em]・ぶら下げインデント）
@@ -393,9 +402,28 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     expect(
       enlargedPage.style.getPropertyValue('--block-font-anniversaries'),
     ).toBe('12.5pt')
+
+    // 3面の基準フォントサイズ(11pt)が1面と一致し、献金報告・集会報告も縮小クラスを持たない
+    expect(DEFAULT_DENSITY_BY_PAGE.page3.fontSizePt).toBe(
+      DEFAULT_DENSITY_BY_PAGE.page1.fontSizePt,
+    )
+    expect(DEFAULT_DENSITY_BY_PAGE.page3.fontSizePt).toBe(11)
+    expect(
+      framedPage.style.getPropertyValue('--block-font-offerings'),
+    ).toBe('11pt')
+    expect(
+      framedPage.style.getPropertyValue('--block-font-meetingReports'),
+    ).toBe('11pt')
+    for (const secSelector of [
+      '[data-section-id="p3-offerings"]',
+      '[data-section-id="p3-meeting-reports"]',
+    ]) {
+      const sec = framedPage.querySelector(secSelector) as HTMLElement
+      expect(sec.innerHTML).not.toContain('text-[')
+    }
   })
 
-  it('【献金報告】が上段・小見出し＋全幅・全角1文字相当gap＋右寄せ累計で統一表示される', () => {
+  it('【献金報告】が上段全角括弧見出し＋全幅（改行・タブ跨ぎ）・全角1文字相当gap＋右寄せ累計で統一表示される', () => {
     const doc = createFactorySamplePreset()
     doc.page3.offerings = {
       worshipAmount: '28,937円',
@@ -411,7 +439,7 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
           id: 'sp-xmas',
           label: 'クリスマス',
           names:
-            '架空一郎　架空二郎\n架空三郎　清水　誠　中村　良子・健・優',
+            '架空一郎\t架空二郎\n架空三郎　清水　誠　中村　良子・健・優',
           cumulative: '499,000円',
         },
         {
@@ -430,26 +458,25 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     expect(offSection).not.toBeNull()
     if (!offSection) return
 
-    // セクション自体も w-full を維持し、旧左ラベル（（誕　生）等）や固定6emカラム・28em上限を使わない
+    // セクション自体も w-full を維持し、固定6emカラム・28em上限・中点を使わない
     expect(offSection.className).toContain('w-full')
-    expect(offSection.textContent).not.toContain('（誕　生）')
-    expect(offSection.textContent).not.toContain('（受　洗）')
-    expect(offSection.textContent).not.toContain('（クリスマス）')
+    expect(offSection.textContent).not.toContain('■')
     expect(offSection.querySelector('.grid-cols-\\[6em_minmax\\(0\\,1fr\\)\\]')).toBeNull()
     expect(offSection.querySelector('.max-w-\\[28em\\]')).toBeNull()
 
-    // 礼拝・月定の金額行（・ 礼拝 / ・ 月定、下部区分線なし・自然余白のみ）を維持
+    // 礼拝・月定の金額行（（礼　拝） / （月　定）、下部区分線なし・自然余白のみ）を維持
     const headerAmounts = offSection.querySelector(
       '[data-offering-header-amounts="true"]',
     ) as HTMLElement | null
     expect(headerAmounts).not.toBeNull()
     expect(headerAmounts?.className).not.toContain('border-b')
     expect(headerAmounts?.className).toContain('mb-[0.2em]')
-    const headerText = headerAmounts?.textContent?.replace(/\s+/g, ' ').trim()
-    expect(headerText).toContain('・ 礼拝')
+    const headerText = headerAmounts?.textContent ?? ''
+    expect(headerText).toContain('（礼　拝）')
     expect(headerText).toContain('28,937円')
-    expect(headerText).toContain('・ 月定')
+    expect(headerText).toContain('（月　定）')
     expect(headerText).toContain('270,000円')
+    expect(headerText).not.toContain('・')
 
     // 該当者0件の項目は非表示
     expect(
@@ -462,13 +489,13 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
       offSection.querySelector('[data-offering-category="designated"]'),
     ).toBeNull()
 
-    // 小見出しは「・ 誕生」「・ 受洗」「・ 感謝」「・ クリスマス」「・ イースター」（縮小クラスなし）
-    for (const [key, label] of [
-      ['birth', '誕生'],
-      ['baptism', '受洗'],
-      ['thanksgiving', '感謝'],
-      ['sp-xmas', 'クリスマス'],
-      ['sp-cum-only', 'イースター'],
+    // 小見出しは「（誕　生）」「（受　洗）」「（感　謝）」「（クリスマス）」「（イースター）」（縮小クラスなし）
+    for (const [key, expectedHeading] of [
+      ['birth', '（誕　生）'],
+      ['baptism', '（受　洗）'],
+      ['thanksgiving', '（感　謝）'],
+      ['sp-xmas', '（クリスマス）'],
+      ['sp-cum-only', '（イースター）'],
     ] as const) {
       const cat = offSection.querySelector(
         `[data-offering-category="${key}"]`,
@@ -479,9 +506,7 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
       expect(heading?.className).toContain('bulletin-bold')
       expect(heading?.className).toContain('font-bold')
       expect(heading?.className).not.toContain('text-[')
-      expect(heading?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-        `・ ${label}`,
-      )
+      expect(heading?.textContent).toBe(expectedHeading)
     }
 
     // 名前行は全幅 + pl-[0.75em] インデント + gap-x-[1em]、単一半角スペース入り個人名と家族表記は分割されない
@@ -513,6 +538,12 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     expect(xmasRows).toHaveLength(1)
     expect(xmasRows[0].className).toContain('gap-x-[1em]')
     expect(xmasRows[0].className).not.toMatch(/max-w-\[|pr-/)
+    expect(within(xmasCat).getByText('架空一郎').className).toContain(
+      'whitespace-nowrap',
+    )
+    expect(within(xmasCat).getByText('架空二郎').className).toContain(
+      'whitespace-nowrap',
+    )
     const shimizuSpan = within(xmasCat).getByText(
       (_content, el) =>
         el?.tagName === 'SPAN' && el.textContent === '清水　誠',
@@ -547,8 +578,8 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     expect(
       printPage3.querySelector(
         '[data-section-id="p3-offerings"] [data-offering-category="sp-xmas"] h3',
-      )?.textContent?.replace(/\s+/g, ' ').trim(),
-    ).toBe('・ クリスマス')
+      )?.textContent,
+    ).toBe('（クリスマス）')
 
     doc.page3.offeringsPage = 2
     const printOn2 = render(<PrintSheets doc={doc} />)
@@ -558,8 +589,8 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     expect(
       printPage2.querySelector(
         '[data-section-id="p3-offerings"] [data-offering-category="sp-xmas"] h3',
-      )?.textContent?.replace(/\s+/g, ' ').trim(),
-    ).toBe('・ クリスマス')
+      )?.textContent,
+    ).toBe('（クリスマス）')
 
     // 礼拝・月定のみ入力されて下位項目が0件の場合は下線も下部余白も付けない
     const amountOnlyDoc = createFactorySamplePreset()

@@ -53,10 +53,19 @@ function BulletDot({ className = '' }: { className?: string }) {
   )
 }
 
+export function formatCategoryLabel(label: string): string {
+  const trimmed = label.trim()
+  const chars = Array.from(trimmed.replace(/[\s\u3000]+/g, ''))
+  if (chars.length === 2) {
+    return `（${chars[0]}　${chars[1]}）`
+  }
+  return `（${trimmed}）`
+}
+
 function CategorySubheading({ label }: { label: string }) {
   return (
     <h3 className="bulletin-bold m-0 leading-[1.15] font-bold tracking-[0.02em] text-neutral-900">
-      <BulletDot /> {label}
+      {formatCategoryLabel(label)}
     </h3>
   )
 }
@@ -202,7 +211,7 @@ function OfferingRow({
 
   const tokens = value
     .split(/\r?\n/)
-    .flatMap((line) => tokenizeOfferingEntries(line))
+    .flatMap((line) => tokenizeOfferingEntries(line.replace(/\t+/g, '\u3000')))
   const trimmedCum = formatOfferingAmount(cumulative ?? '').trim()
   const cumulativeText = trimmedCum ? `（累計：${trimmedCum}）` : ''
 
@@ -392,23 +401,23 @@ export function OfferingsSection({
         {hasHeaderAmounts && (
           <div
             data-offering-header-amounts="true"
-            className={`flex w-full flex-wrap items-baseline gap-x-[2em] tabular-nums ${
+            className={`flex w-full flex-wrap items-baseline gap-x-[1.5em] tabular-nums ${
               hasOfferingCategories ? 'mb-[0.2em]' : ''
             }`.trim()}
           >
             <span className="inline-flex items-baseline whitespace-nowrap">
               <span className="bulletin-bold font-bold text-neutral-900">
-                <BulletDot /> 礼拝
+                {formatCategoryLabel('礼拝')}
               </span>
-              <span className="ml-[1em]">
+              <span className="ml-[0.5em]">
                 {formatOfferingAmount(offerings.worshipAmount)}
               </span>
             </span>
             <span className="inline-flex items-baseline whitespace-nowrap">
               <span className="bulletin-bold font-bold text-neutral-900">
-                <BulletDot /> 月定
+                {formatCategoryLabel('月定')}
               </span>
-              <span className="ml-[1em]">
+              <span className="ml-[0.5em]">
                 {formatOfferingAmount(offerings.monthlyAmount)}
               </span>
             </span>
