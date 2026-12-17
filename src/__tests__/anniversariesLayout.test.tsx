@@ -411,7 +411,7 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
           id: 'sp-xmas',
           label: 'クリスマス',
           names:
-            '架空一郎　架空二郎　架空三郎　清水　誠　中村　良子・健・優',
+            '架空一郎　架空二郎\n架空三郎　清水　誠　中村　良子・健・優',
           cumulative: '499,000円',
         },
         {
@@ -430,19 +430,21 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     expect(offSection).not.toBeNull()
     if (!offSection) return
 
-    // 旧左ラベル（（誕　生）等）や固定6emカラム・28em上限を使わない
+    // セクション自体も w-full を維持し、旧左ラベル（（誕　生）等）や固定6emカラム・28em上限を使わない
+    expect(offSection.className).toContain('w-full')
     expect(offSection.textContent).not.toContain('（誕　生）')
     expect(offSection.textContent).not.toContain('（受　洗）')
     expect(offSection.textContent).not.toContain('（クリスマス）')
     expect(offSection.querySelector('.grid-cols-\\[6em_minmax\\(0\\,1fr\\)\\]')).toBeNull()
     expect(offSection.querySelector('.max-w-\\[28em\\]')).toBeNull()
 
-    // 礼拝・月定の金額行（・ 礼拝 / ・ 月定 + 下部区分線）を維持
+    // 礼拝・月定の金額行（・ 礼拝 / ・ 月定、下部区分線なし・自然余白のみ）を維持
     const headerAmounts = offSection.querySelector(
       '[data-offering-header-amounts="true"]',
     ) as HTMLElement | null
     expect(headerAmounts).not.toBeNull()
-    expect(headerAmounts?.className).toContain('border-b-[0.6px]')
+    expect(headerAmounts?.className).not.toContain('border-b')
+    expect(headerAmounts?.className).toContain('mb-[0.2em]')
     const headerText = headerAmounts?.textContent?.replace(/\s+/g, ' ').trim()
     expect(headerText).toContain('・ 礼拝')
     expect(headerText).toContain('28,937円')
@@ -504,6 +506,13 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     const xmasCat = offSection.querySelector(
       '[data-offering-category="sp-xmas"]',
     ) as HTMLElement
+    const xmasBody = xmasCat.querySelector('div') as HTMLElement
+    expect(xmasBody.className).toContain('pl-[0.75em]')
+    expect(xmasBody.className).not.toMatch(/max-w-\[|pr-/)
+    const xmasRows = xmasBody.querySelectorAll('.flex.w-full.min-w-0.flex-wrap')
+    expect(xmasRows).toHaveLength(1)
+    expect(xmasRows[0].className).toContain('gap-x-[1em]')
+    expect(xmasRows[0].className).not.toMatch(/max-w-\[|pr-/)
     const shimizuSpan = within(xmasCat).getByText(
       (_content, el) =>
         el?.tagName === 'SPAN' && el.textContent === '清水　誠',
@@ -522,8 +531,9 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     const cumOnlyCat = offSection.querySelector(
       '[data-offering-category="sp-cum-only"]',
     ) as HTMLElement
-    const cumOnlyDiv = within(cumOnlyCat).getByText('（累計：50,000円）')
-    expect(cumOnlyDiv.className).toContain('text-right')
+    const cumOnlySpan = within(cumOnlyCat).getByText('（累計：50,000円）')
+    expect(cumOnlySpan.className).toContain('ml-auto')
+    expect(cumOnlySpan.className).toContain('text-right')
 
     // 自動調整CSS変数バインディング維持
     expect(offSection.style.fontSize).toContain('--block-font-offerings')
@@ -551,7 +561,7 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
       )?.textContent?.replace(/\s+/g, ' ').trim(),
     ).toBe('・ クリスマス')
 
-    // 礼拝・月定のみ入力されて下位項目が0件の場合は下線を表示しない
+    // 礼拝・月定のみ入力されて下位項目が0件の場合は下線も下部余白も付けない
     const amountOnlyDoc = createFactorySamplePreset()
     amountOnlyDoc.page3.offerings = {
       worshipAmount: '28,937円',
@@ -569,7 +579,8 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
       '[data-offering-header-amounts="true"]',
     ) as HTMLElement | null
     expect(amountOnlyHeader).not.toBeNull()
-    expect(amountOnlyHeader?.className).not.toContain('border-b-[0.6px]')
+    expect(amountOnlyHeader?.className).not.toContain('border-b')
+    expect(amountOnlyHeader?.className).not.toContain('mb-[0.2em]')
   })
 
   it('【集会報告】の新規日付行に「・」が付き、「〃」行・空日付行には付かない（3面・4面印刷出力含む）', () => {

@@ -200,10 +200,9 @@ function OfferingRow({
 }) {
   if (!value.trim() && !cumulative?.trim()) return null
 
-  const tokenLines = value
-    .split('\n')
-    .map((line) => tokenizeOfferingEntries(line))
-    .filter((tokens) => tokens.length > 0)
+  const tokens = value
+    .split(/\r?\n/)
+    .flatMap((line) => tokenizeOfferingEntries(line))
   const trimmedCum = formatOfferingAmount(cumulative ?? '').trim()
   const cumulativeText = trimmedCum ? `（累計：${trimmedCum}）` : ''
 
@@ -214,38 +213,25 @@ function OfferingRow({
     >
       <CategorySubheading label={label} />
       <div className={`mt-[0.04em] w-full min-w-0 ${CATEGORY_BODY_INDENT_CLASS}`}>
-        {tokenLines.map((tokens, lineIdx) => {
-          const isLastLine = lineIdx === tokenLines.length - 1
-          return (
-            <div
-              key={lineIdx}
-              className="flex w-full min-w-0 flex-wrap items-baseline gap-x-[1em]"
+        <div className="flex w-full min-w-0 flex-wrap items-baseline gap-x-[1em]">
+          {tokens.map((token, tokIdx) => (
+            <span
+              key={tokIdx}
+              className={
+                calcFullwidthCharUnits(token) > 24
+                  ? 'min-w-0 max-w-full break-words'
+                  : 'whitespace-nowrap'
+              }
             >
-              {tokens.map((token, tokIdx) => (
-                <span
-                  key={tokIdx}
-                  className={
-                    calcFullwidthCharUnits(token) > 24
-                      ? 'min-w-0 max-w-full break-words'
-                      : 'whitespace-nowrap'
-                  }
-                >
-                  {token}
-                </span>
-              ))}
-              {isLastLine && cumulativeText && (
-                <span className="ml-auto shrink-0 text-right tabular-nums whitespace-nowrap">
-                  {cumulativeText}
-                </span>
-              )}
-            </div>
-          )
-        })}
-        {tokenLines.length === 0 && cumulativeText && (
-          <div className="w-full text-right tabular-nums whitespace-nowrap">
-            {cumulativeText}
-          </div>
-        )}
+              {token}
+            </span>
+          ))}
+          {cumulativeText && (
+            <span className="ml-auto shrink-0 text-right tabular-nums whitespace-nowrap">
+              {cumulativeText}
+            </span>
+          )}
+        </div>
       </div>
     </div>
   )
@@ -304,7 +290,7 @@ export function AnniversariesSection({
   return (
     <div
       data-section-id="p3-anniversaries"
-      className={`${gapClass} ${interactive ? 'preview-interactive-block' : ''}`.trim()}
+      className={`w-full ${gapClass} ${interactive ? 'preview-interactive-block' : ''}`.trim()}
       style={
         targetPage === 'page3'
           ? getBlockContainerStyle('anniversaries')
@@ -327,7 +313,7 @@ export function AnniversariesSection({
       )}
       <SectionBadge title="【今週の記念日】" />
       <div
-        className="bulletin-p-gap flex flex-col"
+        className="bulletin-p-gap flex w-full flex-col"
         style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.34)' }}
       >
         <AnniversaryGroup
@@ -379,7 +365,7 @@ export function OfferingsSection({
   return (
     <div
       data-section-id="p3-offerings"
-      className={`${gapClass} ${interactive ? 'preview-interactive-block' : ''}`.trim()}
+      className={`w-full ${gapClass} ${interactive ? 'preview-interactive-block' : ''}`.trim()}
       style={
         targetPage === 'page3' ? getBlockContainerStyle('offerings') : undefined
       }
@@ -400,16 +386,14 @@ export function OfferingsSection({
       )}
       <SectionBadge title="【献 金 報 告】" />
       <div
-        className="bulletin-p-gap flex flex-col"
+        className="bulletin-p-gap flex w-full flex-col"
         style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.34)' }}
       >
         {hasHeaderAmounts && (
           <div
             data-offering-header-amounts="true"
             className={`flex w-full flex-wrap items-baseline gap-x-[2em] tabular-nums ${
-              hasOfferingCategories
-                ? 'mb-[0.05em] border-b-[0.6px] border-neutral-400 pb-[0.2em]'
-                : ''
+              hasOfferingCategories ? 'mb-[0.2em]' : ''
             }`.trim()}
           >
             <span className="inline-flex items-baseline whitespace-nowrap">
