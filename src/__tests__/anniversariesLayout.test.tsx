@@ -1,5 +1,7 @@
-import { cleanup, render, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, within } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
+import { Page3Editor } from '../components/editor/Page3Editor'
 import { A5PageFrame } from '../components/preview/A5PageFrame'
 import {
   formatCategoryLabel,
@@ -8,8 +10,16 @@ import {
   shouldUsePerDayAnniversaryLayout,
 } from '../components/preview/Page3Preview'
 import { PrintSheets } from '../components/preview/PrintSheets'
-import { createFactorySamplePreset } from '../data/samplePreset'
+import {
+  createFactorySamplePreset,
+  createSamplePreset,
+} from '../data/samplePreset'
+import type { LongLabelStyle } from '../types/bulletin'
 import { DEFAULT_DENSITY_BY_PAGE } from '../utils/autoFit'
+import {
+  loadCustomDefaults,
+  saveCustomDefaults,
+} from '../utils/customDefaults'
 import { getFontOption } from '../utils/fonts'
 
 function buildNo38ShapedDoc() {
@@ -1004,5 +1014,215 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     ) as HTMLElement[]
     expect(rows).toHaveLength(1)
     expect(rows[0].children[0].textContent).toBe('・12月17日(木)')
+  })
+
+  it('献金報告の長めラベル調整（横幅・字間）が3文字以上の全ラベルに即時・印刷出力まで適用され、2文字項目は維持される', () => {
+    const doc = createFactorySamplePreset()
+    doc.page3.offeringLongLabelScaleX = 68
+    doc.page3.offeringLongLabelLetterSpacingEm = -0.02
+    doc.page3.offerings = {
+      worshipAmount: '20,000円',
+      monthlyAmount: '100,000円',
+      birth: '青木太郎',
+      baptism: '石井花子',
+      marriage: '',
+      memorial: '上田一郎',
+      thanksgiving: '遠藤次郎',
+      designated: '大野美咲',
+      specialOfferings: [
+        { id: 'sp-short', label: '特別', names: '木村健太', cumulative: '' },
+        {
+          id: 'sp-xmas',
+          label: 'クリスマス',
+          names: '小林陽子',
+          cumulative: '120,000円',
+        },
+        {
+          id: 'sp-easter',
+          label: 'イースター',
+          names: '清水誠',
+          cumulative: '',
+        },
+        {
+          id: 'sp-social',
+          label: '社会事業',
+          names: '中村良子',
+          cumulative: '',
+        },
+        {
+          id: 'sp-thanks',
+          label: '感謝祭',
+          names: '森一郎',
+          cumulative: '',
+        },
+      ],
+    }
+
+    const initialView = render(<Page3Preview doc={doc} />)
+    const offSection = initialView.container.querySelector(
+      '[data-section-id="p3-offerings"]',
+    ) as HTMLElement
+
+    // 2文字カテゴリ（礼拝・月定・誕生・受洗・就眠・感謝・指定・特別）には長めラベル用縮小を適用しない
+    const headerAmounts = offSection.querySelector(
+      '[data-offering-header-amounts="true"]',
+    ) as HTMLElement
+    expect(
+      headerAmounts.querySelector('[data-offering-long-label-inner="true"]'),
+    ).toBeNull()
+
+    for (const twoCharKey of [
+      'birth',
+      'baptism',
+      'memorial',
+      'thanksgiving',
+      'designated',
+      'sp-short',
+    ] as const) {
+      const row = offSection.querySelector(
+        `[data-offering-category="${twoCharKey}"]`,
+      ) as HTMLElement
+      expect(
+        row.querySelector('[data-offering-long-label-inner="true"]'),
+      ).toBeNull()
+    }
+
+    // 3文字以上の全カテゴリ（クリスマス・イースター・社会事業・感謝祭）へ scaleX / letterSpacing が適用される
+    for (const [key, expectedHeading] of [
+      ['sp-xmas', '（クリスマス）'],
+      ['sp-easter', '（イースター）'],
+      ['sp-social', '（社会事業）'],
+      ['sp-thanks', '（感謝祭）'],
+    ] as const) {
+      const row = offSection.querySelector(
+        `[data-offering-category="${key}"]`,
+      ) as HTMLElement
+      const h3 = row.querySelector('h3') as HTMLElement
+      expect(h3.textContent).toBe(expectedHeading)
+      const inner = row.querySelector(
+        '[data-offering-long-label-inner="true"]',
+      ) as HTMLElement | null
+      expect(inner).not.toBeNull()
+      expect(inner?.style.transform).toBe('scaleX(0.68)')
+      expect(inner?.style.transformOrigin).toBe('left center')
+      expect(inner?.style.letterSpacing).toBe('-0.02em')
+    }
+
+    // 数値変更時の即時反映 & PrintSheets（3面・2面移動）での同一出力確認
+    doc.page3.offeringLongLabelScaleX = 82
+    doc.page3.offeringLongLabelLetterSpacingEm = -0.05
+
+    const updatedView = render(<Page3Preview doc={doc} />)
+    for (const key of ['sp-xmas', 'sp-easter', 'sp-social', 'sp-thanks']) {
+      const inner = updatedView.container.querySelector(
+        `[data-offering-category="${key}"] [data-offering-long-label-inner="true"]`,
+      ) as HTMLElement
+      expect(inner.style.transform).toBe('scaleX(0.82)')
+      expect(inner.style.letterSpacing).toBe('-0.05em')
+    }
+
+    const printOn3 = render(<PrintSheets doc={doc} />)
+    for (const key of ['sp-xmas', 'sp-easter']) {
+      const inner = printOn3.container.querySelector(
+        `[data-page="page3"] [data-offering-category="${key}"] [data-offering-long-label-inner="true"]`,
+      ) as HTMLElement
+      expect(inner.style.transform).toBe('scaleX(0.82)')
+      expect(inner.style.letterSpacing).toBe('-0.05em')
+    }
+
+    doc.page3.offeringsPage = 2
+    const printOn2 = render(<PrintSheets doc={doc} />)
+    const printPage2Easter = printOn2.container.querySelector(
+      '[data-page="page2"] [data-offering-category="sp-easter"] [data-offering-long-label-inner="true"]',
+    ) as HTMLElement
+    expect(printPage2Easter.style.transform).toBe('scaleX(0.82)')
+    expect(printPage2Easter.style.letterSpacing).toBe('-0.05em')
+  })
+
+  it('Page3Editor の「献金報告の長めラベル調整」でデフォルト保存とリセットが正しく連動する', () => {
+    localStorage.clear()
+    try {
+      function Harness() {
+        const [customDefaults, setCustomDefaults] = useState(() =>
+          loadCustomDefaults(),
+        )
+        const [doc, setDoc] = useState(() => createSamplePreset(customDefaults))
+        const handleSaveOfferingDefault = (style: LongLabelStyle) => {
+          setCustomDefaults((prev) => {
+            const next = { ...prev, offeringLongLabel: { ...style } }
+            saveCustomDefaults(next)
+            return next
+          })
+        }
+        return (
+          <Page3Editor
+            doc={doc}
+            customDefaults={customDefaults}
+            onUpdateDoc={setDoc}
+            onChangeDensity={(next) =>
+              setDoc((prev) => ({
+                ...prev,
+                density: { ...prev.density, page3: next },
+              }))
+            }
+            onSaveOfferingLongLabelDefault={handleSaveOfferingDefault}
+            onJumpToPage2Notices={() => {}}
+          />
+        )
+      }
+
+      const { getByRole, getByTitle, getByText } = render(<Harness />)
+      fireEvent.click(getByRole('button', { name: '献金報告' }))
+      fireEvent.click(getByTitle('献金報告の間隔・長めラベル幅を微調整'))
+
+      const panelTitle = getByText('献金報告の長めラベル調整（（クリスマス）等）')
+      const panel = panelTitle.closest('div.rounded-md') as HTMLElement
+      expect(panel).not.toBeNull()
+
+      const widthSlider = within(panel).getByLabelText(
+        /^横幅（水平倍率）/,
+      ) as HTMLInputElement
+      const lsSlider = within(panel).getByLabelText(/^字間/) as HTMLInputElement
+
+      // 未保存時は工場出荷値（68% / -0.02em）から調整・リセットできる
+      expect(widthSlider.value).toBe('68')
+      expect(lsSlider.value).toBe('-0.02')
+
+      fireEvent.change(widthSlider, { target: { value: '80' } })
+      fireEvent.change(lsSlider, { target: { value: '-0.05' } })
+      expect(widthSlider.value).toBe('80')
+      expect(lsSlider.value).toBe('-0.05')
+
+      fireEvent.click(within(panel).getByRole('button', { name: 'リセット' }))
+      expect(widthSlider.value).toBe('68')
+      expect(lsSlider.value).toBe('-0.02')
+
+      // デフォルト保存後は localStorage に保存され、新規作成・リセットの基準になる
+      fireEvent.change(widthSlider, { target: { value: '74' } })
+      fireEvent.change(lsSlider, { target: { value: '-0.03' } })
+      fireEvent.click(
+        within(panel).getByRole('button', { name: 'デフォルト保存' }),
+      )
+
+      const saved = loadCustomDefaults()
+      expect(saved.offeringLongLabel).toEqual({
+        scaleX: 74,
+        letterSpacingEm: -0.03,
+      })
+      expect(within(panel).getByText('基準設定済')).toBeTruthy()
+
+      const nextDoc = createSamplePreset(saved)
+      expect(nextDoc.page3.offeringLongLabelScaleX).toBe(74)
+      expect(nextDoc.page3.offeringLongLabelLetterSpacingEm).toBe(-0.03)
+
+      fireEvent.change(widthSlider, { target: { value: '90' } })
+      expect(widthSlider.value).toBe('90')
+      fireEvent.click(within(panel).getByRole('button', { name: 'リセット' }))
+      expect(widthSlider.value).toBe('74')
+      expect(lsSlider.value).toBe('-0.03')
+    } finally {
+      cleanup()
+      localStorage.clear()
+    }
   })
 })
