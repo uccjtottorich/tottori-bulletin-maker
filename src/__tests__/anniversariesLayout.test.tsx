@@ -156,11 +156,19 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
       )
     }
 
-    // per-day グリッド（左列日付+パイプ、右列名前でぶら下げインデント）
+    // per-day グリッド（左列日付+パイプ、右列名前でぶら下げインデント、全幅使用）
     const perDayGrid = baptismGroup.querySelector(
       '.grid.grid-cols-\\[auto_minmax\\(0\\,1fr\\)\\]',
     ) as HTMLElement | null
     expect(perDayGrid).not.toBeNull()
+    expect(perDayGrid?.className).toContain('w-full')
+    expect(perDayGrid?.className).not.toMatch(/max-w-\[|pr-/)
+    const nameCols = perDayGrid?.querySelectorAll('div') ?? []
+    expect(nameCols.length).toBe(7)
+    for (const col of nameCols) {
+      expect(col.className).toContain('w-full')
+      expect(col.className).not.toMatch(/max-w-\[|pr-/)
+    }
     const pipes = Array.from(baptismGroup.querySelectorAll('span')).filter(
       (el) => el.textContent === '|',
     )
@@ -255,7 +263,7 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
       printPage3After.querySelector('[data-section-id="p3-anniversaries"]'),
     ).toBeNull()
 
-    // A5PageFrame 経由の自動調整変数バインディング確認
+    // A5PageFrame 経由の自動調整変数バインディングおよび基準サイズ(1em)継承の確認
     doc.page3.anniversariesPage = 3
     const framed = render(
       <A5PageFrame
@@ -270,13 +278,89 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
       '[data-page="page3"]',
     ) as HTMLElement
     expect(
+      framedPage.style.getPropertyValue('--block-font-anniversaries'),
+    ).toBe('11pt')
+    expect(
       framedPage.style.getPropertyValue('--block-lh-anniversaries'),
     ).toBe('1.32')
-    const framedBody = framedPage.querySelector(
-      '[data-anniversary-category="baptism"] > div',
+
+    const annSection = framedPage.querySelector(
+      '[data-section-id="p3-anniversaries"]',
     ) as HTMLElement
-    expect(framedBody.style.lineHeight).toBe(
-      'max(1.05, var(--block-lh-anniversaries, var(--page-line-height, 1.32)) * 0.94)',
+    expect(annSection.style.fontSize).toBe(
+      'var(--block-font-anniversaries, var(--page-font-size))',
     )
+    expect(annSection.style.lineHeight).toBe(
+      'var(--block-lh-anniversaries, var(--page-line-height))',
+    )
+
+    // h3 小見出し・per-day / inline 本文のいずれも text-[...] や inline style で縮小しない
+    for (const category of ['birth', 'baptism', 'memorial'] as const) {
+      const group = framedPage.querySelector(
+        `[data-anniversary-category="${category}"]`,
+      ) as HTMLElement
+      const heading = group.querySelector('h3') as HTMLElement
+      const body = group.querySelector('div') as HTMLElement
+      expect(heading.className).not.toContain('text-[')
+      expect(heading.style.fontSize).toBe('')
+      expect(heading.style.transform).toBe('')
+      expect(body.className).not.toContain('text-[')
+      expect(body.style.fontSize).toBe('')
+      expect(body.style.lineHeight).toBe('')
+      expect(body.style.transform).toBe('')
+    }
+
+    // 今週の記念日の文字サイズスライダー(fontSizeOffsetPt)変更が --block-font-anniversaries に反映される
+    const shrunkDensity = {
+      ...DEFAULT_DENSITY_BY_PAGE.page3,
+      blockOverrides: {
+        ...DEFAULT_DENSITY_BY_PAGE.page3.blockOverrides,
+        anniversaries: {
+          ...DEFAULT_DENSITY_BY_PAGE.page3.blockOverrides.anniversaries,
+          fontSizeOffsetPt: -1.0,
+        },
+      },
+    }
+    const shrunkFrame = render(
+      <A5PageFrame
+        pageKey="page3"
+        density={shrunkDensity}
+        fontOption={getFontOption('ud-kyokasho')}
+      >
+        <Page3Preview doc={doc} />
+      </A5PageFrame>,
+    )
+    const shrunkPage = shrunkFrame.container.querySelector(
+      '[data-page="page3"]',
+    ) as HTMLElement
+    expect(
+      shrunkPage.style.getPropertyValue('--block-font-anniversaries'),
+    ).toBe('10pt')
+
+    const enlargedDensity = {
+      ...DEFAULT_DENSITY_BY_PAGE.page3,
+      blockOverrides: {
+        ...DEFAULT_DENSITY_BY_PAGE.page3.blockOverrides,
+        anniversaries: {
+          ...DEFAULT_DENSITY_BY_PAGE.page3.blockOverrides.anniversaries,
+          fontSizeOffsetPt: 1.5,
+        },
+      },
+    }
+    const enlargedFrame = render(
+      <A5PageFrame
+        pageKey="page3"
+        density={enlargedDensity}
+        fontOption={getFontOption('ud-kyokasho')}
+      >
+        <Page3Preview doc={doc} />
+      </A5PageFrame>,
+    )
+    const enlargedPage = enlargedFrame.container.querySelector(
+      '[data-page="page3"]',
+    ) as HTMLElement
+    expect(
+      enlargedPage.style.getPropertyValue('--block-font-anniversaries'),
+    ).toBe('12.5pt')
   })
 })

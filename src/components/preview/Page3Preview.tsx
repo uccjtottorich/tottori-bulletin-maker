@@ -1,4 +1,4 @@
-import { Fragment, type CSSProperties } from 'react'
+import { Fragment } from 'react'
 import type {
   AnniversaryEntry,
   BulletinDocument,
@@ -34,11 +34,6 @@ interface Page3PreviewProps {
 
 const ANNIVERSARY_PER_DAY_MAX_NAMES_THRESHOLD = 3
 const ANNIVERSARY_PER_DAY_TOTAL_NAMES_THRESHOLD = 12
-
-const ANNIVERSARY_BODY_STYLE: CSSProperties = {
-  lineHeight:
-    'max(1.05, var(--block-lh-anniversaries, var(--page-line-height, 1.32)) * 0.94)',
-}
 
 export function shouldUsePerDayAnniversaryLayout(
   entries: ReadonlyArray<{ names: readonly string[] }>,
@@ -114,19 +109,16 @@ function AnniversaryGroup({
     <div
       data-anniversary-category={categoryKey}
       data-anniversary-layout={isPerDay ? 'per-day' : 'inline'}
-      className="flex flex-col"
+      className="flex w-full flex-col"
     >
-      <h3 className="bulletin-bold m-0 text-[0.84em] leading-[1.06] font-bold tracking-[0.02em] text-neutral-900">
+      <h3 className="bulletin-bold m-0 leading-[1.15] font-bold tracking-[0.02em] text-neutral-900">
         <span className="inline-block align-[0.08em] text-[0.76em] leading-none">
           ■
         </span>{' '}
         {label}
       </h3>
       {isPerDay ? (
-        <div
-          className="mt-[0.04em] grid grid-cols-[auto_minmax(0,1fr)] items-baseline text-[0.94em]"
-          style={ANNIVERSARY_BODY_STYLE}
-        >
+        <div className="mt-[0.04em] grid w-full grid-cols-[auto_minmax(0,1fr)] items-baseline">
           {parsed.map((item) => (
             <Fragment key={item.id}>
               <span className="flex items-baseline justify-end pr-[0.35em] tabular-nums whitespace-nowrap">
@@ -140,17 +132,14 @@ function AnniversaryGroup({
                   </span>
                 )}
               </span>
-              <div className="flex min-w-0 flex-wrap items-baseline">
+              <div className="flex min-w-0 w-full flex-wrap items-baseline">
                 <AnniversaryNameList entryId={item.id} names={item.names} />
               </div>
             </Fragment>
           ))}
         </div>
       ) : (
-        <div
-          className="mt-[0.04em] flex min-w-0 flex-wrap items-baseline gap-x-[1.05em] text-[0.94em]"
-          style={ANNIVERSARY_BODY_STYLE}
-        >
+        <div className="mt-[0.04em] flex w-full min-w-0 flex-wrap items-baseline gap-x-[1.05em]">
           {parsed.map((item) => {
             const inlineDayText = item.dayText.replace(/^\u2007+/, '')
             const totalUnits =
