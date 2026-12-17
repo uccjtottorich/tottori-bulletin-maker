@@ -46,7 +46,7 @@ const SECTION_BADGE_BODY_GAP = 'max(var(--page-p-gap, 2.5pt), 0.28em)'
 export function BulletDot({ className = '' }: { className?: string }) {
   return (
     <span
-      className={`ml-[-0.25em] mr-[-0.25em] inline-block leading-none ${className}`.trim()}
+      className={`ml-[-0.25em] mr-[-0.42em] inline-block leading-none ${className}`.trim()}
       aria-hidden="true"
     >
       ・
@@ -516,27 +516,30 @@ export function MeetingReportsSection({
           marginTop: SECTION_BADGE_BODY_GAP,
         }}
       >
-        {meetingReports.map((rep) => (
-          <div
-            key={rep.id}
-            className="grid grid-cols-[7.6em_1fr_3.6em] items-baseline gap-x-1.5"
-          >
-            <div className="tabular-nums whitespace-nowrap">
-              {rep.sameAsAbove ? (
-                <span className="inline-block w-full text-center">〃</span>
-              ) : rep.dateText.trim() ? (
-                <>
-                  <BulletDot />
-                  {formatFigureSpaceDate(rep.dateText)}
-                </>
-              ) : null}
+        {meetingReports.map((rep) => {
+          const trimmedDate = rep.dateText.trim()
+          return (
+            <div
+              key={rep.id}
+              className="grid grid-cols-[7.6em_1fr_3.6em] items-baseline gap-x-1.5"
+            >
+              <div className="tabular-nums whitespace-nowrap">
+                {rep.sameAsAbove ? (
+                  <span className="inline-block w-full text-center">〃</span>
+                ) : trimmedDate ? (
+                  <>
+                    <BulletDot />
+                    {formatFigureSpaceDate(trimmedDate)}
+                  </>
+                ) : null}
+              </div>
+              <div className="min-w-0">{formatFigureSpaceText(rep.title)}</div>
+              <div className="text-right tabular-nums whitespace-nowrap">
+                {formatMeetingReportCount(rep.count)}
+              </div>
             </div>
-            <div className="min-w-0">{formatFigureSpaceText(rep.title)}</div>
-            <div className="text-right tabular-nums whitespace-nowrap">
-              {formatMeetingReportCount(rep.count)}
-            </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
     </div>
   )

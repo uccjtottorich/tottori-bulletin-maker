@@ -127,7 +127,7 @@ function MeetingTable({ items }: { items: MeetingItem[] }) {
               ) : trimmedDate ? (
                 <>
                   <BulletDot />
-                  {formatFigureSpaceDate(item.dateText)}
+                  {formatFigureSpaceDate(trimmedDate)}
                 </>
               ) : null}
             </div>

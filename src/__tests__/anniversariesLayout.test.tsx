@@ -691,9 +691,18 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     expect(rows[0].children[0].textContent?.replace(/\s+/g, ' ').trim()).toBe(
       '・12月13日(日)',
     )
+    const mrFirstDot = rows[0].children[0].querySelector(
+      'span[aria-hidden="true"]',
+    )
+    expect(mrFirstDot?.textContent).toBe('・')
+    expect(mrFirstDot?.className).toContain('ml-[-0.25em]')
+    expect(mrFirstDot?.className).toContain('mr-[-0.42em]')
     expect(rows[1].children[0].textContent?.replace(/\s+/g, ' ').trim()).toBe(
       '〃',
     )
+    const mrSameSpan = rows[1].children[0].querySelector('span')
+    expect(mrSameSpan?.className).not.toContain('pl-[0.75em]')
+    expect(mrSameSpan?.className).toContain('text-center')
     expect(rows[2].children[0].textContent?.replace(/\s+/g, ' ').trim()).toBe(
       '',
     )
@@ -722,5 +731,31 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
         .querySelector('[data-section-id="p3-meeting-reports"]')
         ?.textContent?.replace(/\s+/g, ' '),
     ).toContain('・12月17日(木)')
+  })
+
+  it('【集会報告】の日付先頭に空白があってもトリムされ、「・」直後に余分な空白が入らない', () => {
+    const doc = createFactorySamplePreset()
+    doc.page3.meetingReports = [
+      {
+        id: 'mr-leading-space',
+        dateText: ' 12月17日(木)',
+        sameAsAbove: false,
+        title: '祈祷会',
+        count: '10名',
+      },
+    ]
+
+    const { container } = render(<Page3Preview doc={doc} />)
+    const mrSection = container.querySelector(
+      '[data-section-id="p3-meeting-reports"]',
+    ) as HTMLElement | null
+    expect(mrSection).not.toBeNull()
+    if (!mrSection) return
+
+    const rows = Array.from(
+      mrSection.querySelectorAll('.grid.grid-cols-\\[7\\.6em_1fr_3\\.6em\\]'),
+    ) as HTMLElement[]
+    expect(rows).toHaveLength(1)
+    expect(rows[0].children[0].textContent).toBe('・12月17日(木)')
   })
 })

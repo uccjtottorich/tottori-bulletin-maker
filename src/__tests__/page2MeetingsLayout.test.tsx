@@ -106,7 +106,8 @@ describe('Page2Preview 集会予定の「・」記号と列幅統一', () => {
       'span[aria-hidden="true"]',
     )
     expect(firstDot?.textContent).toBe('・')
-    expect(firstDot?.className).toContain('mr-[-0.25em]')
+    expect(firstDot?.className).toContain('ml-[-0.25em]')
+    expect(firstDot?.className).toContain('mr-[-0.42em]')
 
     // sameAsAbove: true 行
     expect(
@@ -183,5 +184,43 @@ describe('Page2Preview 集会予定の「・」記号と列幅統一', () => {
         ?.querySelector('[data-section-id="p2-next-week"]')
         ?.textContent,
     ).toContain('・\u20071月\u20071日(金)')
+  })
+
+  it('日付の先頭余白をトリムし、2桁日付では余分な空白なし・1桁日付ではフィギュアスペース(\\u2007)を維持する', () => {
+    const doc = createFactorySamplePreset()
+    doc.page2.thisWeekMeetings = [
+      {
+        id: 'tw-leading-2digit',
+        dateText: ' 12月20日(日)',
+        sameAsAbove: false,
+        title: '主日礼拝',
+        time: '10：30',
+      },
+      {
+        id: 'tw-leading-1digit',
+        dateText: ' 1月1日(金)',
+        sameAsAbove: false,
+        title: '元旦礼拝',
+        time: '10：30',
+      },
+    ]
+    doc.page2.nextWeekMeetings = []
+
+    const { container } = render(<Page2Preview doc={doc} />)
+    const thisWeekSection = container.querySelector(
+      '[data-section-id="p2-this-week"]',
+    ) as HTMLElement | null
+    expect(thisWeekSection).not.toBeNull()
+    if (!thisWeekSection) return
+
+    const rows = Array.from(
+      thisWeekSection.querySelectorAll(
+        '.grid.grid-cols-\\[7\\.6em_1fr_8\\.5em\\]',
+      ),
+    ) as HTMLElement[]
+    expect(rows).toHaveLength(2)
+
+    expect(rows[0].children[0].textContent).toBe('・12月20日(日)')
+    expect(rows[1].children[0].textContent).toBe('・\u20071月\u20071日(金)')
   })
 })
