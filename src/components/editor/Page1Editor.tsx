@@ -817,7 +817,7 @@ export function Page1Editor({
           />
         }
       >
-        <div className="mb-2 flex flex-wrap items-center gap-1.5">
+        <div className="order-toolbar mb-2 flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={handleToggleAddForm}

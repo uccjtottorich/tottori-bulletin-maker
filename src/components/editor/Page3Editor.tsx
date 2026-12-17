@@ -1,3 +1,4 @@
+import { confirmMeetingDelete } from './meetingActions'
 import { useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import type {
@@ -809,7 +810,7 @@ export function Page3Editor({
             return (
               <div
                 key={rep.id}
-                className="grid grid-cols-[6.6rem_2.6rem_1fr_4.5rem_auto] items-center gap-1.5"
+                className="meeting-row grid grid-cols-[6.6rem_2.6rem_1fr_4.5rem_auto] items-center gap-1.5"
               >
                 <PlainInput
                   value={rep.sameAsAbove ? '' : rep.dateText}
@@ -878,9 +879,9 @@ export function Page3Editor({
                   placeholder="10名"
                   className="text-right"
                 />
-                <div className="flex items-center">
+                <div className="meeting-actions flex items-center">
                   <button
-                    type="button"
+                    type="button" aria-label="上へ移動"
                     disabled={idx === 0}
                     onClick={() => move(-1)}
                     className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-30"
@@ -888,7 +889,7 @@ export function Page3Editor({
                     <ArrowUp className="h-3 w-3" />
                   </button>
                   <button
-                    type="button"
+                    type="button" aria-label="下へ移動"
                     disabled={idx === page3.meetingReports.length - 1}
                     onClick={() => move(1)}
                     className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-30"
@@ -896,8 +897,8 @@ export function Page3Editor({
                     <ArrowDown className="h-3 w-3" />
                   </button>
                   <button
-                    type="button"
-                    onClick={() =>
+                    type="button" aria-label="行を削除"
+                    onClick={() => confirmMeetingDelete() &&
                       updateReports(
                         page3.meetingReports.filter((r) => r.id !== rep.id),
                       )

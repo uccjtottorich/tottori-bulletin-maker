@@ -82,6 +82,7 @@ export function PlainInput({
   return (
     <input
       ref={setRefs}
+      autoComplete="off"
       type="text"
       value={value}
       onChange={(e) => onChange(sanitizePlainText(e.target.value, false))}
@@ -140,6 +141,7 @@ export function PlainTextarea({
   return (
     <textarea
       ref={areaRef}
+      autoComplete="off"
       rows={rows}
       value={value}
       onChange={(e) => onChange(sanitizePlainText(e.target.value, true))}

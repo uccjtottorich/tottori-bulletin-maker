@@ -1,4 +1,6 @@
 import './editorFinish.css'
+import './mobileEditor.css'
+import { useMobileFocus } from './hooks/useMobileFocus'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AlertCircle,
@@ -10,6 +12,8 @@ import {
   FolderOpen,
   FolderSync,
   Loader2,
+  Menu,
+  ChevronRight,
   Printer,
   RefreshCw,
   Shield,
@@ -101,25 +105,29 @@ const DEFAULT_DOCUMENT_TITLE = '主日礼拝週報エディタ'
 const PAGE_TABS: Array<{
   key: PageKey
   num: string
+  compact: string
   short: string
   label: string
 }> = [
-  { key: 'page1', num: '1', short: '表紙・式順', label: '1面（表紙・礼拝式順）' },
+  { key: 'page1', num: '1', compact: '式順', short: '表紙・式順', label: '1面（表紙・礼拝式順）' },
   {
     key: 'page2',
     num: '2',
+    compact: '予定',
     short: '予定・お知らせ',
     label: '2面（集会予定・お知らせ前半）',
   },
   {
     key: 'page3',
     num: '3',
+    compact: '報告',
     short: '記念日・報告',
     label: '3面（お知らせ後半・記念日・報告）',
   },
   {
     key: 'page4',
     num: '4',
+    compact: '予告',
     short: '裏表紙・予告',
     label: '4面（裏表紙・次週予告・説教メモ）',
   },
@@ -151,6 +159,8 @@ export function App() {
     sessionSaveBlockedByUnsupportedSchema,
     setSessionSaveBlockedByUnsupportedSchema,
   ] = useState<boolean>(() => Boolean(initialDraftLoad.unsupportedSchemaError))
+  const [mobilePreview, setMobilePreview] = useState(false)
+  const [mobileMenu, setMobileMenu] = useState(false)
   const [activePage, setActivePage] = useState<PageKey>('page1')
   const [previewMode, setPreviewMode] = useState<PreviewMode>(() =>
     loadPreviewMode(),
@@ -200,6 +210,9 @@ export function App() {
     },
     [],
   )
+
+  const { section: focusedSection, finishEditing } = useMobileFocus()
+  const currentTab = PAGE_TABS.find(tab => tab.key === activePage)!
 
   useEffect(() => {
     if (initialDraftLoad.unsupportedSchemaError) {
@@ -720,12 +733,14 @@ export function App() {
 
   const handleLeftTabClick = (page: PageKey) => {
     setActivePage(page)
+    setMobileMenu(false)
     setTabScrollSeq((s) => s + 1)
   }
 
   const handleSelectPreviewSection = useCallback(
     (page: PageKey, sectionId: EditorSectionId) => {
       setActivePage(page)
+      setMobilePreview(false)
       setExpandRequest({ sectionId, seq: Date.now() })
 
       if (highlightTimerRef.current) {
@@ -862,12 +877,19 @@ export function App() {
     <>
       <div
         data-theme={editorTheme}
+        data-typing={focusedSection !== null && !mobilePreview}
+        data-view={mobilePreview ? 'preview' : 'edit'}
         className="editor-theme-root no-print flex h-screen flex-col overflow-hidden bg-[var(--theme-bg-canvas)] text-[var(--theme-text-main)]"
       >
         {/* Simplified Global Top Header */}
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--theme-border)] bg-[var(--theme-bg-surface)] px-4 py-2 shadow-2xs">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2">
+        <header onKeyDown={e => {
+          if (mobileMenu && e.key === 'Escape') {
+            setMobileMenu(false)
+            e.currentTarget.querySelector<HTMLButtonElement>('[aria-controls="file-actions"]')?.focus()
+          }
+        }} className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--theme-border)] bg-[var(--theme-bg-surface)] px-4 py-2 shadow-2xs">
+          <div className="header-info flex flex-wrap items-center gap-3">
+            <div className="desktop-title flex items-center gap-2">
               <FileText className="h-5 w-5 text-[var(--theme-primary)]" />
               <div>
                 <h1 className="text-sm font-bold tracking-tight text-[var(--theme-text-main)]">
@@ -879,6 +901,13 @@ export function App() {
               </div>
             </div>
 
+            <div className="phone-only mobile-issue min-w-0 flex-col text-white">
+              <span className="flex w-full items-center gap-1 text-sm font-bold">
+                <span className="truncate">週報 No.{doc.issueNumber}</span>
+                {isOffline && <WifiOff aria-label="オフライン" className="h-4 w-4 shrink-0" />}
+              </span>
+              <span className="w-full truncate text-[11px]">{formatJapaneseDate(doc.date)}</span>
+            </div>
             {isOffline && (
               <span
                 className="inline-flex items-center gap-1 rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-semibold text-slate-700"
@@ -898,7 +927,54 @@ export function App() {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          {focusedSection && (
+            <div className="mobile-focus-bar">
+              <span className="flex shrink-0 items-center gap-1.5 font-semibold">
+                <span className="focus-page">{currentTab.num}</span>
+                {currentTab.compact}
+              </span>
+              <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 opacity-70" />
+              <span className="min-w-0 flex-1 truncate">{focusedSection}</span>
+              <button
+                type="button"
+                className="flex items-center justify-center gap-1 px-3 font-bold"
+                onPointerDown={e => e.preventDefault()}
+                onClick={finishEditing}
+              >
+                完了 <Check className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+          <div className="phone-only view-switch gap-1" role="group" aria-label="表示切替">
+            {['編集', 'プレビュー'].map((label, i) => (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={mobilePreview === Boolean(i)}
+                className="px-2 text-sm font-semibold"
+                onClick={() => {
+                  setMobileMenu(false)
+                  setMobilePreview(Boolean(i))
+                  if (i) setTabScrollSeq(s => s + 1)
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="phone-only mobile-menu-toggle relative justify-center text-white"
+            aria-expanded={mobileMenu}
+            aria-controls="file-actions"
+            aria-label={mobileMenu ? 'メニューを閉じる' : overflowPages.length ? 'メニュー、溢れあり' : 'メニュー'}
+            onClick={() => setMobileMenu(!mobileMenu)}
+          >
+            {mobileMenu ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
+            {!mobileMenu && overflowPages.length > 0 && <span aria-hidden="true" />}
+          </button>
+          <div id="file-actions" data-open={mobileMenu} onClick={() => setMobileMenu(false)}
+            className="flex flex-wrap items-center gap-2">
             {undoSnapshot && (
               <button
                 type="button"
@@ -1023,12 +1099,16 @@ export function App() {
         )}
 
         {/* Main 2-Pane Split Workspace */}
-        <main className="flex min-h-0 flex-1 overflow-hidden">
+        <main
+          className="flex min-h-0 flex-1 overflow-hidden"
+          onClick={mobileMenu ? () => setMobileMenu(false) : undefined}
+        >
           {/* Left Pane: Section-Based Editor */}
           <div className="desk-panel flex w-[47%] min-w-[420px] max-w-[650px] flex-col border-r border-[var(--theme-border)] bg-[var(--theme-bg-canvas)]">
             {/* Refined 1-4 Page Tabs */}
             <nav
               aria-label="編集ページ切替"
+              data-all-overflow={overflowPages.length === PAGE_TABS.length}
               className="grid grid-cols-4 gap-1 border-b border-[var(--theme-border)] bg-[var(--theme-bg-subtle)] px-2 pt-2 pb-1.5"
             >
               {PAGE_TABS.map((tab, idx) => {
@@ -1087,6 +1167,7 @@ export function App() {
                       {tab.num}
                     </span>
                     <span className="tab-label min-w-0 truncate">{tab.short}</span>
+                    <span className="phone-only" aria-hidden="true">{tab.compact}</span>
                     {isOver ? (
                       <span
                         className="tab-overflow ml-0.5 h-2 w-2 shrink-0 rounded-full bg-[var(--theme-danger)] ring-2 ring-white"
@@ -1107,7 +1188,7 @@ export function App() {
             </nav>
 
             {/* Editor Body: keep all 4 pages mounted and toggle visibility via CSS */}
-            <div className="min-h-0 flex-1">
+            <div className="editor-pages min-h-0 flex-1">
               {/* Page 1 */}
               <div hidden={activePage !== 'page1'} className="h-full">
                 <Page1Editor
@@ -1309,7 +1390,7 @@ export function App() {
           </div>
 
           {/* Right Pane: Real-Time A5 x 4 Preview */}
-          <div className="min-w-0 flex-1">
+          <div className="preview-pane min-w-0 flex-1">
             <PreviewPane
               doc={doc}
               activePage={activePage}

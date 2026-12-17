@@ -499,10 +499,10 @@ export function Page4Editor({
               }
             />
           </div>
-          <div>
+          <div className="memo-body">
             <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
-              <label className="text-[11px] font-medium text-slate-600">
-                本文（改行で段落分け）
+              <label htmlFor="sermon-memo-body" className="text-[11px] font-medium text-slate-600">
+                本文<span className="memo-hint">（改行で段落分け）</span>
               </label>
               <span className="font-mono text-[11px] tabular-nums text-slate-500">
                 <strong className="font-semibold text-slate-700">
@@ -517,6 +517,7 @@ export function Page4Editor({
               </span>
             </div>
             <PlainTextarea
+              id="sermon-memo-body"
               rows={8}
               value={page4.sermonMemoBody}
               onChange={(v) =>

@@ -1,3 +1,4 @@
+import { confirmMeetingDelete } from './meetingActions'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   ArrowDown,
@@ -1190,7 +1191,7 @@ function MeetingListSection({
         {items.map((item, idx) => (
           <div
             key={item.id}
-            className="grid grid-cols-[6.4rem_2.4rem_1fr_8.2rem_auto] items-center gap-1.5"
+            className="meeting-row grid grid-cols-[6.4rem_2.4rem_1fr_8.2rem_auto] items-center gap-1.5"
           >
             <PlainInput
               value={item.sameAsAbove ? '' : item.dateText}
@@ -1254,9 +1255,9 @@ function MeetingListSection({
               }}
               placeholder="時刻"
             />
-            <div className="flex items-center">
+            <div className="meeting-actions flex items-center">
               <button
-                type="button"
+                type="button" aria-label="上へ移動"
                 disabled={idx === 0}
                 onClick={() => move(idx, -1)}
                 className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-30"
@@ -1264,7 +1265,7 @@ function MeetingListSection({
                 <ArrowUp className="h-3 w-3" />
               </button>
               <button
-                type="button"
+                type="button" aria-label="下へ移動"
                 disabled={idx === items.length - 1}
                 onClick={() => move(idx, 1)}
                 className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-30"
@@ -1272,8 +1273,8 @@ function MeetingListSection({
                 <ArrowDown className="h-3 w-3" />
               </button>
               <button
-                type="button"
-                onClick={() => onChange(items.filter((m) => m.id !== item.id))}
+                type="button" aria-label="行を削除"
+                onClick={() => confirmMeetingDelete() && onChange(items.filter((m) => m.id !== item.id))}
                 className="cursor-pointer rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
               >
                 <Trash2 className="h-3 w-3" />

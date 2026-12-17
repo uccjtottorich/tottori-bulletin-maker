@@ -38,7 +38,8 @@ const EDITOR_VIEW_MODE_EVENT = 'tottori-editor-view-mode-change'
 const ActiveSection = createContext<{
   active: EditorSectionId | null
   viewMode: EditorViewMode
-}>({ active: null, viewMode: 'focus' })
+  items: MenuItem[]
+}>({ active: null, viewMode: 'focus', items: [] })
 
 function extractSummaryText(node: ReactNode): string {
   if (node === null || node === undefined || typeof node === 'boolean') {
@@ -260,7 +261,7 @@ export function EditorMenu({
               {activeItem?.title}
             </span>
             {activeSummaryText && (
-              <span className="max-w-[44%] shrink truncate rounded-full bg-[var(--theme-bg-subtle)] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[var(--desk-muted,var(--theme-text-main))]">
+              <span className="picker-summary max-w-[44%] shrink truncate rounded-full bg-[var(--theme-bg-subtle)] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[var(--desk-muted,var(--theme-text-main))]">
                 {activeSummaryText}
               </span>
             )}
@@ -329,7 +330,10 @@ export function EditorMenu({
                 aria-describedby={
                   summary ? `help-${id} summary-${id}` : `help-${id}`
                 }
-                onClick={() => select(id)}
+                onClick={() => {
+                  select(id)
+                  toggle.current?.focus({ preventScroll: true })
+                }}
                 className={`flex min-h-9 min-w-0 cursor-pointer items-center justify-between gap-1.5 rounded-md border px-2.5 py-1.5 text-left text-[11.5px] transition ${
                   isActive
                     ? 'border-[var(--theme-primary)] bg-[var(--theme-primary-soft)] text-[var(--theme-primary)]'
@@ -378,7 +382,7 @@ export function EditorMenu({
             {pageControls}
           </div>
         )}
-        <ActiveSection.Provider value={{ active, viewMode }}>
+        <ActiveSection.Provider value={{ active, viewMode, items }}>
           {children}
         </ActiveSection.Provider>
       </div>
@@ -396,11 +400,12 @@ export function EditorSection({
   className: string
   children: ReactNode
 }) {
-  const { active, viewMode } = useContext(ActiveSection)
+  const { active, viewMode, items } = useContext(ActiveSection)
   return (
     <section
       id={`panel-${sectionId}`}
       data-editor-section={sectionId}
+      data-section-label={items.find(item => item.id === sectionId)?.title}
       hidden={viewMode !== 'all' && active !== sectionId}
       className={`scroll-mt-3.5 ${className}`}
     >

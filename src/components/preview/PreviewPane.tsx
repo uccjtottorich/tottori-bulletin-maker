@@ -168,7 +168,7 @@ export function PreviewPane({
     const isActive = activePage === pageKey
 
     return (
-      <div className="mb-1.5 flex w-full items-center justify-between gap-2 text-xs">
+      <div className="sheet-tools mb-1.5 flex w-full items-center justify-between gap-2 text-xs">
         <button
           type="button"
           onClick={() => onSelectPage(pageKey)}
@@ -221,7 +221,7 @@ export function PreviewPane({
     const rightM = measurements[rightKey]
 
     return (
-      <div ref={sheetRef} className="flex flex-col items-center scroll-mt-4">
+      <div ref={sheetRef} className="sheet-pair flex flex-col items-center scroll-mt-4">
         <div className="mb-2 flex w-full max-w-full flex-wrap items-center justify-between gap-2 px-1 text-xs">
           <div className="flex items-center gap-2 font-bold text-[var(--theme-text-main)]">
             <BookOpen className="h-3.5 w-3.5 text-[var(--theme-primary)]" />
