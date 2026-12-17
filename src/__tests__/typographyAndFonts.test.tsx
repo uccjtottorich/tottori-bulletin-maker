@@ -307,15 +307,15 @@ describe('UD デジタル 教科書体 N-R / N-B 構成とプレビュー・印�
     expect(formatWorshipNumerals('讃93-5-A')).toBe('讃９３-５-Ａ')
     expect(formatWorshipNumerals('讃９３-4-A')).toBe('讃９３-４-Ａ')
     expect(formatWorshipNumerals('イザヤ書55：1〜11（旧約p.1474）')).toBe(
-      'イザヤ書５５：１〜１１（旧約ｐ.1474）',
+      'イザヤ書５５：１〜１１（旧約p.1474）',
     )
     expect(formatWorshipNumerals('19：8〜11（讃美歌後部 p.21）')).toBe(
-      '１９：８〜１１（讃美歌後部 ｐ.21）',
+      '１９：８〜１１（讃美歌後部 p.21）',
     )
     // Idempotency
     expect(
       formatWorshipNumerals(formatWorshipNumerals('讃93-5-A（旧約p.1474）')),
-    ).toBe('讃９３-５-Ａ（旧約ｐ.1474）')
+    ).toBe('讃９３-５-Ａ（旧約p.1474）')
 
     const doc = createFactorySamplePreset()
     doc.page1.lordsPrayer = '讃93-5-A'
@@ -328,7 +328,7 @@ describe('UD デジタル 教科書体 N-R / N-B 構成とプレビュー・印�
     expect(within(p1.container).getByText('讃９３-４-Ａ')).toBeTruthy()
     expect(
       within(p1.container).getByText(
-        'ゼファニヤ３：１４〜１８（旧約ｐ.1474）',
+        'ゼファニヤ３：１４〜１８（旧約p.1474）',
       ),
     ).toBeTruthy()
 
@@ -340,7 +340,7 @@ describe('UD デジタル 教科書体 N-R / N-B 構成とプレビュー・印�
     expect(within(printPage1).getByText('讃９３-４-Ａ')).toBeTruthy()
     expect(
       within(printPage1).getByText(
-        'ゼファニヤ３：１４〜１８（旧約ｐ.1474）',
+        'ゼファニヤ３：１４〜１８（旧約p.1474）',
       ),
     ).toBeTruthy()
   })

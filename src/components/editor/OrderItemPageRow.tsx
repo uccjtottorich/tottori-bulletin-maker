@@ -12,7 +12,7 @@ interface PageNumberInputRowProps {
 
 /**
  * 1面 礼拝式順「交読詩編」「聖書」行の直下に表示するページ入力サブ行。
- * 印刷時の表記（`讃美歌後部 p.21` / `旧約 P.1152`）をその場で確認できる。
+ * 印刷時の表記（`讃美歌後部 p.21` / `旧約 p.1152`）をその場で確認できる。
  */
 export function PageNumberInputRow({ item, onPatch }: PageNumberInputRowProps) {
   const kind = getOrderItemPageKind(item)

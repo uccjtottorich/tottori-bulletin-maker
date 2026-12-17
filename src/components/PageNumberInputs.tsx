@@ -78,7 +78,7 @@ interface ScripturePageFieldProps {
   className?: string
 }
 
-/** 聖書本文ページ: [旧約|新約] P.[数字] */
+/** 聖書本文ページ: [旧約|新約] p.[数字] */
 export function ScripturePageField({
   testament,
   page,
@@ -104,7 +104,7 @@ export function ScripturePageField({
         ))}
       </select>
       <span aria-hidden="true" className="font-medium select-none">
-        P.
+        p.
       </span>
       <PageNumberInput
         aria-label={`${ariaLabelBase}のページ`}

@@ -108,6 +108,7 @@ interface Page1EditorProps {
   onSaveLongLabelDefault?: (rowKey: string, style: LongLabelStyle) => void
   savedChurchHeaderLayoutDefault?: ChurchHeaderLayout | null
   onSaveChurchHeaderLayoutDefault?: (layout: ChurchHeaderLayout) => void
+  onBeforeBulkChange?: (undoLabel: string, toastMessage?: string) => void
   highlightedSection?: EditorSectionId | null
   expandRequest?: { sectionId: EditorSectionId; seq: number } | null
 }
@@ -328,6 +329,7 @@ export function Page1Editor({
   onSaveLongLabelDefault,
   savedChurchHeaderLayoutDefault,
   onSaveChurchHeaderLayoutDefault,
+  onBeforeBulkChange,
   highlightedSection,
   expandRequest,
 }: Page1EditorProps) {
@@ -832,7 +834,11 @@ export function Page1Editor({
           </button>
           <button
             type="button"
-            onClick={() =>
+            onClick={() => {
+              onBeforeBulkChange?.(
+                '数字・ページ表記の整形前',
+                '数字とページ表記（p.）を整えました',
+              )
               onUpdateDoc((prev) => {
                 const formattedItems = getEffectiveOrderItems(prev.page1).map(
                   (item) => ({
@@ -862,8 +868,8 @@ export function Page1Editor({
                   page1: synced,
                 }
               })
-            }
-            title="数字・英字を全角（ｐ.XX のページ数字のみ半角）に整形"
+            }}
+            title="数字・英字を全角に整形し、ページ表記を半角小文字（p.XX / pp.XX）に統一"
             className="cursor-pointer rounded-md border border-slate-300 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100"
           >
             数字表記を整える

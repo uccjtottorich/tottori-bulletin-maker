@@ -4,7 +4,7 @@ import type { BibleTestament, WorshipOrderItem } from '../types/bulletin'
  * 交読詩編・聖書本文のページ番号入力の構造化ユーティリティ。
  *
  * - 入力欄には数字（0-9）とページ範囲用ハイフン（-）のみを保存する。
- * - 印刷/プレビュー時に `讃美歌後部 p.{page}` / `旧約 P.{page}` / `新約 P.{page}` を自動付与する。
+ * - 印刷/プレビュー時に `讃美歌後部 p.{page}` / `旧約 p.{page}` / `新約 p.{page}` を自動付与する。
  * - ページが空の場合は接頭辞を出力しない。
  * - 旧形式（本文文字列内に `（旧約p.1152）` 等が混在）からの非破壊マイグレーションを提供する。
  */
@@ -73,12 +73,12 @@ export function formatScripturePageLabel(
 ): string {
   const clean = normalizePageNumberInput(page ?? '')
   if (!hasPageNumber(clean)) return ''
-  return `${normalizeTestament(testament)} P.${clean}`
+  return `${normalizeTestament(testament)} p.${clean}`
 }
 
 /**
  * 本文（章節）にページ表記を全角括弧で連結する。
- * 例: `イザヤ書５５：１〜１１` + `旧約 P.1152` → `イザヤ書５５：１〜１１（旧約 P.1152）`
+ * 例: `イザヤ書５５：１〜１１` + `旧約 p.1152` → `イザヤ書５５：１〜１１（旧約 p.1152）`
  * ページ表記が空なら本文をそのまま返し、本文が空ならページ表記のみを返す。
  */
 export function appendPageLabel(content: string, pageLabel: string): string {

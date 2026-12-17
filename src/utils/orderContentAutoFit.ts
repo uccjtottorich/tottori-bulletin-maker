@@ -1,4 +1,5 @@
 import { estimateTextWidthEm } from './autoFit'
+import { ORDER_ROLE_COL_WIDTH_EM } from './orderRoleAutoFit'
 
 export const ORDER_CONTENT_RIGHT_GAP_EM = 1.0
 
@@ -24,7 +25,7 @@ const PX_PER_MM = 96 / 25.4
 const A5_INNER_WIDTH_MM = 148.5 - 22 // padding: 10mm 11mm in index.css
 const ROUNDED_BOX_CHROME_PX = 22 // border (1px * 2) + px-2.5 (10px * 2)
 const LEFT_COL_WIDTH_EM = 7.8
-const RIGHT_ROLE_WIDTH_EM = 3.5
+const RIGHT_ROLE_WIDTH_EM = ORDER_ROLE_COL_WIDTH_EM
 export const TRAILING_LEADER_RESERVE_PX = 12 // min-w-[6px] + mx-[3px]
 
 /**

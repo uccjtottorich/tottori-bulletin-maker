@@ -77,7 +77,7 @@ describe('1面 礼拝式順「内容」列の自動1行フィットと担当列1
 
     // 4. 段階2: -0.08em まで詰めても収まらない場合、最小 0.78 まで scaleX を適用
     const longScriptureRes = computeOrderContentAutoFitByEm(
-      'ルカによる福音書２：８〜１５（新約 P.103）',
+      'ルカによる福音書２：８〜１５（新約 p.103）',
       effectiveEmNoLeader,
     )
     expect(longScriptureRes.isAutoFitted).toBe(true)
@@ -248,7 +248,7 @@ describe('1面 礼拝式順「内容」列の自動1行フィットと担当列1
     const scriptureCol = getContentColDiv(manualPreview.container, 'scripture')
     expect(scriptureCol.classList.contains('pr-[1em]')).toBe(true)
     const manualSpan = within(scriptureCol).getByText(
-      'イザヤ書５５：１〜１１（旧約 P.1152）',
+      'イザヤ書５５：１〜１１（旧約 p.1152）',
     )
     expect(manualSpan.style.transform).toBe('scaleX(0.8500)')
     expect(manualSpan.style.letterSpacing).toBe('-0.030em')

@@ -219,27 +219,74 @@ export function formatMeetingTime(raw: string): string {
   return s
 }
 
+const PAGE_REF_PATTERN =
+  '(?<![A-Za-zＡ-Ｚａ-ｚ0-9０-９/_.-])([pPｐＰ]{1,2})[.．][\\s\\u3000]*([0-9０-９]+(?:[\\s\\u3000]*(?:[-－‐‑‒–—―−]|[〜～])[\\s\\u3000]*[0-9０-９]+)?)'
+
+const PAGE_NOTATION_RE = new RegExp(
+  `(https?://[^\\s\\u3000）)]+)|${PAGE_REF_PATTERN}`,
+  'g',
+)
+
+const WORSHIP_NUMERAL_RE = new RegExp(
+  `(https?://[^\\s\\u3000）)]+)|${PAGE_REF_PATTERN}|([0-9０-９]+):([0-9０-９]+)|([0-9]+)|([A-Za-z]+)`,
+  'g',
+)
+
+function formatMatchedPageRef(pagePrefix: string, pageNumbers: string): string {
+  const normalizedPrefix = pagePrefix.length === 2 ? 'pp.' : 'p.'
+  const normalizedNumbers = toHalfwidthDigits(pageNumbers)
+    .replace(/[\s\u3000]*[-－‐‑‒–—―−][\s\u3000]*/g, '-')
+    .replace(/[\s\u3000]*([〜～])[\s\u3000]*/g, '$1')
+  return `${normalizedPrefix}${normalizedNumbers}`
+}
+
+/**
+ * ページ表記（P.103 / Ｐ．103 / p. 103 / PP.10-12 等）を半角小文字 `p.` / `pp.`＋半角数字へ統一する。
+ * URL や一般英字略語・讃美歌記号（93-5-A 等）は誤変換しない。
+ */
+export function normalizePageNotation(text: string): string {
+  if (!text) return text
+  return text.replace(
+    PAGE_NOTATION_RE,
+    (
+      match,
+      url: string | undefined,
+      pagePrefix: string | undefined,
+      pageNumbers: string | undefined,
+    ) => {
+      if (url !== undefined) return url
+      if (pagePrefix !== undefined && pageNumbers !== undefined) {
+        return formatMatchedPageRef(pagePrefix, pageNumbers)
+      }
+      return match
+    },
+  )
+}
+
 /**
  * Formats numbers and ASCII letters in Order of Worship and Next-Week Preview:
  * - Converts general digits (0-9), ASCII letters (A-Z, a-z), and time/chapter colons (:) to fullwidth.
- * - Keeps page numbers after "p." / "pp." (e.g. ｐ.1474, ｐ.21) halfwidth while fullwidthing "p"/"pp".
+ * - Normalizes page references ("P." / "Ｐ．" / "p. " / "PP." etc.) to halfwidth lowercase "p." / "pp." with halfwidth digits.
  */
 export function formatWorshipNumerals(text: string): string {
   if (!text) return text
   return text.replace(
-    /(?<![A-Za-zＡ-Ｚａ-ｚ])([pPｐＰ]{1,2}[.．]\s*[0-9０-９]+)|([0-9０-９]+):([0-9０-９]+)|([0-9]+)|([A-Za-z]+)/g,
+    WORSHIP_NUMERAL_RE,
     (
       match,
-      pageRef: string | undefined,
+      url: string | undefined,
+      pagePrefix: string | undefined,
+      pageNumbers: string | undefined,
       leftNum: string | undefined,
       rightNum: string | undefined,
       plainDigits: string | undefined,
       asciiLetters: string | undefined,
     ) => {
-      if (pageRef) {
-        return toHalfwidthDigits(
-          toFullwidthLetters(pageRef).replace(/．/g, '.'),
-        )
+      if (url !== undefined) {
+        return url
+      }
+      if (pagePrefix !== undefined && pageNumbers !== undefined) {
+        return formatMatchedPageRef(pagePrefix, pageNumbers)
       }
       if (leftNum !== undefined && rightNum !== undefined) {
         return `${toFullwidthDigits(leftNum)}：${toFullwidthDigits(rightNum)}`

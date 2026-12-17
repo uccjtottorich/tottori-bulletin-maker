@@ -33,6 +33,16 @@ import {
   subscribeOrderContentFit,
   TRAILING_LEADER_RESERVE_PX,
 } from '../../utils/orderContentAutoFit'
+import {
+  buildOrderRoleFitCacheKey,
+  classifyOrderRole,
+  computeOrderRoleAutoFit,
+  computeOrderRoleAutoFitByEm,
+  getCachedOrderRoleFit,
+  measureOffscreenOrderRoleAutoFit,
+  setCachedOrderRoleFit,
+  subscribeOrderRoleFit,
+} from '../../utils/orderRoleAutoFit'
 import { appendPageLabel } from '../../utils/scripturePage'
 import {
   formatFullwidthJapaneseDate,
@@ -99,13 +109,191 @@ function TrailingLeaderLine({ style }: { style: LeaderLineStyle }) {
   )
 }
 
-function RoleCell({ role }: { role: string }) {
-  const trimmed = role.trim()
-  if (!trimmed) return <span className="w-[3.5em]" />
-  if (trimmed === '〃') {
-    return <span className="inline-block w-[3.5em] text-center">〃</span>
+function FittedRoleCell({
+  rowKey,
+  text,
+  fontSizeScale,
+  fontFamily,
+  cssFontFamily,
+  fontSizePt,
+}: {
+  rowKey: string
+  text: string
+  fontSizeScale: number
+  fontFamily: FontFamilyKey
+  cssFontFamily: string
+  fontSizePt: number
+}) {
+  const boxRef = useRef<HTMLSpanElement>(null)
+  const textRef = useRef<HTMLSpanElement>(null)
+  const cacheKey = buildOrderRoleFitCacheKey({
+    fontFamily,
+    fontSizePt,
+    fontSizeScale,
+    text,
+  })
+
+  const cached = useSyncExternalStore(
+    (onStoreChange) => subscribeOrderRoleFit(cacheKey, onStoreChange),
+    () => getCachedOrderRoleFit(cacheKey),
+    () => getCachedOrderRoleFit(cacheKey),
+  )
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const boxEl = boxRef.current
+      const textEl = textRef.current
+      if (boxEl && textEl && boxEl.clientWidth > 0) {
+        const prevCssText = textEl.style.cssText
+        textEl.style.display = 'inline-block'
+        textEl.style.whiteSpace = 'nowrap'
+        textEl.style.transform = 'none'
+        textEl.style.fontSize = fontSizeScale < 1 ? `${fontSizeScale}em` : ''
+
+        const boxRect = boxEl.getBoundingClientRect()
+        const textRect = textEl.getBoundingClientRect()
+        let availablePx = 0
+        let naturalPx = 0
+        if (boxRect.width > 0 && textRect.width > 0) {
+          availablePx = boxRect.width
+          naturalPx = textRect.width
+        } else if (textEl.scrollWidth > 0) {
+          availablePx = boxEl.clientWidth
+          naturalPx = textEl.scrollWidth
+        }
+
+        textEl.style.cssText = prevCssText
+
+        if (availablePx > 0 && naturalPx > 0) {
+          const result = computeOrderRoleAutoFit(
+            naturalPx,
+            availablePx,
+            fontSizeScale,
+            { tolerance: 0.5 },
+          )
+          setCachedOrderRoleFit(cacheKey, result)
+        }
+      } else if (!getCachedOrderRoleFit(cacheKey)) {
+        const offscreen = measureOffscreenOrderRoleAutoFit({
+          text,
+          cssFontFamily,
+          fontSizePt,
+          fontSizeScale,
+        })
+        if (offscreen) {
+          setCachedOrderRoleFit(cacheKey, offscreen)
+        }
+      }
+    }
+
+    measure()
+    const boxEl = boxRef.current
+    const observer =
+      boxEl && typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(measure)
+        : null
+    if (observer && boxEl) observer.observe(boxEl)
+
+    let active = true
+    document.fonts?.ready
+      ?.then(() => {
+        if (active) measure()
+      })
+      .catch(() => {})
+    window.addEventListener('beforeprint', measure)
+
+    return () => {
+      active = false
+      observer?.disconnect()
+      window.removeEventListener('beforeprint', measure)
+    }
+  }, [cacheKey, cssFontFamily, fontSizePt, fontSizeScale, text])
+
+  const fit = cached ?? computeOrderRoleAutoFitByEm(text, fontSizeScale)
+
+  return (
+    <span
+      ref={boxRef}
+      data-order-role-box={rowKey}
+      data-order-role-mode={fontSizeScale < 1 ? 'fit-5plus' : 'fit-4'}
+      className="inline-flex w-[3.5em] shrink-0 items-center justify-end whitespace-nowrap"
+    >
+      <span
+        ref={textRef}
+        data-order-role-text={rowKey}
+        className="inline-block shrink-0 whitespace-nowrap"
+        style={{
+          ...(fit.fontSizeScale < 1
+            ? { fontSize: `${fit.fontSizeScale}em` }
+            : {}),
+          ...(fit.scaleX < 1
+            ? {
+                transformOrigin: 'right center',
+                transform: `scaleX(${fit.scaleX.toFixed(4)})`,
+              }
+            : {}),
+        }}
+      >
+        {text}
+      </span>
+    </span>
+  )
+}
+
+function RoleCell({
+  rowKey,
+  role,
+  fontFamily,
+  cssFontFamily,
+  fontSizePt,
+}: {
+  rowKey: string
+  role: string
+  fontFamily: FontFamilyKey
+  cssFontFamily: string
+  fontSizePt: number
+}) {
+  const classification = classifyOrderRole(role)
+  if (classification.kind === 'empty') {
+    return (
+      <span
+        data-order-role-text={rowKey}
+        data-order-role-mode="empty"
+        className="inline-block w-[3.5em]"
+      />
+    )
   }
-  return <JustifiedLabel text={trimmed} className="w-[3.5em]" />
+  if (classification.kind === 'repeat') {
+    return (
+      <span
+        data-order-role-text={rowKey}
+        data-order-role-mode="repeat"
+        className="inline-block w-[3.5em] text-center"
+      >
+        〃
+      </span>
+    )
+  }
+  if (classification.kind === 'single' || classification.kind === 'justified') {
+    return (
+      <span
+        data-order-role-mode={classification.kind}
+        className="inline-flex w-[3.5em] items-center"
+      >
+        <JustifiedLabel text={classification.text} className="w-[3.5em]" />
+      </span>
+    )
+  }
+  return (
+    <FittedRoleCell
+      rowKey={rowKey}
+      text={classification.text}
+      fontSizeScale={classification.fontSizeScale}
+      fontFamily={fontFamily}
+      cssFontFamily={cssFontFamily}
+      fontSizePt={fontSizePt}
+    />
+  )
 }
 
 function OrderContentColumn({
@@ -657,8 +845,17 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
                     )}
 
                     {/* Right Role */}
-                    <div className="flex w-[3.5em] shrink-0 justify-end whitespace-nowrap">
-                      <RoleCell role={row.leader} />
+                    <div
+                      data-order-role-col={row.key}
+                      className="flex w-[3.5em] shrink-0 items-center justify-end whitespace-nowrap"
+                    >
+                      <RoleCell
+                        rowKey={row.key}
+                        role={row.leader}
+                        fontFamily={doc.fontFamily}
+                        cssFontFamily={fontOption.cssFamily}
+                        fontSizePt={orderFontSizePt}
+                      />
                     </div>
                   </div>
                   {row.subLine && (

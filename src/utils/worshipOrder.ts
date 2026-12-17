@@ -15,7 +15,7 @@ export interface OrderOfWorshipRow {
   content: string
   leader: string
   subLine?: string
-  /** 交読詩編・聖書のページ表記（例: `讃美歌後部 p.21` / `旧約 P.1152`）。空なら非表示 */
+  /** 交読詩編・聖書のページ表記（例: `讃美歌後部 p.21` / `旧約 p.1152`）。空なら非表示 */
   pageLabel: string
 }
 

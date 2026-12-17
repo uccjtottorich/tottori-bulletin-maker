@@ -153,7 +153,7 @@ describe('交読詩編・聖書本文のページ入力・出力・旧JSON互換
 
     fireEvent.click(p1Editor.getByRole('button', { name: /交読詩編/ }))
     fireEvent.click(p1Editor.getByRole('button', { name: /聖書.*旧約/ }))
-    // 1面: 交読詩編 '12' -> 讃美歌後部 p.12, 聖書 '新約' + '125' -> 新約 P.125
+    // 1面: 交読詩編 '12' -> 讃美歌後部 p.12, 聖書 '新約' + '125' -> 新約 p.125
     fireEvent.change(p1Editor.getByLabelText('交読詩編のページ'), {
       target: { value: '12' },
     })
@@ -164,7 +164,7 @@ describe('交読詩編・聖書本文のページ入力・出力・旧JSON互換
       target: { value: '125' },
     })
 
-    // 4面次週予告: 交読詩編 '12-13' -> 讃美歌後部 p.12-13, 聖書 '旧約' + '850' -> 旧約 P.850
+    // 4面次週予告: 交読詩編 '12-13' -> 讃美歌後部 p.12-13, 聖書 '旧約' + '850' -> 旧約 p.850
     fireEvent.change(p4Editor.getByLabelText('次週 交読詩編のページ'), {
       target: { value: '12-13' },
     })
@@ -176,21 +176,21 @@ describe('交読詩編・聖書本文のページ入力・出力・旧JSON互換
     })
 
     expect(p1Preview.getByText('１９：８〜１１（讃美歌後部 p.12）')).toBeTruthy()
-    expect(p1Preview.getByText('イザヤ書５５：１〜１１（新約 P.125）')).toBeTruthy()
+    expect(p1Preview.getByText('イザヤ書５５：１〜１１（新約 p.125）')).toBeTruthy()
     expect(p4Preview.getByText('８５：１〜１４（讃美歌後部 p.12-13）')).toBeTruthy()
-    expect(p4Preview.getByText('ゼファニヤ３：１４〜１８（旧約 P.850）')).toBeTruthy()
+    expect(p4Preview.getByText('ゼファニヤ３：１４〜１８（旧約 p.850）')).toBeTruthy()
 
     const printPage1 = printSheets
       .getByText('１９：８〜１１（讃美歌後部 p.12）')
       .closest('[data-page="page1"]')
     const printPage4 = printSheets
-      .getByText('ゼファニヤ３：１４〜１８（旧約 P.850）')
+      .getByText('ゼファニヤ３：１４〜１８（旧約 p.850）')
       .closest('[data-page="page4"]')
     expect(printPage1).not.toBeNull()
     expect(printPage4).not.toBeNull()
     expect(
       within(printPage1 as HTMLElement).getByText(
-        'イザヤ書５５：１〜１１（新約 P.125）',
+        'イザヤ書５５：１〜１１（新約 p.125）',
       ),
     ).toBeTruthy()
     expect(
@@ -216,18 +216,18 @@ describe('交読詩編・聖書本文のページ入力・出力・旧JSON互換
     expect(p1Preview.getByText('１９：８〜１１')).toBeTruthy()
     expect(p1Preview.getByText('イザヤ書５５：１〜１１')).toBeTruthy()
     expect(p1Preview.queryByText(/讃美歌後部 p\./)).toBeNull()
-    expect(p1Preview.queryByText(/新約 P\./)).toBeNull()
-    expect(p1Preview.queryByText(/旧約 P\./)).toBeNull()
+    expect(p1Preview.queryByText(/新約 p\./)).toBeNull()
+    expect(p1Preview.queryByText(/旧約 p\./)).toBeNull()
 
     expect(p4Preview.getByText('８５：１〜１４')).toBeTruthy()
     expect(p4Preview.getByText('ゼファニヤ３：１４〜１８')).toBeTruthy()
     expect(p4Preview.queryByText(/讃美歌後部 p\./)).toBeNull()
-    expect(p4Preview.queryByText(/旧約 P\./)).toBeNull()
-    expect(p4Preview.queryByText(/新約 P\./)).toBeNull()
+    expect(p4Preview.queryByText(/旧約 p\./)).toBeNull()
+    expect(p4Preview.queryByText(/新約 p\./)).toBeNull()
 
     expect(printSheets.queryByText(/讃美歌後部 p\./)).toBeNull()
-    expect(printSheets.queryByText(/旧約 P\./)).toBeNull()
-    expect(printSheets.queryByText(/新約 P\./)).toBeNull()
+    expect(printSheets.queryByText(/旧約 p\./)).toBeNull()
+    expect(printSheets.queryByText(/新約 p\./)).toBeNull()
   })
 
   it('旧JSONの単独文字列・本文混在文字列を非破壊で構造化フィールドへ移行し、schemaVersion 1 を受け入れ 3 を拒否する', () => {

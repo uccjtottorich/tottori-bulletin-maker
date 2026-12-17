@@ -291,7 +291,7 @@ describe('1面 礼拝式順の統合リスト・追加フォーム・並び替�
       '讃９３-４-Ａ',
     )
     expect((editor.getByLabelText('聖書の内容') as HTMLInputElement).value).toBe(
-      'ゼファニヤ３：１４〜１８（旧約ｐ.1474）',
+      'ゼファニヤ３：１４〜１８（旧約p.1474）',
     )
   })
 

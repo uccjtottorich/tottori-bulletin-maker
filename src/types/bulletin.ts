@@ -127,7 +127,7 @@ export interface CustomWorshipItem {
   stand: boolean
 }
 
-/** 聖書本文のページ区分（印刷時は `旧約 P.xxx` / `新約 P.xxx`） */
+/** 聖書本文のページ区分（印刷時は `旧約 p.xxx` / `新約 p.xxx`） */
 export type BibleTestament = '旧約' | '新約'
 
 export interface WorshipOrderItem {
@@ -181,7 +181,7 @@ export interface Page1Data {
   apostlesCreed: string
   apostlesCreedLeader: string
   scripture: string
-  /** 聖書本文ページ（数字・ハイフンのみ。出力時 `{testament} P.{page}`） */
+  /** 聖書本文ページ（数字・ハイフンのみ。出力時 `{testament} p.{page}`） */
   scripturePage: string
   scriptureTestament: BibleTestament
   scriptureLeader: string

@@ -1206,6 +1206,7 @@ export function App() {
                   onSaveChurchHeaderLayoutDefault={
                     handleSaveChurchHeaderLayoutDefault
                   }
+                  onBeforeBulkChange={handleBeforeBulkChange}
                   highlightedSection={highlightedSection}
                   expandRequest={expandRequest}
                 >
@@ -1357,6 +1358,7 @@ export function App() {
                   onSaveServiceTitleStyleDefault={
                     handleSaveServiceTitleStyleDefault
                   }
+                  onBeforeBulkChange={handleBeforeBulkChange}
                   highlightedSection={highlightedSection}
                   expandRequest={expandRequest}
                 >

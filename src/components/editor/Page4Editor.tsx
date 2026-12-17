@@ -44,6 +44,7 @@ interface Page4EditorProps {
     key: ServiceTitleStyleKey,
     style: ServiceTitleStyle,
   ) => void
+  onBeforeBulkChange?: (undoLabel: string, toastMessage?: string) => void
   highlightedSection?: EditorSectionId | null
   expandRequest?: { sectionId: EditorSectionId; seq: number } | null
 }
@@ -56,6 +57,7 @@ export function Page4Editor({
   onChangeDensity,
   onSaveBlockDefault,
   onSaveServiceTitleStyleDefault,
+  onBeforeBulkChange,
   highlightedSection,
   expandRequest,
 }: Page4EditorProps) {
@@ -155,7 +157,11 @@ export function Page4Editor({
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() =>
+              onClick={() => {
+                onBeforeBulkChange?.(
+                  '次週予告の数字・ページ表記整形前',
+                  '数字とページ表記（p.）を整えました',
+                )
                 onUpdateDoc((prev) => ({
                   ...prev,
                   page4: {
@@ -187,8 +193,8 @@ export function Page4Editor({
                     },
                   },
                 }))
-              }
-              title="数字・英字を全角（ｐ.XX のページ数字のみ半角）に整形"
+              }}
+              title="数字・英字を全角に整形し、ページ表記を半角小文字（p.XX / pp.XX）に統一"
               className="cursor-pointer rounded-md border border-slate-300 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100"
             >
               数字表記を整える
