@@ -42,6 +42,31 @@ export function shouldUsePerDayAnniversaryLayout(
 
 const CATEGORY_BODY_INDENT_CLASS = 'pl-[0.75em]'
 const SECTION_BADGE_BODY_GAP = 'max(var(--page-p-gap, 2.5pt), 0.28em)'
+const OFFERING_LABEL_VALUE_GAP_EM = 0.5
+const OFFERING_LABEL_VALUE_GAP_CLASS = 'ml-[0.5em]'
+const OFFERING_BLOCK_MIN_TOKENS_THRESHOLD = 5
+const OFFERING_INLINE_MAX_FULLWIDTH_UNITS = 29
+
+export function shouldUseBlockOfferingLayout(
+  formattedLabel: string,
+  tokens: readonly string[],
+  cumulativeText = '',
+): boolean {
+  if (tokens.length >= OFFERING_BLOCK_MIN_TOKENS_THRESHOLD) return true
+  const labelUnits = calcFullwidthCharUnits(formattedLabel)
+  const tokensUnits =
+    tokens.reduce((sum, token) => sum + calcFullwidthCharUnits(token), 0) +
+    Math.max(0, tokens.length - 1)
+  const cumUnits = cumulativeText ? calcFullwidthCharUnits(cumulativeText) : 0
+  const bodyUnits =
+    tokens.length > 0 && cumulativeText
+      ? tokensUnits + 1 + cumUnits
+      : tokensUnits + cumUnits
+  return (
+    labelUnits + OFFERING_LABEL_VALUE_GAP_EM + bodyUnits >
+    OFFERING_INLINE_MAX_FULLWIDTH_UNITS
+  )
+}
 
 export function BulletDot({ className = '' }: { className?: string }) {
   return (
@@ -63,9 +88,17 @@ export function formatCategoryLabel(label: string): string {
   return `（${trimmed}）`
 }
 
-function CategorySubheading({ label }: { label: string }) {
+function CategorySubheading({
+  label,
+  className = '',
+}: {
+  label: string
+  className?: string
+}) {
   return (
-    <h3 className="bulletin-bold m-0 leading-[1.15] font-bold tracking-[0.02em] text-neutral-900">
+    <h3
+      className={`bulletin-bold m-0 leading-[1.15] font-bold tracking-[0.02em] text-neutral-900 ${className}`.trim()}
+    >
       {formatCategoryLabel(label)}
     </h3>
   )
@@ -214,32 +247,65 @@ function OfferingRow({
     .flatMap((line) => tokenizeOfferingEntries(line.replace(/\t+/g, '\u3000')))
   const trimmedCum = formatOfferingAmount(cumulative ?? '').trim()
   const cumulativeText = trimmedCum ? `（累計：${trimmedCum}）` : ''
+  const formattedLabel = formatCategoryLabel(label)
+  const isBlock = shouldUseBlockOfferingLayout(
+    formattedLabel,
+    tokens,
+    cumulativeText,
+  )
+
+  const contentNodes = (
+    <>
+      {tokens.map((token, tokIdx) => (
+        <span
+          key={tokIdx}
+          className={
+            calcFullwidthCharUnits(token) > 24
+              ? 'min-w-0 max-w-full break-words'
+              : 'whitespace-nowrap'
+          }
+        >
+          {token}
+        </span>
+      ))}
+      {cumulativeText && (
+        <span className="ml-auto shrink-0 text-right tabular-nums whitespace-nowrap">
+          {cumulativeText}
+        </span>
+      )}
+    </>
+  )
+
+  if (!isBlock) {
+    return (
+      <div
+        data-offering-category={categoryKey}
+        data-offering-layout="inline"
+        className="flex w-full min-w-0 items-baseline"
+      >
+        <CategorySubheading
+          label={label}
+          className="shrink-0 whitespace-nowrap"
+        />
+        <div
+          className={`${OFFERING_LABEL_VALUE_GAP_CLASS} flex min-w-0 flex-1 flex-wrap items-baseline gap-x-[1em]`}
+        >
+          {contentNodes}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div
       data-offering-category={categoryKey}
+      data-offering-layout="block"
       className="flex w-full flex-col"
     >
       <CategorySubheading label={label} />
       <div className={`mt-[0.04em] w-full min-w-0 ${CATEGORY_BODY_INDENT_CLASS}`}>
         <div className="flex w-full min-w-0 flex-wrap items-baseline gap-x-[1em]">
-          {tokens.map((token, tokIdx) => (
-            <span
-              key={tokIdx}
-              className={
-                calcFullwidthCharUnits(token) > 24
-                  ? 'min-w-0 max-w-full break-words'
-                  : 'whitespace-nowrap'
-              }
-            >
-              {token}
-            </span>
-          ))}
-          {cumulativeText && (
-            <span className="ml-auto shrink-0 text-right tabular-nums whitespace-nowrap">
-              {cumulativeText}
-            </span>
-          )}
+          {contentNodes}
         </div>
       </div>
     </div>
@@ -415,7 +481,7 @@ export function OfferingsSection({
               <span className="bulletin-bold font-bold text-neutral-900">
                 {formatCategoryLabel('礼拝')}
               </span>
-              <span className="ml-[0.5em]">
+              <span className={OFFERING_LABEL_VALUE_GAP_CLASS}>
                 {formatOfferingAmount(offerings.worshipAmount)}
               </span>
             </span>
@@ -423,7 +489,7 @@ export function OfferingsSection({
               <span className="bulletin-bold font-bold text-neutral-900">
                 {formatCategoryLabel('月定')}
               </span>
-              <span className="ml-[0.5em]">
+              <span className={OFFERING_LABEL_VALUE_GAP_CLASS}>
                 {formatOfferingAmount(offerings.monthlyAmount)}
               </span>
             </span>

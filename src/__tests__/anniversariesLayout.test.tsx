@@ -4,6 +4,7 @@ import { A5PageFrame } from '../components/preview/A5PageFrame'
 import {
   formatCategoryLabel,
   Page3Preview,
+  shouldUseBlockOfferingLayout,
   shouldUsePerDayAnniversaryLayout,
 } from '../components/preview/Page3Preview'
 import { PrintSheets } from '../components/preview/PrintSheets'
@@ -538,18 +539,19 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
       expect(heading?.textContent).toBe(expectedHeading)
     }
 
-    // 名前行は全幅 + pl-[0.75em] インデント + gap-x-[1em]、単一半角スペース入り個人名と家族表記は分割されない
+    // 少人数・短文項目はインライン（ml-[0.5em] + gap-x-[1em]）、単一半角スペース入り個人名と家族表記は分割されない
     const birthCat = offSection.querySelector(
       '[data-offering-category="birth"]',
     ) as HTMLElement
+    expect(birthCat.dataset.offeringLayout).toBe('inline')
+    expect(birthCat.className).toContain('flex')
+    expect(birthCat.className).toContain('items-baseline')
     const birthBody = birthCat.querySelector('div') as HTMLElement
-    expect(birthBody.className).toContain('pl-[0.75em]')
+    expect(birthBody.className).toContain('ml-[0.5em]')
+    expect(birthBody.className).toContain('flex-1')
+    expect(birthBody.className).toContain('gap-x-[1em]')
+    expect(birthBody.className).not.toContain('pl-[0.75em]')
     expect(birthBody.className).not.toMatch(/max-w-\[|pr-/)
-    const birthRow = birthBody.querySelector(
-      '.flex.w-full.min-w-0.flex-wrap',
-    ) as HTMLElement
-    expect(birthRow.className).toContain('gap-x-[1em]')
-    expect(birthRow.className).not.toMatch(/max-w-\[|pr-/)
     expect(within(birthCat).getByText('青木太郎').className).toContain(
       'whitespace-nowrap',
     )
@@ -557,9 +559,17 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
       'whitespace-nowrap',
     )
 
+    for (const inlineKey of ['baptism', 'thanksgiving'] as const) {
+      const cat = offSection.querySelector(
+        `[data-offering-category="${inlineKey}"]`,
+      ) as HTMLElement
+      expect(cat.dataset.offeringLayout).toBe('inline')
+    }
+
     const xmasCat = offSection.querySelector(
       '[data-offering-category="sp-xmas"]',
     ) as HTMLElement
+    expect(xmasCat.dataset.offeringLayout).toBe('block')
     const xmasBody = xmasCat.querySelector('div') as HTMLElement
     expect(xmasBody.className).toContain('pl-[0.75em]')
     expect(xmasBody.className).not.toMatch(/max-w-\[|pr-/)
@@ -587,10 +597,11 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     expect(cumSpan.className).toContain('ml-auto')
     expect(cumSpan.className).toContain('text-right')
 
-    // 累計のみ入力された項目も右寄せで表示される
+    // 累計のみ入力された項目もインライン＋右寄せで表示される
     const cumOnlyCat = offSection.querySelector(
       '[data-offering-category="sp-cum-only"]',
     ) as HTMLElement
+    expect(cumOnlyCat.dataset.offeringLayout).toBe('inline')
     const cumOnlySpan = within(cumOnlyCat).getByText('（累計：50,000円）')
     expect(cumOnlySpan.className).toContain('ml-auto')
     expect(cumOnlySpan.className).toContain('text-right')
@@ -641,6 +652,144 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     expect(amountOnlyHeader).not.toBeNull()
     expect(amountOnlyHeader?.className).not.toContain('border-b')
     expect(amountOnlyHeader?.className).not.toContain('mb-[0.2em]')
+  })
+
+  it('shouldUseBlockOfferingLayout が人数・文字幅・累計に応じてインラインとブロックを自動判定する', () => {
+    // 1〜4件かつ短文はインライン（No.1 指定献金を含む）
+    expect(shouldUseBlockOfferingLayout('（誕　生）', ['青木太郎'])).toBe(false)
+    expect(
+      shouldUseBlockOfferingLayout('（指　定）', [
+        '青木太郎（聖書購入）',
+        '遠藤次郎（維持費）',
+      ]),
+    ).toBe(false)
+    expect(
+      shouldUseBlockOfferingLayout('（感　謝）', [
+        '青木太郎',
+        '石井花子',
+        '上田一郎',
+        '遠藤次郎',
+      ]),
+    ).toBe(false)
+
+    // 5名以上は文字幅にかかわらずブロック
+    expect(
+      shouldUseBlockOfferingLayout('（誕　生）', ['一', '二', '三', '四', '五']),
+    ).toBe(true)
+
+    // No.38 クリスマス（5トークン + 累計）はブロック
+    expect(
+      shouldUseBlockOfferingLayout(
+        '（クリスマス）',
+        [
+          '架空一郎',
+          '架空二郎',
+          '架空三郎',
+          '清水　誠',
+          '中村　良子・健・優',
+        ],
+        '（累計：499,000円）',
+      ),
+    ).toBe(true)
+
+    // 5名未満でも1行幅(29全角単位)を超える長文はブロック
+    expect(
+      shouldUseBlockOfferingLayout('（感　謝）', [
+        '青木太郎（〇〇〇〇〇〇〇〇）',
+        '遠藤次郎（〇〇〇〇〇〇）',
+      ]),
+    ).toBe(true)
+
+    // 累計付きは合算幅で判定し、収まればインライン、超えればブロック
+    expect(
+      shouldUseBlockOfferingLayout(
+        '（クリスマス）',
+        ['青木太郎'],
+        '（累計：120,000円）',
+      ),
+    ).toBe(false)
+    expect(
+      shouldUseBlockOfferingLayout(
+        '（クリスマス）',
+        ['青木太郎', '石井花子', '上田一郎'],
+        '（累計：499,000円）',
+      ),
+    ).toBe(true)
+
+    // 累計のみはインライン
+    expect(
+      shouldUseBlockOfferingLayout('（イースター）', [], '（累計：50,000円）'),
+    ).toBe(false)
+  })
+
+  it('サンプルデータ(No.1 / 2026年12月6日)で少人数項目がインライン化され、クリスマスは全幅ブロック・集会報告(10件)も揃って描画される', () => {
+    const doc = createFactorySamplePreset()
+    const { container } = render(<Page3Preview doc={doc} />)
+
+    const offSection = container.querySelector(
+      '[data-section-id="p3-offerings"]',
+    ) as HTMLElement | null
+    expect(offSection).not.toBeNull()
+    if (!offSection) return
+
+    const headerAmounts = offSection.querySelector(
+      '[data-offering-header-amounts="true"]',
+    ) as HTMLElement
+    const worshipValueSpan = within(headerAmounts).getByText('20,000円')
+    expect(worshipValueSpan.className).toContain('ml-[0.5em]')
+
+    for (const inlineKey of [
+      'birth',
+      'baptism',
+      'memorial',
+      'thanksgiving',
+      'designated',
+    ] as const) {
+      const row = offSection.querySelector(
+        `[data-offering-category="${inlineKey}"]`,
+      ) as HTMLElement | null
+      expect(row).not.toBeNull()
+      expect(row?.dataset.offeringLayout).toBe('inline')
+      const bodyDiv = row?.querySelector('div') as HTMLElement
+      expect(bodyDiv.className).toContain('ml-[0.5em]')
+    }
+
+    const xmasRow = offSection.querySelector(
+      '[data-offering-category="sp-1"]',
+    ) as HTMLElement | null
+    expect(xmasRow).not.toBeNull()
+    expect(xmasRow?.dataset.offeringLayout).toBe('block')
+    const xmasBodyDiv = xmasRow?.querySelector('div') as HTMLElement
+    expect(xmasBodyDiv.className).toContain('pl-[0.75em]')
+
+    const mrSection = container.querySelector(
+      '[data-section-id="p3-meeting-reports"]',
+    ) as HTMLElement | null
+    expect(mrSection).not.toBeNull()
+    const mrRows = mrSection?.querySelectorAll(
+      '.grid.grid-cols-\\[7\\.6em_1fr_3\\.6em\\]',
+    )
+    expect(mrRows).toHaveLength(10)
+
+    const printView = render(<PrintSheets doc={doc} />)
+    const printPage3 = printView.container.querySelector(
+      '[data-page="page3"]',
+    ) as HTMLElement
+    expect(
+      printPage3
+        .querySelector('[data-offering-category="birth"]')
+        ?.getAttribute('data-offering-layout'),
+    ).toBe('inline')
+    expect(
+      printPage3
+        .querySelector('[data-offering-category="sp-1"]')
+        ?.getAttribute('data-offering-layout'),
+    ).toBe('block')
+    expect(
+      printPage3.querySelectorAll(
+        '[data-section-id="p3-meeting-reports"] .grid.grid-cols-\\[7\\.6em_1fr_3\\.6em\\]',
+      ),
+    ).toHaveLength(10)
   })
 
   it('【集会報告】の新規日付行に「・」が付き、「〃」行・空日付行には付かない（3面・4面印刷出力含む）', () => {
