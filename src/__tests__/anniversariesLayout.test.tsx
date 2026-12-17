@@ -696,7 +696,7 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     )
     expect(mrFirstDot?.textContent).toBe('・')
     expect(mrFirstDot?.className).toContain('ml-[-0.25em]')
-    expect(mrFirstDot?.className).toContain('mr-[-0.42em]')
+    expect(mrFirstDot?.className).toContain('mr-[-0.2em]')
     expect(rows[1].children[0].textContent?.replace(/\s+/g, ' ').trim()).toBe(
       '〃',
     )

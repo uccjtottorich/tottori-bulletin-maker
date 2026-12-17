@@ -46,7 +46,7 @@ const SECTION_BADGE_BODY_GAP = 'max(var(--page-p-gap, 2.5pt), 0.28em)'
 export function BulletDot({ className = '' }: { className?: string }) {
   return (
     <span
-      className={`ml-[-0.25em] mr-[-0.42em] inline-block leading-none ${className}`.trim()}
+      className={`ml-[-0.25em] mr-[-0.2em] inline-block leading-none ${className}`.trim()}
       aria-hidden="true"
     >
       ・

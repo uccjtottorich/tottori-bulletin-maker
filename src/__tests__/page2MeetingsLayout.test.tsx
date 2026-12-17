@@ -107,7 +107,7 @@ describe('Page2Preview 集会予定の「・」記号と列幅統一', () => {
     )
     expect(firstDot?.textContent).toBe('・')
     expect(firstDot?.className).toContain('ml-[-0.25em]')
-    expect(firstDot?.className).toContain('mr-[-0.42em]')
+    expect(firstDot?.className).toContain('mr-[-0.2em]')
 
     // sameAsAbove: true 行
     expect(
