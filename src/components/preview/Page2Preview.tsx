@@ -19,6 +19,7 @@ import {
 } from '../../utils/textSanitize'
 import {
   AnniversariesSection,
+  BulletDot,
   hasAnniversariesContent,
   hasOfferingsContent,
   OfferingsSection,
@@ -111,19 +112,25 @@ function MeetingTable({ items }: { items: MeetingItem[] }) {
       style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.42)' }}
     >
       {items.map((item) => {
+        const trimmedDate = item.dateText.trim()
+        const isDateSame = item.sameAsAbove || trimmedDate === '〃'
         const formattedTime = formatMeetingTime(item.time)
         const isTimeSame = formattedTime === '〃'
         return (
           <div
             key={item.id}
-            className="grid grid-cols-[6.6em_1fr_8.5em] items-baseline gap-x-1.5"
+            className="grid grid-cols-[7.6em_1fr_8.5em] items-baseline gap-x-1.5"
           >
             <div className="tabular-nums whitespace-nowrap">
-              {item.sameAsAbove ? (
-                <span className="inline-block w-full text-center">〃</span>
-              ) : (
-                formatFigureSpaceDate(item.dateText)
-              )}
+              {isDateSame ? (
+                <span className="inline-block w-full pl-[0.75em] text-center">
+                  〃
+                </span>
+              ) : trimmedDate ? (
+                <>
+                  <BulletDot /> {formatFigureSpaceDate(item.dateText)}
+                </>
+              ) : null}
             </div>
             <div className="min-w-0">{formatFigureSpaceText(item.title)}</div>
             {isTimeSame ? (
@@ -290,6 +297,7 @@ export function Page2Preview({ doc, onSelectSection }: Page2PreviewProps) {
       {/* 集会予定（今週・次週） */}
       <div style={getBlockContainerStyle('meetings')}>
         <div
+          data-section-id="p2-this-week"
           className={interactive ? 'preview-interactive-block' : undefined}
           title={interactive ? 'クリックして「今週の集会と予定」を編集' : undefined}
           onClick={
@@ -307,6 +315,7 @@ export function Page2Preview({ doc, onSelectSection }: Page2PreviewProps) {
         </div>
 
         <div
+          data-section-id="p2-next-week"
           className={`bulletin-chapter-gap ${interactive ? 'preview-interactive-block' : ''}`}
           title={interactive ? 'クリックして「次週以降の主な集会」を編集' : undefined}
           onClick={

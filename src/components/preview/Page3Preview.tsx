@@ -43,7 +43,7 @@ export function shouldUsePerDayAnniversaryLayout(
 const CATEGORY_BODY_INDENT_CLASS = 'pl-[0.75em]'
 const SECTION_BADGE_BODY_GAP = 'max(var(--page-p-gap, 2.5pt), 0.28em)'
 
-function BulletDot({ className = '' }: { className?: string }) {
+export function BulletDot({ className = '' }: { className?: string }) {
   return (
     <span
       className={`ml-[-0.25em] mr-[-0.1em] inline-block leading-none ${className}`.trim()}
