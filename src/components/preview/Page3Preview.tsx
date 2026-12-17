@@ -40,13 +40,23 @@ export function shouldUsePerDayAnniversaryLayout(
   return totalNames >= ANNIVERSARY_PER_DAY_TOTAL_NAMES_THRESHOLD
 }
 
+const CATEGORY_BODY_INDENT_CLASS = 'pl-[0.75em]'
+
+function BulletDot({ className = '' }: { className?: string }) {
+  return (
+    <span
+      className={`ml-[-0.25em] mr-[-0.1em] inline-block leading-none ${className}`.trim()}
+      aria-hidden="true"
+    >
+      ・
+    </span>
+  )
+}
+
 function CategorySubheading({ label }: { label: string }) {
   return (
     <h3 className="bulletin-bold m-0 leading-[1.15] font-bold tracking-[0.02em] text-neutral-900">
-      <span className="ml-[-0.25em] mr-[-0.1em] inline-block leading-none">
-        ・
-      </span>{' '}
-      {label}
+      <BulletDot /> {label}
     </h3>
   )
 }
@@ -111,19 +121,13 @@ function AnniversaryGroup({
     >
       <CategorySubheading label={label} />
       {isPerDay ? (
-        <div className="mt-[0.04em] grid w-full grid-cols-[auto_minmax(0,1fr)] items-baseline">
+        <div
+          className={`mt-[0.04em] grid w-full grid-cols-[auto_minmax(0,1fr)] items-baseline ${CATEGORY_BODY_INDENT_CLASS}`}
+        >
           {parsed.map((item) => (
             <Fragment key={item.id}>
-              <span className="flex items-baseline justify-end pr-[0.35em] tabular-nums whitespace-nowrap">
-                <span>{item.dayText}</span>
-                {item.dayText && (
-                  <span
-                    className="ml-[0.28em] text-neutral-600"
-                    aria-hidden="true"
-                  >
-                    |
-                  </span>
-                )}
+              <span className="flex items-baseline justify-end pr-[1em] tabular-nums whitespace-nowrap">
+                {item.dayText}
               </span>
               <div className="flex min-w-0 w-full flex-wrap items-baseline gap-x-[1em]">
                 <AnniversaryNameList entryId={item.id} names={item.names} />
@@ -132,7 +136,9 @@ function AnniversaryGroup({
           ))}
         </div>
       ) : (
-        <div className="mt-[0.04em] flex w-full min-w-0 flex-wrap items-baseline gap-x-[1.5em]">
+        <div
+          className={`mt-[0.04em] flex w-full min-w-0 flex-wrap items-baseline gap-x-[1.75em] ${CATEGORY_BODY_INDENT_CLASS}`}
+        >
           {parsed.map((item) => {
             const inlineDayText = item.dayText.replace(/^\u2007+/, '')
             const totalUnits =
@@ -141,7 +147,8 @@ function AnniversaryGroup({
                 (sum, n) => sum + calcFullwidthCharUnits(n),
                 0,
               ) +
-              Math.max(0, item.names.length - 1)
+              Math.max(0, item.names.length - 1) +
+              (inlineDayText && item.names.length > 0 ? 1 : 0)
             const keepTogether = totalUnits <= 24
             return (
               <span
@@ -153,7 +160,7 @@ function AnniversaryGroup({
                 }
               >
                 {inlineDayText && (
-                  <span className="mr-[0.28em] shrink-0 tabular-nums whitespace-nowrap">
+                  <span className="mr-[1em] shrink-0 tabular-nums whitespace-nowrap">
                     {inlineDayText}
                   </span>
                 )}
@@ -206,7 +213,7 @@ function OfferingRow({
       className="flex w-full flex-col"
     >
       <CategorySubheading label={label} />
-      <div className="mt-[0.04em] w-full min-w-0">
+      <div className={`mt-[0.04em] w-full min-w-0 ${CATEGORY_BODY_INDENT_CLASS}`}>
         {tokenLines.map((tokens, lineIdx) => {
           const isLastLine = lineIdx === tokenLines.length - 1
           return (
@@ -218,9 +225,9 @@ function OfferingRow({
                 <span
                   key={tokIdx}
                   className={
-                    calcFullwidthCharUnits(token) > 22
+                    calcFullwidthCharUnits(token) > 24
                       ? 'min-w-0 max-w-full break-words'
-                      : 'inline-block whitespace-nowrap'
+                      : 'whitespace-nowrap'
                   }
                 >
                   {token}
@@ -358,6 +365,17 @@ export function OfferingsSection({
     offerings.worshipAmount.trim().length > 0 ||
     offerings.monthlyAmount.trim().length > 0
 
+  const hasOfferingCategories =
+    offerings.birth.trim().length > 0 ||
+    offerings.baptism.trim().length > 0 ||
+    offerings.marriage.trim().length > 0 ||
+    offerings.memorial.trim().length > 0 ||
+    offerings.thanksgiving.trim().length > 0 ||
+    offerings.designated.trim().length > 0 ||
+    (offerings.specialOfferings ?? []).some(
+      (sp) => sp.names.trim().length > 0 || sp.cumulative.trim().length > 0,
+    )
+
   return (
     <div
       data-section-id="p3-offerings"
@@ -386,9 +404,30 @@ export function OfferingsSection({
         style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.34)' }}
       >
         {hasHeaderAmounts && (
-          <div className="flex flex-wrap gap-x-5 tabular-nums">
-            <span>礼拝 {formatOfferingAmount(offerings.worshipAmount)}</span>
-            <span>月定 {formatOfferingAmount(offerings.monthlyAmount)}</span>
+          <div
+            data-offering-header-amounts="true"
+            className={`flex w-full flex-wrap items-baseline gap-x-[2em] tabular-nums ${
+              hasOfferingCategories
+                ? 'mb-[0.05em] border-b-[0.6px] border-neutral-400 pb-[0.2em]'
+                : ''
+            }`.trim()}
+          >
+            <span className="inline-flex items-baseline whitespace-nowrap">
+              <span className="bulletin-bold font-bold text-neutral-900">
+                <BulletDot /> 礼拝
+              </span>
+              <span className="ml-[1em]">
+                {formatOfferingAmount(offerings.worshipAmount)}
+              </span>
+            </span>
+            <span className="inline-flex items-baseline whitespace-nowrap">
+              <span className="bulletin-bold font-bold text-neutral-900">
+                <BulletDot /> 月定
+              </span>
+              <span className="ml-[1em]">
+                {formatOfferingAmount(offerings.monthlyAmount)}
+              </span>
+            </span>
           </div>
         )}
 
@@ -478,14 +517,18 @@ export function MeetingReportsSection({
         {meetingReports.map((rep) => (
           <div
             key={rep.id}
-            className="grid grid-cols-[6.6em_1fr_3.6em] items-baseline gap-x-1.5"
+            className="grid grid-cols-[7.6em_1fr_3.6em] items-baseline gap-x-1.5"
           >
             <div className="tabular-nums whitespace-nowrap">
               {rep.sameAsAbove ? (
-                <span className="inline-block w-full text-center">〃</span>
-              ) : (
-                formatFigureSpaceDate(rep.dateText)
-              )}
+                <span className="inline-block w-full pl-[0.75em] text-center">
+                  〃
+                </span>
+              ) : rep.dateText.trim() ? (
+                <>
+                  <BulletDot /> {formatFigureSpaceDate(rep.dateText)}
+                </>
+              ) : null}
             </div>
             <div className="min-w-0">{formatFigureSpaceText(rep.title)}</div>
             <div className="text-right tabular-nums whitespace-nowrap">

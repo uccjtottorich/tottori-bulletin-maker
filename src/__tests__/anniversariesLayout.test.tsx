@@ -157,14 +157,23 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
       )
     }
 
-    // per-day グリッド（左列日付+パイプ、右列名前でぶら下げインデント、全幅使用・全角1文字相当gap）
+    // per-day グリッド（パイプなし・左列日付+全角1文字相当pr-[1em]・本文pl-[0.75em]・ぶら下げインデント）
     const perDayGrid = baptismGroup.querySelector(
       '.grid.grid-cols-\\[auto_minmax\\(0\\,1fr\\)\\]',
     ) as HTMLElement | null
     expect(perDayGrid).not.toBeNull()
     expect(perDayGrid?.className).toContain('w-full')
+    expect(perDayGrid?.className).toContain('pl-[0.75em]')
     expect(perDayGrid?.className).not.toMatch(/max-w-\[|pr-/)
     expect(perDayGrid?.textContent).not.toContain('・')
+    expect(baptismGroup.textContent).not.toContain('|')
+    const dateCells = Array.from(perDayGrid?.children ?? []).filter(
+      (el) => el.tagName === 'SPAN',
+    )
+    expect(dateCells).toHaveLength(7)
+    for (const dateCell of dateCells) {
+      expect(dateCell.className).toContain('pr-[1em]')
+    }
     const nameCols = perDayGrid?.querySelectorAll('div') ?? []
     expect(nameCols.length).toBe(7)
     for (const col of nameCols) {
@@ -175,7 +184,14 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     const pipes = Array.from(baptismGroup.querySelectorAll('span')).filter(
       (el) => el.textContent === '|',
     )
-    expect(pipes).toHaveLength(7)
+    expect(pipes).toHaveLength(0)
+
+    // inline カテゴリ（誕生・就眠）の本文にも pl-[0.75em] と gap-x-[1.75em] が適用される
+    for (const inlineGroup of [birthGroup, memorialGroup]) {
+      const inlineBody = inlineGroup.querySelector('div') as HTMLElement
+      expect(inlineBody.className).toContain('pl-[0.75em]')
+      expect(inlineBody.className).toContain('gap-x-[1.75em]')
+    }
 
     // 同一日付内の名前は「・」を含まず、姓・名間の単一半角スペースは1トークン内で分割されない
     const moriSpan = within(baptismGroup).getByText((_content, el) => {
@@ -209,7 +225,10 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     expect(birthGroup.textContent).not.toContain('青木太郎・石井花子')
 
     const bodyContainer = birthGroup.querySelector('div') as HTMLElement
-    expect(bodyContainer.className).toContain('gap-x-[1.5em]')
+    expect(bodyContainer.className).toContain('pl-[0.75em]')
+    expect(bodyContainer.className).toContain('gap-x-[1.75em]')
+    const daySpan = within(birthGroup).getByText('6日')
+    expect(daySpan.className).toContain('mr-[1em]')
     const aokiSpan = within(birthGroup).getByText('青木太郎')
     const ishiiSpan = within(birthGroup).getByText('石井花子')
     expect(aokiSpan.className).toContain('whitespace-nowrap')
@@ -418,9 +437,17 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     expect(offSection.querySelector('.grid-cols-\\[6em_minmax\\(0\\,1fr\\)\\]')).toBeNull()
     expect(offSection.querySelector('.max-w-\\[28em\\]')).toBeNull()
 
-    // 礼拝・月定の金額行を維持
-    expect(offSection.textContent).toContain('礼拝 28,937円')
-    expect(offSection.textContent).toContain('月定 270,000円')
+    // 礼拝・月定の金額行（・ 礼拝 / ・ 月定 + 下部区分線）を維持
+    const headerAmounts = offSection.querySelector(
+      '[data-offering-header-amounts="true"]',
+    ) as HTMLElement | null
+    expect(headerAmounts).not.toBeNull()
+    expect(headerAmounts?.className).toContain('border-b-[0.6px]')
+    const headerText = headerAmounts?.textContent?.replace(/\s+/g, ' ').trim()
+    expect(headerText).toContain('・ 礼拝')
+    expect(headerText).toContain('28,937円')
+    expect(headerText).toContain('・ 月定')
+    expect(headerText).toContain('270,000円')
 
     // 該当者0件の項目は非表示
     expect(
@@ -455,14 +482,18 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
       )
     }
 
-    // 名前行は全幅 + gap-x-[1em]、単一半角スペース入り個人名と家族表記は分割されない
+    // 名前行は全幅 + pl-[0.75em] インデント + gap-x-[1em]、単一半角スペース入り個人名と家族表記は分割されない
     const birthCat = offSection.querySelector(
       '[data-offering-category="birth"]',
     ) as HTMLElement
-    const birthRow = birthCat.querySelector(
+    const birthBody = birthCat.querySelector('div') as HTMLElement
+    expect(birthBody.className).toContain('pl-[0.75em]')
+    expect(birthBody.className).not.toMatch(/max-w-\[|pr-/)
+    const birthRow = birthBody.querySelector(
       '.flex.w-full.min-w-0.flex-wrap',
     ) as HTMLElement
     expect(birthRow.className).toContain('gap-x-[1em]')
+    expect(birthRow.className).not.toMatch(/max-w-\[|pr-/)
     expect(within(birthCat).getByText('青木太郎').className).toContain(
       'whitespace-nowrap',
     )
@@ -519,5 +550,106 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
         '[data-section-id="p3-offerings"] [data-offering-category="sp-xmas"] h3',
       )?.textContent?.replace(/\s+/g, ' ').trim(),
     ).toBe('・ クリスマス')
+
+    // 礼拝・月定のみ入力されて下位項目が0件の場合は下線を表示しない
+    const amountOnlyDoc = createFactorySamplePreset()
+    amountOnlyDoc.page3.offerings = {
+      worshipAmount: '28,937円',
+      monthlyAmount: '270,000円',
+      birth: '',
+      baptism: '',
+      marriage: '',
+      memorial: '',
+      thanksgiving: '',
+      designated: '',
+      specialOfferings: [],
+    }
+    const amountOnlyView = render(<Page3Preview doc={amountOnlyDoc} />)
+    const amountOnlyHeader = amountOnlyView.container.querySelector(
+      '[data-offering-header-amounts="true"]',
+    ) as HTMLElement | null
+    expect(amountOnlyHeader).not.toBeNull()
+    expect(amountOnlyHeader?.className).not.toContain('border-b-[0.6px]')
+  })
+
+  it('【集会報告】の新規日付行に「・」が付き、「〃」行・空日付行には付かない（3面・4面印刷出力含む）', () => {
+    const doc = createFactorySamplePreset()
+    doc.page3.meetingReports = [
+      {
+        id: 'mr-sun',
+        dateText: '12月13日(日)',
+        sameAsAbove: false,
+        title: '主日礼拝',
+        count: '38名',
+      },
+      {
+        id: 'mr-same',
+        dateText: '12月13日(日)',
+        sameAsAbove: true,
+        title: '聖歌隊練習',
+        count: '12名',
+      },
+      {
+        id: 'mr-blank',
+        dateText: '',
+        sameAsAbove: false,
+        title: '臨時打合せ',
+        count: '5名',
+      },
+      {
+        id: 'mr-thu',
+        dateText: '12月17日(木)',
+        sameAsAbove: false,
+        title: '祈祷会',
+        count: '10名',
+      },
+    ]
+
+    const { container } = render(<Page3Preview doc={doc} />)
+    const mrSection = container.querySelector(
+      '[data-section-id="p3-meeting-reports"]',
+    ) as HTMLElement | null
+    expect(mrSection).not.toBeNull()
+    if (!mrSection) return
+
+    const rows = Array.from(
+      mrSection.querySelectorAll('.grid.grid-cols-\\[7\\.6em_1fr_3\\.6em\\]'),
+    ) as HTMLElement[]
+    expect(rows).toHaveLength(4)
+
+    expect(rows[0].children[0].textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      '・ 12月13日(日)',
+    )
+    expect(rows[1].children[0].textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      '〃',
+    )
+    expect(rows[2].children[0].textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      '',
+    )
+    expect(rows[3].children[0].textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      '・ 12月17日(木)',
+    )
+
+    // PrintSheets（3面・4面移動）確認
+    const printOn3 = render(<PrintSheets doc={doc} />)
+    const printPage3 = printOn3.container.querySelector(
+      '[data-page="page3"]',
+    ) as HTMLElement
+    expect(
+      printPage3
+        .querySelector('[data-section-id="p3-meeting-reports"]')
+        ?.textContent?.replace(/\s+/g, ' '),
+    ).toContain('・ 12月13日(日)')
+
+    doc.page3.meetingReportsPage = 4
+    const printOn4 = render(<PrintSheets doc={doc} />)
+    const printPage4 = printOn4.container.querySelector(
+      '[data-page="page4"]',
+    ) as HTMLElement
+    expect(
+      printPage4
+        .querySelector('[data-section-id="p3-meeting-reports"]')
+        ?.textContent?.replace(/\s+/g, ' '),
+    ).toContain('・ 12月17日(木)')
   })
 })
