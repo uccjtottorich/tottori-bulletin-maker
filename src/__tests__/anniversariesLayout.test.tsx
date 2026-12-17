@@ -689,7 +689,7 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     expect(rows).toHaveLength(4)
 
     expect(rows[0].children[0].textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      '・ 12月13日(日)',
+      '・12月13日(日)',
     )
     expect(rows[1].children[0].textContent?.replace(/\s+/g, ' ').trim()).toBe(
       '〃',
@@ -698,7 +698,7 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
       '',
     )
     expect(rows[3].children[0].textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      '・ 12月17日(木)',
+      '・12月17日(木)',
     )
 
     // PrintSheets（3面・4面移動）確認
@@ -710,7 +710,7 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
       printPage3
         .querySelector('[data-section-id="p3-meeting-reports"]')
         ?.textContent?.replace(/\s+/g, ' '),
-    ).toContain('・ 12月13日(日)')
+    ).toContain('・12月13日(日)')
 
     doc.page3.meetingReportsPage = 4
     const printOn4 = render(<PrintSheets doc={doc} />)
@@ -721,6 +721,6 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
       printPage4
         .querySelector('[data-section-id="p3-meeting-reports"]')
         ?.textContent?.replace(/\s+/g, ' '),
-    ).toContain('・ 12月17日(木)')
+    ).toContain('・12月17日(木)')
   })
 })

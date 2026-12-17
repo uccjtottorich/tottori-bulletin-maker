@@ -46,7 +46,7 @@ const SECTION_BADGE_BODY_GAP = 'max(var(--page-p-gap, 2.5pt), 0.28em)'
 export function BulletDot({ className = '' }: { className?: string }) {
   return (
     <span
-      className={`ml-[-0.25em] mr-[-0.1em] inline-block leading-none ${className}`.trim()}
+      className={`ml-[-0.25em] mr-[-0.25em] inline-block leading-none ${className}`.trim()}
       aria-hidden="true"
     >
       ・
@@ -523,12 +523,11 @@ export function MeetingReportsSection({
           >
             <div className="tabular-nums whitespace-nowrap">
               {rep.sameAsAbove ? (
-                <span className="inline-block w-full pl-[0.75em] text-center">
-                  〃
-                </span>
+                <span className="inline-block w-full text-center">〃</span>
               ) : rep.dateText.trim() ? (
                 <>
-                  <BulletDot /> {formatFigureSpaceDate(rep.dateText)}
+                  <BulletDot />
+                  {formatFigureSpaceDate(rep.dateText)}
                 </>
               ) : null}
             </div>

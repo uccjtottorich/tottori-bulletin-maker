@@ -123,12 +123,11 @@ function MeetingTable({ items }: { items: MeetingItem[] }) {
           >
             <div className="tabular-nums whitespace-nowrap">
               {isDateSame ? (
-                <span className="inline-block w-full pl-[0.75em] text-center">
-                  〃
-                </span>
+                <span className="inline-block w-full text-center">〃</span>
               ) : trimmedDate ? (
                 <>
-                  <BulletDot /> {formatFigureSpaceDate(item.dateText)}
+                  <BulletDot />
+                  {formatFigureSpaceDate(item.dateText)}
                 </>
               ) : null}
             </div>

@@ -101,18 +101,19 @@ describe('Page2Preview 集会予定の「・」記号と列幅統一', () => {
     // 新規日付行
     expect(
       thisWeekRows[0].children[0].textContent?.replace(/\s+/g, ' ').trim(),
-    ).toBe('・ 12月20日(日)')
+    ).toBe('・12月20日(日)')
     const firstDot = thisWeekRows[0].children[0].querySelector(
       'span[aria-hidden="true"]',
     )
     expect(firstDot?.textContent).toBe('・')
+    expect(firstDot?.className).toContain('mr-[-0.25em]')
 
     // sameAsAbove: true 行
     expect(
       thisWeekRows[1].children[0].textContent?.replace(/\s+/g, ' ').trim(),
     ).toBe('〃')
     const sameSpan = thisWeekRows[1].children[0].querySelector('span')
-    expect(sameSpan?.className).toContain('pl-[0.75em]')
+    expect(sameSpan?.className).not.toContain('pl-[0.75em]')
     expect(sameSpan?.className).toContain('text-center')
 
     // literal '〃' 行（sameAsAbove: false）
@@ -121,7 +122,7 @@ describe('Page2Preview 集会予定の「・」記号と列幅統一', () => {
     ).toBe('〃')
     expect(thisWeekRows[2].children[0].textContent).not.toContain('・')
     const literalSameSpan = thisWeekRows[2].children[0].querySelector('span')
-    expect(literalSameSpan?.className).toContain('pl-[0.75em]')
+    expect(literalSameSpan?.className).not.toContain('pl-[0.75em]')
     expect(literalSameSpan?.className).toContain('text-center')
 
     // 空日付行
@@ -132,7 +133,7 @@ describe('Page2Preview 集会予定の「・」記号と列幅統一', () => {
     // 木曜新規日付行
     expect(
       thisWeekRows[4].children[0].textContent?.replace(/\s+/g, ' ').trim(),
-    ).toBe('・ 12月24日(木)')
+    ).toBe('・12月24日(木)')
 
     // 次週以降の主な集会
     const nextWeekRows = Array.from(
@@ -144,17 +145,17 @@ describe('Page2Preview 集会予定の「・」記号と列幅統一', () => {
 
     expect(
       nextWeekRows[0].children[0].textContent?.replace(/\s+/g, ' ').trim(),
-    ).toBe('・ 12月27日(日)')
+    ).toBe('・12月27日(日)')
     expect(
       nextWeekRows[1].children[0].textContent?.replace(/\s+/g, ' ').trim(),
     ).toBe('〃')
     const nwSameSpan = nextWeekRows[1].children[0].querySelector('span')
-    expect(nwSameSpan?.className).toContain('pl-[0.75em]')
+    expect(nwSameSpan?.className).not.toContain('pl-[0.75em]')
     expect(nwSameSpan?.className).toContain('text-center')
 
     // 1桁月・日はフィギュアスペース(\u2007)が挿入され、先頭に「・」が付く
     expect(nextWeekRows[2].children[0].textContent?.trim()).toBe(
-      '・ \u20071月\u20071日(金)',
+      '・\u20071月\u20071日(金)',
     )
     const nwNewYearDot = nextWeekRows[2].children[0].querySelector(
       'span[aria-hidden="true"]',
@@ -176,11 +177,11 @@ describe('Page2Preview 集会予定の「・」記号と列幅統一', () => {
       printPage2
         ?.querySelector('[data-section-id="p2-this-week"]')
         ?.textContent?.replace(/\s+/g, ' '),
-    ).toContain('・ 12月20日(日)')
+    ).toContain('・12月20日(日)')
     expect(
       printPage2
         ?.querySelector('[data-section-id="p2-next-week"]')
-        ?.textContent?.replace(/\s+/g, ' '),
-    ).toContain('・ 1月 1日(金)')
+        ?.textContent,
+    ).toContain('・\u20071月\u20071日(金)')
   })
 })
