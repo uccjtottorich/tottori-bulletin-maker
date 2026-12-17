@@ -67,6 +67,21 @@ export function DataArchiveDrawer({
   onClearMemory,
   onToast,
 }: DataArchiveDrawerProps) {
+  const [wordBusy, setWordBusy] = React.useState(false)
+  const [wordError, setWordError] = React.useState(false)
+  async function saveWord() {
+    setWordBusy(true)
+    setWordError(false)
+    try {
+      const { downloadReadingWord } = await import('../utils/readingWord')
+      await downloadReadingWord(doc)
+    } catch {
+      setWordError(true)
+    } finally {
+      setWordBusy(false)
+    }
+  }
+
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { refreshPermissionState } = workspace
 
@@ -200,6 +215,16 @@ export function DataArchiveDrawer({
             onToast={onToast}
             onApplied={onClose}
           />
+
+          <section className="rounded-lg border border-slate-200 bg-white p-3.5">
+            <button type="button" onClick={saveWord} disabled={wordBusy}
+              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-slate-300 px-3 py-2 text-sm font-semibold hover:bg-slate-50">
+              <Download aria-hidden="true" className="h-4 w-4" />
+              {wordBusy ? 'Wordを作成中…' : '読み上げ用Wordを保存（.docx）'}
+            </button>
+            <p className="mt-2 text-xs text-slate-600">編集中の週報を読み上げ用に保存します。個人情報を含む場合は共有先をご確認ください。</p>
+            {wordError && <p role="alert">Wordの作成に失敗しました。もう一度お試しください。</p>}
+          </section>
 
           {/* 3. Manual JSON Backup / Fallback */}
           <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
