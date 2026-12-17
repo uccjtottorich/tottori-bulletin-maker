@@ -113,7 +113,7 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     ).toBe(true)
   })
 
-  it('No.38構成の週報で上段■小見出し・受洗のper-day（| と内어쓰기・中点区切り）・誕生/就眠のinlineを描画する', () => {
+  it('No.38構成の週報で上段・小見出し・受洗のper-day（| と内어쓰기・全角1文字相当gap）・誕生/就眠のinlineを描画する', () => {
     const doc = buildNo38ShapedDoc()
     const { container } = render(<Page3Preview doc={doc} />)
 
@@ -127,6 +127,7 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     expect(annSection.textContent).not.toContain('（誕　生）')
     expect(annSection.textContent).not.toContain('（受　洗）')
     expect(annSection.textContent).not.toContain('（就　眠）')
+    expect(annSection.textContent).not.toContain('■')
 
     const birthGroup = annSection.querySelector(
       '[data-anniversary-category="birth"]',
@@ -152,21 +153,23 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
       expect(heading?.className).toContain('bulletin-bold')
       expect(heading?.className).toContain('font-bold')
       expect(heading?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-        `■ ${label}`,
+        `・ ${label}`,
       )
     }
 
-    // per-day グリッド（左列日付+パイプ、右列名前でぶら下げインデント、全幅使用）
+    // per-day グリッド（左列日付+パイプ、右列名前でぶら下げインデント、全幅使用・全角1文字相当gap）
     const perDayGrid = baptismGroup.querySelector(
       '.grid.grid-cols-\\[auto_minmax\\(0\\,1fr\\)\\]',
     ) as HTMLElement | null
     expect(perDayGrid).not.toBeNull()
     expect(perDayGrid?.className).toContain('w-full')
     expect(perDayGrid?.className).not.toMatch(/max-w-\[|pr-/)
+    expect(perDayGrid?.textContent).not.toContain('・')
     const nameCols = perDayGrid?.querySelectorAll('div') ?? []
     expect(nameCols.length).toBe(7)
     for (const col of nameCols) {
       expect(col.className).toContain('w-full')
+      expect(col.className).toContain('gap-x-[1em]')
       expect(col.className).not.toMatch(/max-w-\[|pr-/)
     }
     const pipes = Array.from(baptismGroup.querySelectorAll('span')).filter(
@@ -174,18 +177,18 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     )
     expect(pipes).toHaveLength(7)
 
-    // 同一日付内の名前は「・」で区切られ、姓・名間の単一半角スペースは分割されない
+    // 同一日付内の名前は「・」を含まず、姓・名間の単一半角スペースは1トークン内で分割されない
     const moriSpan = within(baptismGroup).getByText((_content, el) => {
-      return el?.tagName === 'SPAN' && el.textContent === '森 一郎・'
+      return el?.tagName === 'SPAN' && el.textContent === '森 一郎'
     })
     expect(moriSpan.className).toContain('whitespace-nowrap')
     const hayashiSpan = within(baptismGroup).getByText((_content, el) => {
-      return el?.tagName === 'SPAN' && el.textContent === '林 花子・'
+      return el?.tagName === 'SPAN' && el.textContent === '林 花子'
     })
     expect(hayashiSpan.className).toContain('whitespace-nowrap')
   })
 
-  it('inline モードでも同日複数名は「・」区切りになり、1桁日の先頭フィギュアスペースを除去する', () => {
+  it('inline モードでも同日複数名は「・」を使わず全角1文字相当gapで並び、1桁日の先頭フィギュアスペースを除去する', () => {
     const doc = createFactorySamplePreset()
     doc.page3.anniversaries = {
       birth: [
@@ -203,7 +206,16 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     expect(birthGroup.dataset.anniversaryLayout).toBe('inline')
     expect(birthGroup.textContent).toContain('6日')
     expect(birthGroup.textContent).not.toContain('\u20076日')
-    expect(birthGroup.textContent).toContain('青木太郎・石井花子')
+    expect(birthGroup.textContent).not.toContain('青木太郎・石井花子')
+
+    const bodyContainer = birthGroup.querySelector('div') as HTMLElement
+    expect(bodyContainer.className).toContain('gap-x-[1.5em]')
+    const aokiSpan = within(birthGroup).getByText('青木太郎')
+    const ishiiSpan = within(birthGroup).getByText('石井花子')
+    expect(aokiSpan.className).toContain('whitespace-nowrap')
+    expect(ishiiSpan.className).toContain('whitespace-nowrap')
+    expect(aokiSpan.parentElement?.className).toContain('gap-x-[1em]')
+    expect(aokiSpan.parentElement).toBe(ishiiSpan.parentElement)
   })
 
   it('該当者0件の区分は非表示になり、全区分0件ならセクション自体を非表示にする', () => {
@@ -362,5 +374,150 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     expect(
       enlargedPage.style.getPropertyValue('--block-font-anniversaries'),
     ).toBe('12.5pt')
+  })
+
+  it('【献金報告】が上段・小見出し＋全幅・全角1文字相当gap＋右寄せ累計で統一表示される', () => {
+    const doc = createFactorySamplePreset()
+    doc.page3.offerings = {
+      worshipAmount: '28,937円',
+      monthlyAmount: '270,000円',
+      birth: '青木太郎　森 一郎',
+      baptism: '石井花子　林 花子',
+      marriage: '',
+      memorial: '',
+      thanksgiving: '上田一郎（感謝）　音楽教室',
+      designated: '',
+      specialOfferings: [
+        {
+          id: 'sp-xmas',
+          label: 'クリスマス',
+          names:
+            '架空一郎　架空二郎　架空三郎　清水　誠　中村　良子・健・優',
+          cumulative: '499,000円',
+        },
+        {
+          id: 'sp-cum-only',
+          label: 'イースター',
+          names: '',
+          cumulative: '50,000円',
+        },
+      ],
+    }
+
+    const { container } = render(<Page3Preview doc={doc} />)
+    const offSection = container.querySelector(
+      '[data-section-id="p3-offerings"]',
+    ) as HTMLElement | null
+    expect(offSection).not.toBeNull()
+    if (!offSection) return
+
+    // 旧左ラベル（（誕　生）等）や固定6emカラム・28em上限を使わない
+    expect(offSection.textContent).not.toContain('（誕　生）')
+    expect(offSection.textContent).not.toContain('（受　洗）')
+    expect(offSection.textContent).not.toContain('（クリスマス）')
+    expect(offSection.querySelector('.grid-cols-\\[6em_minmax\\(0\\,1fr\\)\\]')).toBeNull()
+    expect(offSection.querySelector('.max-w-\\[28em\\]')).toBeNull()
+
+    // 礼拝・月定の金額行を維持
+    expect(offSection.textContent).toContain('礼拝 28,937円')
+    expect(offSection.textContent).toContain('月定 270,000円')
+
+    // 該当者0件の項目は非表示
+    expect(
+      offSection.querySelector('[data-offering-category="marriage"]'),
+    ).toBeNull()
+    expect(
+      offSection.querySelector('[data-offering-category="memorial"]'),
+    ).toBeNull()
+    expect(
+      offSection.querySelector('[data-offering-category="designated"]'),
+    ).toBeNull()
+
+    // 小見出しは「・ 誕生」「・ 受洗」「・ 感謝」「・ クリスマス」「・ イースター」（縮小クラスなし）
+    for (const [key, label] of [
+      ['birth', '誕生'],
+      ['baptism', '受洗'],
+      ['thanksgiving', '感謝'],
+      ['sp-xmas', 'クリスマス'],
+      ['sp-cum-only', 'イースター'],
+    ] as const) {
+      const cat = offSection.querySelector(
+        `[data-offering-category="${key}"]`,
+      ) as HTMLElement | null
+      expect(cat).not.toBeNull()
+      const heading = cat?.querySelector('h3')
+      expect(heading).not.toBeNull()
+      expect(heading?.className).toContain('bulletin-bold')
+      expect(heading?.className).toContain('font-bold')
+      expect(heading?.className).not.toContain('text-[')
+      expect(heading?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        `・ ${label}`,
+      )
+    }
+
+    // 名前行は全幅 + gap-x-[1em]、単一半角スペース入り個人名と家族表記は分割されない
+    const birthCat = offSection.querySelector(
+      '[data-offering-category="birth"]',
+    ) as HTMLElement
+    const birthRow = birthCat.querySelector(
+      '.flex.w-full.min-w-0.flex-wrap',
+    ) as HTMLElement
+    expect(birthRow.className).toContain('gap-x-[1em]')
+    expect(within(birthCat).getByText('青木太郎').className).toContain(
+      'whitespace-nowrap',
+    )
+    expect(within(birthCat).getByText('森 一郎').className).toContain(
+      'whitespace-nowrap',
+    )
+
+    const xmasCat = offSection.querySelector(
+      '[data-offering-category="sp-xmas"]',
+    ) as HTMLElement
+    const shimizuSpan = within(xmasCat).getByText(
+      (_content, el) =>
+        el?.tagName === 'SPAN' && el.textContent === '清水　誠',
+    )
+    expect(shimizuSpan.className).toContain('whitespace-nowrap')
+    const nakamuraSpan = within(xmasCat).getByText(
+      (_content, el) =>
+        el?.tagName === 'SPAN' && el.textContent === '中村　良子・健・優',
+    )
+    expect(nakamuraSpan.className).toContain('whitespace-nowrap')
+    const cumSpan = within(xmasCat).getByText('（累計：499,000円）')
+    expect(cumSpan.className).toContain('ml-auto')
+    expect(cumSpan.className).toContain('text-right')
+
+    // 累計のみ入力された項目も右寄せで表示される
+    const cumOnlyCat = offSection.querySelector(
+      '[data-offering-category="sp-cum-only"]',
+    ) as HTMLElement
+    const cumOnlyDiv = within(cumOnlyCat).getByText('（累計：50,000円）')
+    expect(cumOnlyDiv.className).toContain('text-right')
+
+    // 自動調整CSS変数バインディング維持
+    expect(offSection.style.fontSize).toContain('--block-font-offerings')
+    expect(offSection.style.lineHeight).toContain('--block-lh-offerings')
+
+    // PrintSheets（3面・2面への移動）でも統一レイアウトが反映される
+    const printOn3 = render(<PrintSheets doc={doc} />)
+    const printPage3 = printOn3.container.querySelector(
+      '[data-page="page3"]',
+    ) as HTMLElement
+    expect(
+      printPage3.querySelector(
+        '[data-section-id="p3-offerings"] [data-offering-category="sp-xmas"] h3',
+      )?.textContent?.replace(/\s+/g, ' ').trim(),
+    ).toBe('・ クリスマス')
+
+    doc.page3.offeringsPage = 2
+    const printOn2 = render(<PrintSheets doc={doc} />)
+    const printPage2 = printOn2.container.querySelector(
+      '[data-page="page2"]',
+    ) as HTMLElement
+    expect(
+      printPage2.querySelector(
+        '[data-section-id="p3-offerings"] [data-offering-category="sp-xmas"] h3',
+      )?.textContent?.replace(/\s+/g, ' ').trim(),
+    ).toBe('・ クリスマス')
   })
 })

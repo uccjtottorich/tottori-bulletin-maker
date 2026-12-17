@@ -6,13 +6,7 @@ import type {
   Page3Data,
   PageKey,
 } from '../../types/bulletin'
-import {
-  DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM,
-  DEFAULT_OFFERING_LONG_LABEL_SCALE_X,
-  getBlockContainerStyle,
-  isLongOfferingLabel,
-  splitOfferingLabel,
-} from '../../utils/autoFit'
+import { getBlockContainerStyle } from '../../utils/autoFit'
 import {
   calcFullwidthCharUnits,
   formatAnniversaryDay,
@@ -20,8 +14,6 @@ import {
   formatFigureSpaceText,
   formatMeetingReportCount,
   formatOfferingAmount,
-  layoutOfferingWithCumulative,
-  OFFERING_NAMES_MAX_FULLWIDTH_CHARS,
   tokenizeAnniversaryNames,
   tokenizeOfferingEntries,
 } from '../../utils/textSanitize'
@@ -48,6 +40,17 @@ export function shouldUsePerDayAnniversaryLayout(
   return totalNames >= ANNIVERSARY_PER_DAY_TOTAL_NAMES_THRESHOLD
 }
 
+function CategorySubheading({ label }: { label: string }) {
+  return (
+    <h3 className="bulletin-bold m-0 leading-[1.15] font-bold tracking-[0.02em] text-neutral-900">
+      <span className="ml-[-0.25em] mr-[-0.1em] inline-block leading-none">
+        ・
+      </span>{' '}
+      {label}
+    </h3>
+  )
+}
+
 function AnniversaryNameList({
   entryId,
   names,
@@ -69,11 +72,6 @@ function AnniversaryNameList({
             }
           >
             {name}
-            {idx < names.length - 1 && (
-              <span className="mx-[-0.2em] inline-block text-neutral-700">
-                ・
-              </span>
-            )}
           </span>
         )
       })}
@@ -111,12 +109,7 @@ function AnniversaryGroup({
       data-anniversary-layout={isPerDay ? 'per-day' : 'inline'}
       className="flex w-full flex-col"
     >
-      <h3 className="bulletin-bold m-0 leading-[1.15] font-bold tracking-[0.02em] text-neutral-900">
-        <span className="inline-block align-[0.08em] text-[0.76em] leading-none">
-          ■
-        </span>{' '}
-        {label}
-      </h3>
+      <CategorySubheading label={label} />
       {isPerDay ? (
         <div className="mt-[0.04em] grid w-full grid-cols-[auto_minmax(0,1fr)] items-baseline">
           {parsed.map((item) => (
@@ -132,14 +125,14 @@ function AnniversaryGroup({
                   </span>
                 )}
               </span>
-              <div className="flex min-w-0 w-full flex-wrap items-baseline">
+              <div className="flex min-w-0 w-full flex-wrap items-baseline gap-x-[1em]">
                 <AnniversaryNameList entryId={item.id} names={item.names} />
               </div>
             </Fragment>
           ))}
         </div>
       ) : (
-        <div className="mt-[0.04em] flex w-full min-w-0 flex-wrap items-baseline gap-x-[1.05em]">
+        <div className="mt-[0.04em] flex w-full min-w-0 flex-wrap items-baseline gap-x-[1.5em]">
           {parsed.map((item) => {
             const inlineDayText = item.dayText.replace(/^\u2007+/, '')
             const totalUnits =
@@ -147,7 +140,8 @@ function AnniversaryGroup({
               item.names.reduce(
                 (sum, n) => sum + calcFullwidthCharUnits(n),
                 0,
-              )
+              ) +
+              Math.max(0, item.names.length - 1)
             const keepTogether = totalUnits <= 24
             return (
               <span
@@ -163,7 +157,20 @@ function AnniversaryGroup({
                     {inlineDayText}
                   </span>
                 )}
-                <AnniversaryNameList entryId={item.id} names={item.names} />
+                {item.names.length > 0 && (
+                  <span
+                    className={
+                      keepTogether
+                        ? 'inline-flex items-baseline gap-x-[1em]'
+                        : 'inline-flex min-w-0 flex-wrap items-baseline gap-x-[1em]'
+                    }
+                  >
+                    <AnniversaryNameList
+                      entryId={item.id}
+                      names={item.names}
+                    />
+                  </span>
+                )}
               </span>
             )
           })}
@@ -173,124 +180,53 @@ function AnniversaryGroup({
   )
 }
 
-function OfferingLabel({
-  label,
-  longScaleX,
-  longLetterSpacingEm,
-}: {
-  label: string
-  longScaleX: number
-  longLetterSpacingEm: number
-}) {
-  const isLong = isLongOfferingLabel(label)
-  if (!isLong) {
-    return (
-      <span className="block min-w-0 overflow-visible whitespace-nowrap">
-        {label}
-      </span>
-    )
-  }
-
-  const split = splitOfferingLabel(label)
-  const scale = longScaleX / 100
-
-  if (split) {
-    const innerLen = Array.from(split.inner).length
-    const scaledInnerWidthEm = Math.max(
-      1,
-      (innerLen + Math.max(0, innerLen - 1) * longLetterSpacingEm) * scale,
-    )
-    return (
-      <span className="block min-w-0 overflow-visible whitespace-nowrap">
-        <span>{split.open}</span>
-        <span
-          className="inline-block overflow-visible align-baseline whitespace-nowrap"
-          style={{ width: `${scaledInnerWidthEm}em` }}
-        >
-          <span
-            className="inline-block whitespace-nowrap"
-            style={{
-              transform: `scaleX(${scale})`,
-              transformOrigin: 'left center',
-              letterSpacing: `${longLetterSpacingEm}em`,
-            }}
-          >
-            {split.inner}
-          </span>
-        </span>
-        <span>{split.close}</span>
-      </span>
-    )
-  }
-
-  return (
-    <span className="block min-w-0 overflow-visible whitespace-nowrap">
-      <span
-        className="inline-block whitespace-nowrap"
-        style={{
-          transform: `scaleX(${scale})`,
-          transformOrigin: 'left center',
-          letterSpacing: `${longLetterSpacingEm}em`,
-        }}
-      >
-        {label}
-      </span>
-    </span>
-  )
-}
-
 function OfferingRow({
+  categoryKey,
   label,
   value,
   cumulative,
-  longScaleX,
-  longLetterSpacingEm,
 }: {
+  categoryKey: string
   label: string
   value: string
   cumulative?: string
-  longScaleX: number
-  longLetterSpacingEm: number
 }) {
   if (!value.trim() && !cumulative?.trim()) return null
-  const { nameLines, cumulativeText, cumulativeInlineOnLastLine } =
-    layoutOfferingWithCumulative(
-      value,
-      cumulative ?? '',
-      OFFERING_NAMES_MAX_FULLWIDTH_CHARS,
-    )
+
+  const tokenLines = value
+    .split('\n')
+    .map((line) => tokenizeOfferingEntries(line))
+    .filter((tokens) => tokens.length > 0)
+  const trimmedCum = formatOfferingAmount(cumulative ?? '').trim()
+  const cumulativeText = trimmedCum ? `（累計：${trimmedCum}）` : ''
 
   return (
-    <div className="grid grid-cols-[6em_minmax(0,1fr)] items-baseline">
-      <OfferingLabel
-        label={label}
-        longScaleX={longScaleX}
-        longLetterSpacingEm={longLetterSpacingEm}
-      />
-      <div className="min-w-0 w-full">
-        {nameLines.map((tokens, lineIdx) => {
-          const isLastWithInlineCum =
-            cumulativeInlineOnLastLine && lineIdx === nameLines.length - 1
+    <div
+      data-offering-category={categoryKey}
+      className="flex w-full flex-col"
+    >
+      <CategorySubheading label={label} />
+      <div className="mt-[0.04em] w-full min-w-0">
+        {tokenLines.map((tokens, lineIdx) => {
+          const isLastLine = lineIdx === tokenLines.length - 1
           return (
             <div
               key={lineIdx}
-              className={`flex flex-wrap items-baseline gap-x-[1em] ${
-                isLastWithInlineCum ? 'w-full' : 'max-w-[28em]'
-              }`}
+              className="flex w-full min-w-0 flex-wrap items-baseline gap-x-[1em]"
             >
               {tokens.map((token, tokIdx) => (
                 <span
                   key={tokIdx}
                   className={
                     calcFullwidthCharUnits(token) > 22
-                      ? 'min-w-0 break-words'
+                      ? 'min-w-0 max-w-full break-words'
                       : 'inline-block whitespace-nowrap'
                   }
                 >
                   {token}
                 </span>
               ))}
-              {isLastWithInlineCum && (
+              {isLastLine && cumulativeText && (
                 <span className="ml-auto shrink-0 text-right tabular-nums whitespace-nowrap">
                   {cumulativeText}
                 </span>
@@ -298,7 +234,7 @@ function OfferingRow({
             </div>
           )
         })}
-        {cumulativeText && !cumulativeInlineOnLastLine && (
+        {tokenLines.length === 0 && cumulativeText && (
           <div className="w-full text-right tabular-nums whitespace-nowrap">
             {cumulativeText}
           </div>
@@ -418,21 +354,6 @@ export function OfferingsSection({
   if (!hasOfferingsContent(page3)) return null
   const interactive = Boolean(onSelectSection)
 
-  const combineBirthAndBaptism =
-    offerings.birth.trim().length > 0 &&
-    offerings.baptism.trim().length > 0 &&
-    !offerings.birth.includes('\n') &&
-    !offerings.baptism.includes('\n') &&
-    calcFullwidthCharUnits(offerings.birth.trim()) +
-      calcFullwidthCharUnits(offerings.baptism.trim()) <=
-      20
-
-  const offeringLongScaleX =
-    page3.offeringLongLabelScaleX ?? DEFAULT_OFFERING_LONG_LABEL_SCALE_X
-  const offeringLongLsEm =
-    page3.offeringLongLabelLetterSpacingEm ??
-    DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM
-
   const hasHeaderAmounts =
     offerings.worshipAmount.trim().length > 0 ||
     offerings.monthlyAmount.trim().length > 0
@@ -462,7 +383,7 @@ export function OfferingsSection({
       <SectionBadge title="【献 金 報 告】" />
       <div
         className="bulletin-p-gap flex flex-col"
-        style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.38)' }}
+        style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.34)' }}
       >
         {hasHeaderAmounts && (
           <div className="flex flex-wrap gap-x-5 tabular-nums">
@@ -471,111 +392,43 @@ export function OfferingsSection({
           </div>
         )}
 
-        {combineBirthAndBaptism ? (
-          (() => {
-            const birthTokens = tokenizeOfferingEntries(offerings.birth)
-            const baptismTokens = tokenizeOfferingEntries(offerings.baptism)
-            const firstBaptismToken = baptismTokens[0]
-              ? `（受　洗）${baptismTokens[0]}`
-              : '（受　洗）'
-            return (
-              <div className="grid grid-cols-[6em_minmax(0,1fr)] items-baseline">
-                <OfferingLabel
-                  label="（誕　生）"
-                  longScaleX={offeringLongScaleX}
-                  longLetterSpacingEm={offeringLongLsEm}
-                />
-                <div className="flex min-w-0 max-w-[28em] flex-wrap items-baseline gap-x-[2em]">
-                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-[1em]">
-                    {birthTokens.map((tok, idx) => (
-                      <span
-                        key={idx}
-                        className={
-                          calcFullwidthCharUnits(tok) > 22
-                            ? 'min-w-0 break-words'
-                            : 'inline-block whitespace-nowrap'
-                        }
-                      >
-                        {tok}
-                      </span>
-                    ))}
-                  </div>
-                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-[1em]">
-                    <span
-                      className={
-                        calcFullwidthCharUnits(firstBaptismToken) > 22
-                          ? 'min-w-0 break-words'
-                          : 'inline-block whitespace-nowrap'
-                      }
-                    >
-                      {firstBaptismToken}
-                    </span>
-                    {baptismTokens.slice(1).map((tok, idx) => (
-                      <span
-                        key={idx + 1}
-                        className={
-                          calcFullwidthCharUnits(tok) > 22
-                            ? 'min-w-0 break-words'
-                            : 'inline-block whitespace-nowrap'
-                        }
-                      >
-                        {tok}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )
-          })()
-        ) : (
-          <>
-            <OfferingRow
-              label="（誕　生）"
-              value={offerings.birth}
-              longScaleX={offeringLongScaleX}
-              longLetterSpacingEm={offeringLongLsEm}
-            />
-            <OfferingRow
-              label="（受　洗）"
-              value={offerings.baptism}
-              longScaleX={offeringLongScaleX}
-              longLetterSpacingEm={offeringLongLsEm}
-            />
-          </>
-        )}
-
         <OfferingRow
-          label="（結　婚）"
+          categoryKey="birth"
+          label="誕生"
+          value={offerings.birth}
+        />
+        <OfferingRow
+          categoryKey="baptism"
+          label="受洗"
+          value={offerings.baptism}
+        />
+        <OfferingRow
+          categoryKey="marriage"
+          label="結婚"
           value={offerings.marriage}
-          longScaleX={offeringLongScaleX}
-          longLetterSpacingEm={offeringLongLsEm}
         />
         <OfferingRow
-          label="（就　眠）"
+          categoryKey="memorial"
+          label="就眠"
           value={offerings.memorial}
-          longScaleX={offeringLongScaleX}
-          longLetterSpacingEm={offeringLongLsEm}
         />
         <OfferingRow
-          label="（感　謝）"
+          categoryKey="thanksgiving"
+          label="感謝"
           value={offerings.thanksgiving}
-          longScaleX={offeringLongScaleX}
-          longLetterSpacingEm={offeringLongLsEm}
         />
         <OfferingRow
-          label="（指　定）"
+          categoryKey="designated"
+          label="指定"
           value={offerings.designated}
-          longScaleX={offeringLongScaleX}
-          longLetterSpacingEm={offeringLongLsEm}
         />
         {(offerings.specialOfferings ?? []).map((sp) => (
           <OfferingRow
             key={sp.id}
-            label={`（${sp.label.trim() || '特別'}）`}
+            categoryKey={sp.id}
+            label={sp.label.trim() || '特別'}
             value={sp.names}
             cumulative={sp.cumulative}
-            longScaleX={offeringLongScaleX}
-            longLetterSpacingEm={offeringLongLsEm}
           />
         ))}
       </div>
