@@ -654,7 +654,7 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     expect(amountOnlyHeader?.className).not.toContain('mb-[0.2em]')
   })
 
-  it('shouldUseBlockOfferingLayout が人数・文字幅・累計に応じてインラインとブロックを自動判定する', () => {
+  it('shouldUseBlockOfferingLayout が人数ではなく1行幅・累計の合計幅に応じてインラインとブロックを判定する', () => {
     // 1〜4件かつ短文はインライン（No.1 指定献金を含む）
     expect(shouldUseBlockOfferingLayout('（誕　生）', ['青木太郎'])).toBe(false)
     expect(
@@ -672,9 +672,23 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
       ]),
     ).toBe(false)
 
-    // 5名以上は文字幅にかかわらずブロック
+    // 5名以上でも1行幅(11pt基準 약27.7全角単位)に収まる短文はインライン
     expect(
       shouldUseBlockOfferingLayout('（誕　生）', ['一', '二', '三', '四', '五']),
+    ).toBe(false)
+
+    // 3名でも括弧付記などで1行幅を超える場合はブロック（全角約27文字超相当）
+    expect(
+      shouldUseBlockOfferingLayout('（誕　生）', [
+        '架空やよい（〇〇）',
+        '仮名花子',
+        '試作美知子（〇〇・〇〇）',
+      ]),
+    ).toBe(true)
+    expect(
+      shouldUseBlockOfferingLayout('（誕　生）', [
+        '架空やよい（〇〇） 仮名花子 試作美知子（〇〇・〇〇）',
+      ]),
     ).toBe(true)
 
     // No.38 クリスマス（5トークン + 累計）はブロック
@@ -692,7 +706,7 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
       ),
     ).toBe(true)
 
-    // 5名未満でも1行幅(29全角単位)を超える長文はブロック
+    // 長文はブロック
     expect(
       shouldUseBlockOfferingLayout('（感　謝）', [
         '青木太郎（〇〇〇〇〇〇〇〇）',
@@ -720,6 +734,90 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     expect(
       shouldUseBlockOfferingLayout('（イースター）', [], '（累計：50,000円）'),
     ).toBe(false)
+  })
+
+  it('実DOM計測(clientWidth / scrollWidth)が有効な環境では人数ではなく1行収容可否のみでインライン/ブロックを切り替える', () => {
+    const origClientWidthDesc = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'clientWidth',
+    )
+    const origScrollWidthDesc = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'scrollWidth',
+    )
+
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+      configurable: true,
+      get(this: HTMLElement) {
+        const cat = this.dataset?.offeringCategory
+        if (cat === 'birth') return 480
+        if (cat === 'baptism') return 200
+        return 0
+      },
+    })
+    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
+      configurable: true,
+      get(this: HTMLElement) {
+        if (this.tagName === 'H3') return 74
+        if (this.dataset?.offeringBody === 'true') {
+          const cat = this.closest('[data-offering-category]')?.getAttribute(
+            'data-offering-category',
+          )
+          if (cat === 'birth') return 350
+          if (cat === 'baptism') return 140
+        }
+        return 0
+      },
+    })
+
+    try {
+      const doc = createFactorySamplePreset()
+      doc.page3.offerings = {
+        worshipAmount: '',
+        monthlyAmount: '',
+        // フォールバック閾値(27.7全角単位)を超える5名でも、実測で1行(74 + 7.3 + 350 <= 480)に収まればインライン
+        birth: '青木太郎　石井花子　上田一郎　遠藤次郎　大野美咲',
+        // フォールバック閾値内の2名でも、実測で1行(74 + 7.3 + 140 > 200.5)を超えればブロック
+        baptism: '青木太郎　石井花子',
+        marriage: '',
+        memorial: '',
+        thanksgiving: '',
+        designated: '',
+        specialOfferings: [],
+      }
+
+      const { container } = render(<Page3Preview doc={doc} />)
+      const birthCat = container.querySelector(
+        '[data-offering-category="birth"]',
+      ) as HTMLElement
+      const baptismCat = container.querySelector(
+        '[data-offering-category="baptism"]',
+      ) as HTMLElement
+
+      expect(birthCat.dataset.offeringLayout).toBe('inline')
+      expect(baptismCat.dataset.offeringLayout).toBe('block')
+      expect(within(birthCat).getByText('青木太郎').textContent).toBe('青木太郎')
+    } finally {
+      cleanup()
+      if (origClientWidthDesc) {
+        Object.defineProperty(
+          HTMLElement.prototype,
+          'clientWidth',
+          origClientWidthDesc,
+        )
+      } else {
+        delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth
+      }
+      if (origScrollWidthDesc) {
+        Object.defineProperty(
+          HTMLElement.prototype,
+          'scrollWidth',
+          origScrollWidthDesc,
+        )
+      } else {
+        delete (HTMLElement.prototype as { scrollWidth?: number }).scrollWidth
+      }
+    }
   })
 
   it('サンプルデータ(No.1 / 2026年12月6日)で少人数項目がインライン化され、クリスマスは全幅ブロック・集会報告(10件)も揃って描画される', () => {

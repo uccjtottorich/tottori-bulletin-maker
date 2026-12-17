@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { Fragment, type Ref, useLayoutEffect, useRef, useState } from 'react'
 import type {
   AnniversaryEntry,
   BulletinDocument,
@@ -6,7 +6,11 @@ import type {
   Page3Data,
   PageKey,
 } from '../../types/bulletin'
-import { getBlockContainerStyle } from '../../utils/autoFit'
+import {
+  BASE_FONT_SIZE_PT,
+  getBlockContainerStyle,
+  getEffectiveBlockLayout,
+} from '../../utils/autoFit'
 import {
   calcFullwidthCharUnits,
   formatAnniversaryDay,
@@ -44,15 +48,27 @@ const CATEGORY_BODY_INDENT_CLASS = 'pl-[0.75em]'
 const SECTION_BADGE_BODY_GAP = 'max(var(--page-p-gap, 2.5pt), 0.28em)'
 const OFFERING_LABEL_VALUE_GAP_EM = 0.5
 const OFFERING_LABEL_VALUE_GAP_CLASS = 'ml-[0.5em]'
-const OFFERING_BLOCK_MIN_TOKENS_THRESHOLD = 5
-const OFFERING_INLINE_MAX_FULLWIDTH_UNITS = 29
+const A5_INNER_WIDTH_MM = 148.5 - 22
+const MM_PER_PT = 25.4 / 72
+const OFFERING_INLINE_WIDTH_SAFETY_RATIO = 0.85
+
+export function getOfferingInlineMaxFullwidthUnits(
+  fontSizePt = BASE_FONT_SIZE_PT,
+): number {
+  const safePt =
+    Number.isFinite(fontSizePt) && fontSizePt > 0 ? fontSizePt : BASE_FONT_SIZE_PT
+  return (
+    (A5_INNER_WIDTH_MM / (safePt * MM_PER_PT)) *
+    OFFERING_INLINE_WIDTH_SAFETY_RATIO
+  )
+}
 
 export function shouldUseBlockOfferingLayout(
   formattedLabel: string,
   tokens: readonly string[],
   cumulativeText = '',
+  maxFullwidthUnits = getOfferingInlineMaxFullwidthUnits(),
 ): boolean {
-  if (tokens.length >= OFFERING_BLOCK_MIN_TOKENS_THRESHOLD) return true
   const labelUnits = calcFullwidthCharUnits(formattedLabel)
   const tokensUnits =
     tokens.reduce((sum, token) => sum + calcFullwidthCharUnits(token), 0) +
@@ -63,8 +79,7 @@ export function shouldUseBlockOfferingLayout(
       ? tokensUnits + 1 + cumUnits
       : tokensUnits + cumUnits
   return (
-    labelUnits + OFFERING_LABEL_VALUE_GAP_EM + bodyUnits >
-    OFFERING_INLINE_MAX_FULLWIDTH_UNITS
+    labelUnits + OFFERING_LABEL_VALUE_GAP_EM + bodyUnits > maxFullwidthUnits
   )
 }
 
@@ -91,12 +106,15 @@ export function formatCategoryLabel(label: string): string {
 function CategorySubheading({
   label,
   className = '',
+  headingRef,
 }: {
   label: string
   className?: string
+  headingRef?: Ref<HTMLHeadingElement>
 }) {
   return (
     <h3
+      ref={headingRef}
       className={`bulletin-bold m-0 leading-[1.15] font-bold tracking-[0.02em] text-neutral-900 ${className}`.trim()}
     >
       {formatCategoryLabel(label)}
@@ -234,25 +252,121 @@ function OfferingRow({
   label,
   value,
   cumulative,
+  fontSizePt,
+  fontFamily,
 }: {
   categoryKey: string
   label: string
   value: string
   cumulative?: string
+  fontSizePt: number
+  fontFamily: string
 }) {
-  if (!value.trim() && !cumulative?.trim()) return null
-
-  const tokens = value
-    .split(/\r?\n/)
-    .flatMap((line) => tokenizeOfferingEntries(line.replace(/\t+/g, '\u3000')))
-  const trimmedCum = formatOfferingAmount(cumulative ?? '').trim()
+  const isEmpty = !value.trim() && !cumulative?.trim()
+  const tokens = isEmpty
+    ? []
+    : value
+        .split(/\r?\n/)
+        .flatMap((line) =>
+          tokenizeOfferingEntries(line.replace(/\t+/g, '\u3000')),
+        )
+  const trimmedCum = isEmpty ? '' : formatOfferingAmount(cumulative ?? '').trim()
   const cumulativeText = trimmedCum ? `（累計：${trimmedCum}）` : ''
   const formattedLabel = formatCategoryLabel(label)
-  const isBlock = shouldUseBlockOfferingLayout(
+  const fallbackIsBlock = isEmpty
+    ? false
+    : shouldUseBlockOfferingLayout(
+        formattedLabel,
+        tokens,
+        cumulativeText,
+        getOfferingInlineMaxFullwidthUnits(fontSizePt),
+      )
+
+  const rowRef = useRef<HTMLDivElement>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const [isBlock, setIsBlock] = useState(fallbackIsBlock)
+
+  useLayoutEffect(() => {
+    if (isEmpty) return
+
+    const measure = () => {
+      const rowEl = rowRef.current
+      const headingEl = headingRef.current
+      const bodyEl = bodyRef.current
+      if (!rowEl || !headingEl || !bodyEl) return
+
+      const availablePx = rowEl.clientWidth
+      if (availablePx <= 0) {
+        setIsBlock((prev) => (prev !== fallbackIsBlock ? fallbackIsBlock : prev))
+        return
+      }
+
+      const prevHeadingCss = headingEl.style.cssText
+      const prevBodyCss = bodyEl.style.cssText
+
+      headingEl.style.display = 'inline-block'
+      headingEl.style.width = 'max-content'
+      headingEl.style.whiteSpace = 'nowrap'
+
+      bodyEl.style.display = 'inline-flex'
+      bodyEl.style.flexWrap = 'nowrap'
+      bodyEl.style.width = 'max-content'
+      bodyEl.style.flex = 'none'
+      bodyEl.style.marginLeft = '0'
+      bodyEl.style.whiteSpace = 'nowrap'
+
+      const headingPx = headingEl.scrollWidth
+      const bodyPx = bodyEl.scrollWidth
+
+      headingEl.style.cssText = prevHeadingCss
+      bodyEl.style.cssText = prevBodyCss
+
+      if (headingPx > 0 && bodyPx > 0) {
+        const computedFontPx = Number.parseFloat(
+          window.getComputedStyle(rowEl).fontSize,
+        )
+        const fontSizePx =
+          Number.isFinite(computedFontPx) && computedFontPx > 0
+            ? computedFontPx
+            : fontSizePt * (96 / 72)
+        const gapPx = fontSizePx * OFFERING_LABEL_VALUE_GAP_EM
+        const nextIsBlock = headingPx + gapPx + bodyPx > availablePx + 0.5
+        setIsBlock((prev) => (prev !== nextIsBlock ? nextIsBlock : prev))
+      } else {
+        setIsBlock((prev) => (prev !== fallbackIsBlock ? fallbackIsBlock : prev))
+      }
+    }
+
+    measure()
+    const observer =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
+    if (observer && rowRef.current) observer.observe(rowRef.current)
+
+    let active = true
+    document.fonts?.ready
+      ?.then(() => {
+        if (active) measure()
+      })
+      .catch(() => {})
+    window.addEventListener('beforeprint', measure)
+
+    return () => {
+      active = false
+      observer?.disconnect()
+      window.removeEventListener('beforeprint', measure)
+    }
+  }, [
+    isEmpty,
     formattedLabel,
-    tokens,
+    value,
     cumulativeText,
-  )
+    fontSizePt,
+    fontFamily,
+    fallbackIsBlock,
+  ])
+
+  if (isEmpty) return null
 
   const contentNodes = (
     <>
@@ -279,6 +393,7 @@ function OfferingRow({
   if (!isBlock) {
     return (
       <div
+        ref={rowRef}
         data-offering-category={categoryKey}
         data-offering-layout="inline"
         className="flex w-full min-w-0 items-baseline"
@@ -286,8 +401,11 @@ function OfferingRow({
         <CategorySubheading
           label={label}
           className="shrink-0 whitespace-nowrap"
+          headingRef={headingRef}
         />
         <div
+          ref={bodyRef}
+          data-offering-body="true"
           className={`${OFFERING_LABEL_VALUE_GAP_CLASS} flex min-w-0 flex-1 flex-wrap items-baseline gap-x-[1em]`}
         >
           {contentNodes}
@@ -298,13 +416,18 @@ function OfferingRow({
 
   return (
     <div
+      ref={rowRef}
       data-offering-category={categoryKey}
       data-offering-layout="block"
       className="flex w-full flex-col"
     >
-      <CategorySubheading label={label} />
+      <CategorySubheading label={label} headingRef={headingRef} />
       <div className={`mt-[0.04em] w-full min-w-0 ${CATEGORY_BODY_INDENT_CLASS}`}>
-        <div className="flex w-full min-w-0 flex-wrap items-baseline gap-x-[1em]">
+        <div
+          ref={bodyRef}
+          data-offering-body="true"
+          className="flex w-full min-w-0 flex-wrap items-baseline gap-x-[1em]"
+        >
           {contentNodes}
         </div>
       </div>
@@ -424,6 +547,10 @@ export function OfferingsSection({
   const { offerings } = page3
   if (!hasOfferingsContent(page3)) return null
   const interactive = Boolean(onSelectSection)
+  const effectiveFontSizePt =
+    targetPage === 'page3'
+      ? getEffectiveBlockLayout(doc.density.page3, 'offerings').fontSizePt
+      : doc.density[targetPage].fontSizePt
 
   const hasHeaderAmounts =
     offerings.worshipAmount.trim().length > 0 ||
@@ -500,31 +627,43 @@ export function OfferingsSection({
           categoryKey="birth"
           label="誕生"
           value={offerings.birth}
+          fontSizePt={effectiveFontSizePt}
+          fontFamily={doc.fontFamily}
         />
         <OfferingRow
           categoryKey="baptism"
           label="受洗"
           value={offerings.baptism}
+          fontSizePt={effectiveFontSizePt}
+          fontFamily={doc.fontFamily}
         />
         <OfferingRow
           categoryKey="marriage"
           label="結婚"
           value={offerings.marriage}
+          fontSizePt={effectiveFontSizePt}
+          fontFamily={doc.fontFamily}
         />
         <OfferingRow
           categoryKey="memorial"
           label="就眠"
           value={offerings.memorial}
+          fontSizePt={effectiveFontSizePt}
+          fontFamily={doc.fontFamily}
         />
         <OfferingRow
           categoryKey="thanksgiving"
           label="感謝"
           value={offerings.thanksgiving}
+          fontSizePt={effectiveFontSizePt}
+          fontFamily={doc.fontFamily}
         />
         <OfferingRow
           categoryKey="designated"
           label="指定"
           value={offerings.designated}
+          fontSizePt={effectiveFontSizePt}
+          fontFamily={doc.fontFamily}
         />
         {(offerings.specialOfferings ?? []).map((sp) => (
           <OfferingRow
@@ -533,6 +672,8 @@ export function OfferingsSection({
             label={sp.label.trim() || '特別'}
             value={sp.names}
             cumulative={sp.cumulative}
+            fontSizePt={effectiveFontSizePt}
+            fontFamily={doc.fontFamily}
           />
         ))}
       </div>
