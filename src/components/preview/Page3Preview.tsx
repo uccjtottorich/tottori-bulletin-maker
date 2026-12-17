@@ -41,6 +41,7 @@ export function shouldUsePerDayAnniversaryLayout(
 }
 
 const CATEGORY_BODY_INDENT_CLASS = 'pl-[0.75em]'
+const SECTION_BADGE_BODY_GAP = 'max(var(--page-p-gap, 2.5pt), 0.28em)'
 
 function BulletDot({ className = '' }: { className?: string }) {
   return (
@@ -135,7 +136,7 @@ function AnniversaryGroup({
         >
           {parsed.map((item) => (
             <Fragment key={item.id}>
-              <span className="flex items-baseline justify-end pr-[1em] tabular-nums whitespace-nowrap">
+              <span className="flex min-w-[3em] items-baseline justify-end pr-[1em] tabular-nums whitespace-nowrap">
                 {item.dayText}
               </span>
               <div className="flex min-w-0 w-full flex-wrap items-baseline gap-x-[1em]">
@@ -149,15 +150,14 @@ function AnniversaryGroup({
           className={`mt-[0.04em] flex w-full min-w-0 flex-wrap items-baseline gap-x-[1.75em] ${CATEGORY_BODY_INDENT_CLASS}`}
         >
           {parsed.map((item) => {
-            const inlineDayText = item.dayText.replace(/^\u2007+/, '')
             const totalUnits =
-              calcFullwidthCharUnits(inlineDayText) +
+              calcFullwidthCharUnits(item.dayText) +
               item.names.reduce(
                 (sum, n) => sum + calcFullwidthCharUnits(n),
                 0,
               ) +
               Math.max(0, item.names.length - 1) +
-              (inlineDayText && item.names.length > 0 ? 1 : 0)
+              (item.dayText && item.names.length > 0 ? 1 : 0)
             const keepTogether = totalUnits <= 24
             return (
               <span
@@ -168,9 +168,9 @@ function AnniversaryGroup({
                     : 'inline-flex min-w-0 max-w-full flex-wrap items-baseline'
                 }
               >
-                {inlineDayText && (
-                  <span className="mr-[1em] shrink-0 tabular-nums whitespace-nowrap">
-                    {inlineDayText}
+                {item.dayText && (
+                  <span className="mr-[1em] inline-block min-w-[2em] shrink-0 text-right tabular-nums whitespace-nowrap">
+                    {item.dayText}
                   </span>
                 )}
                 {item.names.length > 0 && (
@@ -323,7 +323,10 @@ export function AnniversariesSection({
       <SectionBadge title="【今週の記念日】" />
       <div
         className="bulletin-p-gap flex w-full flex-col"
-        style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.34)' }}
+        style={{
+          gap: 'calc(var(--page-p-gap, 2.5pt) * 0.34)',
+          marginTop: SECTION_BADGE_BODY_GAP,
+        }}
       >
         <AnniversaryGroup
           categoryKey="birth"
@@ -396,7 +399,10 @@ export function OfferingsSection({
       <SectionBadge title="【献 金 報 告】" />
       <div
         className="bulletin-p-gap flex w-full flex-col"
-        style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.34)' }}
+        style={{
+          gap: 'calc(var(--page-p-gap, 2.5pt) * 0.34)',
+          marginTop: SECTION_BADGE_BODY_GAP,
+        }}
       >
         {hasHeaderAmounts && (
           <div
@@ -505,7 +511,10 @@ export function MeetingReportsSection({
       <SectionBadge title="【集 会 報 告】" />
       <div
         className="bulletin-p-gap flex flex-col"
-        style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.42)' }}
+        style={{
+          gap: 'calc(var(--page-p-gap, 2.5pt) * 0.42)',
+          marginTop: SECTION_BADGE_BODY_GAP,
+        }}
       >
         {meetingReports.map((rep) => (
           <div
@@ -579,7 +588,12 @@ export function Page3Preview({ doc, onSelectSection }: Page3PreviewProps) {
         >
           {renderBadge('お知らせ（後半）')}
           {!page2HasNotices && <SectionBadge title="【お 知 ら せ】" />}
-          <div className={!page2HasNotices ? 'bulletin-p-gap' : undefined}>
+          <div
+            className={!page2HasNotices ? 'bulletin-p-gap' : undefined}
+            style={
+              !page2HasNotices ? { marginTop: SECTION_BADGE_BODY_GAP } : undefined
+            }
+          >
             <NoticeList notices={page3Notices} />
           </div>
         </div>

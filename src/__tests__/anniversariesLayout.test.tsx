@@ -181,6 +181,7 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     )
     expect(dateCells).toHaveLength(7)
     for (const dateCell of dateCells) {
+      expect(dateCell.className).toContain('min-w-[3em]')
       expect(dateCell.className).toContain('pr-[1em]')
     }
     const nameCols = perDayGrid?.querySelectorAll('div') ?? []
@@ -213,7 +214,7 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     expect(hayashiSpan.className).toContain('whitespace-nowrap')
   })
 
-  it('inline モードでも同日複数名は「・」を使わず全角1文字相当gapで並び、1桁日の先頭フィギュアスペースを除去する', () => {
+  it('inline モードでも同日複数名は「・」を使わず全角1文字相当gapで並び、1桁日の先頭フィギュアスペースと固定幅を維持する', () => {
     const doc = createFactorySamplePreset()
     doc.page3.anniversaries = {
       birth: [
@@ -221,23 +222,40 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
         { id: 'b-9', day: '9日', names: '上田一郎' },
       ],
       baptism: [],
-      memorial: [],
+      memorial: [{ id: 'm-4', day: '4日', names: '佐々木幸子' }],
     }
     const { container } = render(<Page3Preview doc={doc} />)
     const birthGroup = container.querySelector(
       '[data-anniversary-category="birth"]',
     ) as HTMLElement
+    const memorialGroup = container.querySelector(
+      '[data-anniversary-category="memorial"]',
+    ) as HTMLElement
 
     expect(birthGroup.dataset.anniversaryLayout).toBe('inline')
-    expect(birthGroup.textContent).toContain('6日')
-    expect(birthGroup.textContent).not.toContain('\u20076日')
+    expect(birthGroup.textContent).toContain('\u20076日')
     expect(birthGroup.textContent).not.toContain('青木太郎・石井花子')
 
     const bodyContainer = birthGroup.querySelector('div') as HTMLElement
     expect(bodyContainer.className).toContain('pl-[0.75em]')
     expect(bodyContainer.className).toContain('gap-x-[1.75em]')
-    const daySpan = within(birthGroup).getByText('6日')
+    const daySpan = within(birthGroup).getByText(
+      (_content, el) =>
+        el?.tagName === 'SPAN' && el.textContent === '\u20076日',
+    )
+    expect(daySpan.className).toContain('min-w-[2em]')
+    expect(daySpan.className).toContain('text-right')
     expect(daySpan.className).toContain('mr-[1em]')
+
+    expect(memorialGroup.dataset.anniversaryLayout).toBe('inline')
+    expect(memorialGroup.textContent).toContain('\u20074日')
+    const memDaySpan = within(memorialGroup).getByText(
+      (_content, el) =>
+        el?.tagName === 'SPAN' && el.textContent === '\u20074日',
+    )
+    expect(memDaySpan.className).toContain('min-w-[2em]')
+    expect(memDaySpan.className).toContain('text-right')
+    expect(memDaySpan.className).toContain('mr-[1em]')
     const aokiSpan = within(birthGroup).getByText('青木太郎')
     const ishiiSpan = within(birthGroup).getByText('石井花子')
     expect(aokiSpan.className).toContain('whitespace-nowrap')
@@ -414,6 +432,17 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     expect(
       framedPage.style.getPropertyValue('--block-font-meetingReports'),
     ).toBe('11pt')
+    for (const secSelector of [
+      '[data-section-id="p3-anniversaries"]',
+      '[data-section-id="p3-offerings"]',
+      '[data-section-id="p3-meeting-reports"]',
+    ]) {
+      const sec = framedPage.querySelector(secSelector) as HTMLElement
+      const bodyGapEl = sec.querySelector('.bulletin-p-gap') as HTMLElement
+      expect(bodyGapEl.style.marginTop).toBe(
+        'max(var(--page-p-gap, 2.5pt), 0.28em)',
+      )
+    }
     for (const secSelector of [
       '[data-section-id="p3-offerings"]',
       '[data-section-id="p3-meeting-reports"]',
