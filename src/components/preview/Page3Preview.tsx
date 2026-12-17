@@ -213,12 +213,16 @@ function OfferingCategorySubheading({
         <span>{split.open}</span>
         <span
           className="inline-block overflow-visible align-baseline whitespace-nowrap"
-          style={{ width: `${scaledInnerWidthEm}em` }}
+          style={{
+            display: 'inline-block',
+            width: `${scaledInnerWidthEm}em`,
+          }}
         >
           <span
             data-offering-long-label-inner="true"
             className="inline-block whitespace-nowrap"
             style={{
+              display: 'inline-block',
               transform: `scaleX(${scale})`,
               transformOrigin: 'left center',
               letterSpacing: `${longLetterSpacingEm}em`,
@@ -238,6 +242,7 @@ function OfferingCategorySubheading({
         data-offering-long-label-inner="true"
         className="inline-block whitespace-nowrap"
         style={{
+          display: 'inline-block',
           transform: `scaleX(${scale})`,
           transformOrigin: 'left center',
           letterSpacing: `${longLetterSpacingEm}em`,
