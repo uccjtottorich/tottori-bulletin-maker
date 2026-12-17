@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { Page3Editor } from '../components/editor/Page3Editor'
 import { A5PageFrame } from '../components/preview/A5PageFrame'
 import {
+  calcScaledOfferingInnerWidthEm,
   formatCategoryLabel,
   Page3Preview,
   shouldUseBlockOfferingLayout,
@@ -1220,6 +1221,170 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
       fireEvent.click(within(panel).getByRole('button', { name: 'リセット' }))
       expect(widthSlider.value).toBe('74')
       expect(lsSlider.value).toBe('-0.03')
+    } finally {
+      cleanup()
+      localStorage.clear()
+    }
+  })
+
+  it('Page3Editor のスライダー変更がブロック型（クリスマス）とインライン型のプレビュー・PrintSheets・デフォルト保存へ即時反映される', () => {
+    localStorage.clear()
+    try {
+      function LiveHarness() {
+        const [customDefaults, setCustomDefaults] = useState(() =>
+          loadCustomDefaults(),
+        )
+        const [doc, setDoc] = useState(() => {
+          const base = createSamplePreset(customDefaults)
+          return {
+            ...base,
+            page3: {
+              ...base.page3,
+              offerings: {
+                ...base.page3.offerings,
+                specialOfferings: [
+                  ...base.page3.offerings.specialOfferings,
+                  {
+                    id: 'sp-easter',
+                    label: 'イースター',
+                    names: '清水誠',
+                    cumulative: '',
+                  },
+                ],
+              },
+            },
+          }
+        })
+        const handleSaveOfferingDefault = (style: LongLabelStyle) => {
+          setCustomDefaults((prev) => {
+            const next = { ...prev, offeringLongLabel: { ...style } }
+            saveCustomDefaults(next)
+            return next
+          })
+        }
+        return (
+          <div>
+            <div data-testid="editor-root">
+              <Page3Editor
+                doc={doc}
+                customDefaults={customDefaults}
+                onUpdateDoc={setDoc}
+                onChangeDensity={(next) =>
+                  setDoc((prev) => ({
+                    ...prev,
+                    density: { ...prev.density, page3: next },
+                  }))
+                }
+                onSaveOfferingLongLabelDefault={handleSaveOfferingDefault}
+                onJumpToPage2Notices={() => {}}
+              />
+            </div>
+            <div data-testid="preview-root">
+              <Page3Preview doc={doc} />
+            </div>
+            <div data-testid="print-root">
+              <PrintSheets doc={doc} />
+            </div>
+          </div>
+        )
+      }
+
+      const { getByTestId } = render(<LiveHarness />)
+      const editorRoot = getByTestId('editor-root')
+      const previewRoot = getByTestId('preview-root')
+      const printRoot = getByTestId('print-root')
+
+      const assertLabelStyles = (
+        root: HTMLElement,
+        categoryKey: string,
+        expectedLayout: 'block' | 'inline',
+        innerText: string,
+        scaleX: number,
+        letterSpacingEm: number,
+      ) => {
+        const row = root.querySelector(
+          `[data-offering-category="${categoryKey}"]`,
+        ) as HTMLElement
+        expect(row).not.toBeNull()
+        expect(row.getAttribute('data-offering-layout')).toBe(expectedLayout)
+        const inner = row.querySelector(
+          '[data-offering-long-label-inner="true"]',
+        ) as HTMLElement
+        expect(inner).not.toBeNull()
+        expect(inner.textContent).toBe(innerText)
+        expect(inner.style.display).toBe('inline-block')
+        expect(inner.style.transform).toBe(`scaleX(${scaleX / 100})`)
+        expect(inner.style.transformOrigin).toBe('left center')
+        expect(inner.style.letterSpacing).toBe(`${letterSpacingEm}em`)
+        const wrapper = inner.parentElement as HTMLElement
+        expect(wrapper.style.display).toBe('inline-block')
+        expect(wrapper.style.width).toBe(
+          `${calcScaledOfferingInnerWidthEm(innerText, scaleX, letterSpacingEm)}em`,
+        )
+      }
+
+      // 初期状態（68% / -0.02em）: ブロック型（クリスマス）・インライン型（イースター）の両方に適用
+      assertLabelStyles(previewRoot, 'sp-1', 'block', 'クリスマス', 68, -0.02)
+      assertLabelStyles(previewRoot, 'sp-easter', 'inline', 'イースター', 68, -0.02)
+      const printPage3Initial = printRoot.querySelector(
+        '[data-page="page3"]',
+      ) as HTMLElement
+      assertLabelStyles(printPage3Initial, 'sp-1', 'block', 'クリスマス', 68, -0.02)
+
+      // 献金報告の微調整パネルを開き、横幅 82%・字間 -0.03em へ変更
+      fireEvent.click(within(editorRoot).getByRole('button', { name: '献金報告' }))
+      fireEvent.click(
+        within(editorRoot).getByTitle('献金報告の間隔・長めラベル幅を微調整'),
+      )
+      const panelTitle = within(editorRoot).getByText(
+        '献金報告の長めラベル調整（（クリスマス）等）',
+      )
+      const panel = panelTitle.closest('div.rounded-md') as HTMLElement
+      const widthSlider = within(panel).getByLabelText(
+        /^横幅（水平倍率）/,
+      ) as HTMLInputElement
+      const lsSlider = within(panel).getByLabelText(/^字間/) as HTMLInputElement
+
+      fireEvent.change(widthSlider, { target: { value: '82' } })
+      fireEvent.change(lsSlider, { target: { value: '-0.03' } })
+
+      // 再マウントなしでプレビュー・印刷用Page3の両方に即時反映される
+      assertLabelStyles(previewRoot, 'sp-1', 'block', 'クリスマス', 82, -0.03)
+      assertLabelStyles(previewRoot, 'sp-easter', 'inline', 'イースター', 82, -0.03)
+      assertLabelStyles(printPage3Initial, 'sp-1', 'block', 'クリスマス', 82, -0.03)
+      assertLabelStyles(
+        printPage3Initial,
+        'sp-easter',
+        'inline',
+        'イースター',
+        82,
+        -0.03,
+      )
+
+      // 2面移動時も PrintSheets の2面へ同じスタイルが反映される
+      const offeringsPageGroup = within(editorRoot).getByRole('group', {
+        name: '献金報告の出力ページ',
+      })
+      fireEvent.click(
+        within(offeringsPageGroup).getByRole('button', { name: '2面' }),
+      )
+      const printPage2 = printRoot.querySelector(
+        '[data-page="page2"]',
+      ) as HTMLElement
+      assertLabelStyles(printPage2, 'sp-1', 'block', 'クリスマス', 82, -0.03)
+
+      // デフォルト保存で localStorage・新規作成ドキュメントへ引き継がれる
+      fireEvent.click(
+        within(panel).getByRole('button', { name: 'デフォルト保存' }),
+      )
+      const saved = loadCustomDefaults()
+      expect(saved.offeringLongLabel).toEqual({
+        scaleX: 82,
+        letterSpacingEm: -0.03,
+      })
+      const nextDoc = createSamplePreset(saved)
+      expect(nextDoc.page3.offeringLongLabelScaleX).toBe(82)
+      expect(nextDoc.page3.offeringLongLabelLetterSpacingEm).toBe(-0.03)
     } finally {
       cleanup()
       localStorage.clear()
