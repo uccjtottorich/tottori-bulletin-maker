@@ -1,3 +1,4 @@
+import { Fragment, type CSSProperties } from 'react'
 import type {
   AnniversaryEntry,
   BulletinDocument,
@@ -31,61 +32,154 @@ interface Page3PreviewProps {
   onSelectSection?: (page: PageKey, sectionId: EditorSectionId) => void
 }
 
+const ANNIVERSARY_PER_DAY_MAX_NAMES_THRESHOLD = 3
+const ANNIVERSARY_PER_DAY_TOTAL_NAMES_THRESHOLD = 12
+
+const ANNIVERSARY_BODY_STYLE: CSSProperties = {
+  lineHeight:
+    'max(1.05, var(--block-lh-anniversaries, var(--page-line-height, 1.32)) * 0.94)',
+}
+
+export function shouldUsePerDayAnniversaryLayout(
+  entries: ReadonlyArray<{ names: readonly string[] }>,
+): boolean {
+  let totalNames = 0
+  for (const entry of entries) {
+    if (entry.names.length >= ANNIVERSARY_PER_DAY_MAX_NAMES_THRESHOLD) {
+      return true
+    }
+    totalNames += entry.names.length
+  }
+  return totalNames >= ANNIVERSARY_PER_DAY_TOTAL_NAMES_THRESHOLD
+}
+
+function AnniversaryNameList({
+  entryId,
+  names,
+}: {
+  entryId: string
+  names: string[]
+}) {
+  return (
+    <>
+      {names.map((name, idx) => {
+        const isLong = calcFullwidthCharUnits(name) > 24
+        return (
+          <span
+            key={`${entryId}-${idx}`}
+            className={
+              isLong
+                ? 'min-w-0 max-w-full break-words'
+                : 'whitespace-nowrap'
+            }
+          >
+            {name}
+            {idx < names.length - 1 && (
+              <span className="mx-[-0.2em] inline-block text-neutral-700">
+                ・
+              </span>
+            )}
+          </span>
+        )
+      })}
+    </>
+  )
+}
+
 function AnniversaryGroup({
+  categoryKey,
   label,
   entries,
 }: {
+  categoryKey: 'birth' | 'baptism' | 'memorial'
   label: string
   entries: AnniversaryEntry[]
 }) {
   if (entries.length === 0) return null
 
-  const tokens: Array<{ key: string; text: string; isDateStart: boolean }> = []
-  for (const e of entries) {
-    const dayPrefix = `（${formatAnniversaryDay(e.day)}）`
+  const parsed = entries.map((e) => {
+    const formattedDay = formatAnniversaryDay(e.day)
+    const dayText = formattedDay.trim() ? formattedDay : ''
     const names = tokenizeAnniversaryNames(e.names)
-    if (names.length === 0) {
-      tokens.push({ key: e.id, text: dayPrefix, isDateStart: true })
-      continue
+    return {
+      id: e.id,
+      dayText,
+      names,
     }
-    tokens.push({
-      key: `${e.id}-0`,
-      text: `${dayPrefix}${names[0]}`,
-      isDateStart: true,
-    })
-    for (let idx = 1; idx < names.length; idx += 1) {
-      tokens.push({
-        key: `${e.id}-${idx}`,
-        text: names[idx],
-        isDateStart: false,
-      })
-    }
-  }
+  })
+
+  const isPerDay = shouldUsePerDayAnniversaryLayout(parsed)
 
   return (
-    <div className="flex items-baseline">
-      <span className="w-[5.2em] shrink-0 whitespace-nowrap">{label}</span>
-      <div className="mr-[-1em] flex min-w-0 flex-1 flex-wrap items-baseline pl-[1em]">
-        {tokens.map((token, idx) => {
-          const next = tokens[idx + 1]
-          const isLong = calcFullwidthCharUnits(token.text) > 24
-          const mlClass = token.isDateStart ? 'ml-[-1em]' : 'ml-0'
-          const mrClass = next?.isDateStart ? 'mr-[2em]' : 'mr-[1em]'
-          const wrapClass = isLong
-            ? token.isDateStart
-              ? 'min-w-0 max-w-full break-words'
-              : 'min-w-0 max-w-[calc(100%-1em)] break-words'
-            : 'whitespace-nowrap'
-          return (
-            <span
-              key={token.key}
-              className={`${mlClass} ${mrClass} ${wrapClass}`}
-            >
-              {token.text}
-            </span>
-          )
-        })}
-      </div>
+    <div
+      data-anniversary-category={categoryKey}
+      data-anniversary-layout={isPerDay ? 'per-day' : 'inline'}
+      className="flex flex-col"
+    >
+      <h3 className="bulletin-bold m-0 text-[0.84em] leading-[1.06] font-bold tracking-[0.02em] text-neutral-900">
+        <span className="inline-block align-[0.08em] text-[0.76em] leading-none">
+          ■
+        </span>{' '}
+        {label}
+      </h3>
+      {isPerDay ? (
+        <div
+          className="mt-[0.04em] grid grid-cols-[auto_minmax(0,1fr)] items-baseline text-[0.94em]"
+          style={ANNIVERSARY_BODY_STYLE}
+        >
+          {parsed.map((item) => (
+            <Fragment key={item.id}>
+              <span className="flex items-baseline justify-end pr-[0.35em] tabular-nums whitespace-nowrap">
+                <span>{item.dayText}</span>
+                {item.dayText && (
+                  <span
+                    className="ml-[0.28em] text-neutral-600"
+                    aria-hidden="true"
+                  >
+                    |
+                  </span>
+                )}
+              </span>
+              <div className="flex min-w-0 flex-wrap items-baseline">
+                <AnniversaryNameList entryId={item.id} names={item.names} />
+              </div>
+            </Fragment>
+          ))}
+        </div>
+      ) : (
+        <div
+          className="mt-[0.04em] flex min-w-0 flex-wrap items-baseline gap-x-[1.05em] text-[0.94em]"
+          style={ANNIVERSARY_BODY_STYLE}
+        >
+          {parsed.map((item) => {
+            const inlineDayText = item.dayText.replace(/^\u2007+/, '')
+            const totalUnits =
+              calcFullwidthCharUnits(inlineDayText) +
+              item.names.reduce(
+                (sum, n) => sum + calcFullwidthCharUnits(n),
+                0,
+              )
+            const keepTogether = totalUnits <= 24
+            return (
+              <span
+                key={item.id}
+                className={
+                  keepTogether
+                    ? 'inline-flex items-baseline whitespace-nowrap'
+                    : 'inline-flex min-w-0 max-w-full flex-wrap items-baseline'
+                }
+              >
+                {inlineDayText && (
+                  <span className="mr-[0.28em] shrink-0 tabular-nums whitespace-nowrap">
+                    {inlineDayText}
+                  </span>
+                )}
+                <AnniversaryNameList entryId={item.id} names={item.names} />
+              </span>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
@@ -302,11 +396,23 @@ export function AnniversariesSection({
       <SectionBadge title="【今週の記念日】" />
       <div
         className="bulletin-p-gap flex flex-col"
-        style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.42)' }}
+        style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.34)' }}
       >
-        <AnniversaryGroup label="（誕　生）" entries={anniversaries.birth} />
-        <AnniversaryGroup label="（受　洗）" entries={anniversaries.baptism} />
-        <AnniversaryGroup label="（就　眠）" entries={anniversaries.memorial} />
+        <AnniversaryGroup
+          categoryKey="birth"
+          label="誕生"
+          entries={anniversaries.birth}
+        />
+        <AnniversaryGroup
+          categoryKey="baptism"
+          label="受洗"
+          entries={anniversaries.baptism}
+        />
+        <AnniversaryGroup
+          categoryKey="memorial"
+          label="就眠"
+          entries={anniversaries.memorial}
+        />
       </div>
     </div>
   )
