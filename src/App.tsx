@@ -51,7 +51,7 @@ import type {
   ServiceTitleStyleKey,
 } from './types/bulletin'
 import { computeAutoFit, isLongLabelStyleModified } from './utils/autoFit'
-import { carryOverToNextWeek } from './utils/carryOver'
+import { addDaysIso, carryOverToNextWeek } from './utils/carryOver'
 import {
   clearSavedChurchHeaderLayoutDefault,
   loadSavedChurchHeaderLayoutDefault,
@@ -69,10 +69,12 @@ import {
 import { getLongOrderLabelItems } from './utils/worshipOrder'
 import {
   applyMasterDataToBulletin,
+  applyNextWeekPreviewFromSchedule,
   createEmptyMasterData,
   detectAndParseExcelFile,
   type MasterApplyScope,
   type MasterDataCache,
+  type ScheduleMasterData,
 } from './utils/excelMasterData'
 import {
   detectLegacyLocalStorageData,
@@ -687,6 +689,25 @@ export function App() {
     [doc, masterData, showToast],
   )
 
+  const handleScheduleLoaded = useCallback(
+    (schedule: ScheduleMasterData): boolean => {
+      const { nextDoc, applied } = applyNextWeekPreviewFromSchedule(
+        doc,
+        schedule,
+        { onlyFillEmpty: true },
+      )
+      if (!applied) return false
+      setUndoSnapshot({
+        doc,
+        label: `月予定表読込前の状態（No.${doc.issueNumber}）`,
+      })
+      setDoc(nextDoc)
+      setMeasurements({})
+      return true
+    },
+    [doc],
+  )
+
   const handleResetSample = () => {
     if (
       window.confirm(
@@ -707,14 +728,19 @@ export function App() {
       label: `繰越前の状態（No.${doc.issueNumber}）`,
     })
     setSessionSaveBlockedByUnsupportedSchema(false)
-    const nextDoc = carryOverToNextWeek(doc, customDefaults)
+    const nextDoc = carryOverToNextWeek(doc, customDefaults, masterData.schedule)
+    const hasNextWeekSchedule = Boolean(
+      masterData.schedule?.weeks[addDaysIso(nextDoc.date, 7)],
+    )
     setDoc(nextDoc)
     setMeasurements({})
     setCarryOverOpen(false)
     setActivePage('page1')
     setTabScrollSeq((s) => s + 1)
     showToast(
-      `No.${nextDoc.issueNumber}（${formatJapaneseDate(nextDoc.date)}）へ繰り越しました`,
+      `No.${nextDoc.issueNumber}（${formatJapaneseDate(nextDoc.date)}）へ繰り越しました${
+        hasNextWeekSchedule ? '（次週礼拝予告の奉仕者を月予定表から補完）' : ''
+      }`,
     )
   }
 
@@ -1418,6 +1444,7 @@ export function App() {
           masterData={masterData}
           onUpdateMaster={setMasterData}
           onApplyMaster={handleApplyMasterData}
+          onScheduleLoaded={handleScheduleLoaded}
           onExportJson={handleExportJson}
           onImportJson={handleImportJson}
           onFontChange={(fontFamily: FontFamilyKey) =>

@@ -22,6 +22,7 @@ import {
   carryOverToNextWeek,
   getCarryOverSummary,
 } from '../utils/carryOver'
+import type { ScheduleMasterData } from '../utils/excelMasterData'
 import {
   parseBulletinJson,
   serializeBulletinJson,
@@ -629,5 +630,67 @@ describe('次週へ繰越および会計年度切替ロジック', () => {
         leader: '一　同',
       })
     }
+  })
+
+  it('2026年12月20日(No.38)から次週へ繰越すると、月予定表の2027年1月3日データが次週礼拝予告(1月3日)に自動反映される', () => {
+    const base = createFactorySamplePreset()
+    const doc = {
+      ...base,
+      issueNumber: 38,
+      date: '2026-12-20',
+      page2: {
+        ...base.page2,
+        nextWeekMeetings: [
+          {
+            id: 'nw-dec27',
+            dateText: '12月27日(日)',
+            sameAsAbove: false,
+            title: '年末CS礼拝',
+            time: '9：00',
+          },
+        ],
+      },
+    }
+
+    const schedule: ScheduleMasterData = {
+      sourceFileName: '2026年度月予定表_架空.xlsx',
+      loadedAt: '2026-12-19T00:00:00.000Z',
+      weeks: {
+        '2027-01-03': {
+          sundayIso: '2027-01-03',
+          sheetYear: 2027,
+          sheetMonth: 1,
+          preacher: '架空 新年牧師',
+          presider: '架空 新年司式',
+          organist: '架空 新年奏楽',
+          duties: '◇架空 受付甲　架空 受付乙　架空 受付丙　架空 受付丁',
+          csNote: '',
+          specials: {
+            birthdayBlessing: false,
+            communion: false,
+            communionServers: '',
+            elderBlessing: false,
+            childBlessing: false,
+            bereavedIntro: false,
+            anthem: false,
+          },
+          meetings: [],
+        },
+      },
+    }
+
+    const carried = carryOverToNextWeek(doc, undefined, schedule)
+    expect(carried.issueNumber).toBe(39)
+    expect(carried.date).toBe('2026-12-27')
+    expect(carried.page2.thisWeekMeetings).toHaveLength(1)
+    expect(carried.page2.thisWeekMeetings[0]?.title).toBe('年末CS礼拝')
+    expect(carried.page2.nextWeekMeetings).toEqual([])
+    expect(carried.page4.nextWeek).toMatchObject({
+      dateLabel: '1月3日',
+      preacher: '架空 新年牧師',
+      presider: '架空 新年司式',
+      organist: '架空 新年奏楽',
+      duties: '◇架空 受付甲　架空 受付乙　架空 受付丙　架空 受付丁',
+    })
   })
 })

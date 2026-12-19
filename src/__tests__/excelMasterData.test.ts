@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx'
 import { createFactorySamplePreset } from '../data/samplePreset'
 import {
   applyMasterDataToBulletin,
+  applyNextWeekPreviewFromSchedule,
   detectAndParseExcelFile,
   extractWeeklyAnniversaries,
   type MasterDataCache,
@@ -178,5 +179,128 @@ describe('Excelマスターデータ解析と週報反映', () => {
     const buf = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer
 
     expect(() => detectAndParseExcelFile(buf, 'unknown.xlsx')).toThrow()
+  })
+
+  it('年跨ぎ（2026-12-27→2027-01-03）・空白入り見出し・YYYY年M月シート名・月初末尾の日のみ表記を正確に解決し、schedule-next-onlyで4面予告奉仕者も反映する', () => {
+    const wb = XLSX.utils.book_new()
+
+    // 12月 - 2026年（2026-12-27までしかなく、1月3日の行が存在しないケース）
+    const decRows: unknown[][] = [
+      ['凡例: 【ミリアム会】'],
+      ['日', '', '', '月', '火', '水', '木', '金', '土'],
+      ['27', '', '', '', '', '', '', '', ''],
+      ['【ＣＳ礼拝】', 'お話：架空 年末CS', '', '', '', '', '', '', ''],
+      ['【 主日礼拝 】', '説教：架空 年末牧師', ''],
+      ['', '司式：架空 年末司式　奏楽：架空 年末奏楽', ''],
+      ['【 受 付 】', '架空 年末一　架空 年末二', ''],
+      ['【 献金祈祷 】', '架空 年末一', ''],
+    ]
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(decRows), '12月 - 2026年')
+
+    // 1月 - 2027年（先頭行が 12月27日、2週目が日のみの "3"）
+    const janRows: unknown[][] = [
+      ['凡例: 【ミリアム会】'],
+      ['日', '', '', '月', '火', '水', '木', '金', '土'],
+      ['12月27日', '', '', '', '', '', '', '', ''],
+      ['【CS礼拝】', 'お話：架空 重複CS', '', '', '', '', '', '', ''],
+      ['【主日礼拝】', '説教：架空 重複牧師', ''],
+      ['3', '', '', '', '', '', '', '', ''],
+      ['【CS礼拝】', '冬休み', '', '', '', '', '', '', ''],
+      ['【 主日礼拝 】', '説教：架空 新年第一牧師', ''],
+      ['', '司式：架空 新年第一司式　奏楽：架空 新年第一奏楽', ''],
+      ['【 受 付 】', '架空 受付甲　架空 受付乙　架空 受付丙　架空 受付丁', ''],
+      ['【 献金祈祷 】', '架空 受付甲', ''],
+    ]
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(janRows), '1月 - 2027年')
+
+    // 月跨ぎの日のみ表記（6月シート先頭 "31" -> 2026-05-31、10月シート先頭 "27" -> 2026-09-27）
+    const juneRows: unknown[][] = [
+      ['日', '', '', '月', '火', '水', '木', '金', '土'],
+      ['31', '', '', '', '', '', '', '', ''],
+      ['【主日礼拝】', '説教：架空 五月末牧師', ''],
+    ]
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(juneRows), '2026年6月')
+
+    const octRows: unknown[][] = [
+      ['日', '', '', '月', '火', '水', '木', '金', '土'],
+      ['27', '', '', '', '', '', '', '', ''],
+      ['【主日礼拝】', '説教：架空 九月末牧師', ''],
+    ]
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(octRows), '10月 - 2026年')
+
+    const buf = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer
+    const parsed = detectAndParseExcelFile(buf, '2026年度月予定表_架空.xlsx')
+    expect(parsed.kind).toBe('schedule')
+    if (parsed.kind !== 'schedule') return
+
+    expect(parsed.data.weeks['2026-05-31']?.preacher).toBe('架空 五月末牧師')
+    expect(parsed.data.weeks['2026-09-27']?.preacher).toBe('架空 九月末牧師')
+    expect(parsed.data.weeks['2026-12-27']?.preacher).toBe('架空 年末牧師')
+    expect(parsed.data.weeks['2027-01-03']).toMatchObject({
+      preacher: '架空 新年第一牧師',
+      presider: '架空 新年第一司式',
+      organist: '架空 新年第一奏楽',
+      duties: '◇架空 受付甲　架空 受付乙　架空 受付丙　架空 受付丁',
+    })
+
+    // 2026-12-27 (No.39) で schedule-next-only を実行 -> 今週予定・1面を保持し4面予告も反映
+    const base = createFactorySamplePreset()
+    const doc = {
+      ...base,
+      issueNumber: 39,
+      date: '2026-12-27',
+      page4: {
+        ...base.page4,
+        nextWeek: {
+          ...base.page4.nextWeek,
+          dateLabel: '1月3日',
+          preacher: '',
+          presider: '',
+          organist: '',
+          duties: '',
+        },
+      },
+    }
+    const master: MasterDataCache = { anniversaries: null, schedule: parsed.data }
+    const nextOnly = applyMasterDataToBulletin(doc, master, 'schedule-next-only')
+    expect(nextOnly.nextDoc.page1).toEqual(doc.page1)
+    expect(nextOnly.nextDoc.page2.thisWeekMeetings).toEqual(
+      doc.page2.thisWeekMeetings,
+    )
+    expect(nextOnly.nextDoc.page2.nextWeekMeetings.length).toBeGreaterThan(0)
+    expect(nextOnly.nextDoc.page4.nextWeek).toMatchObject({
+      dateLabel: '1月3日',
+      preacher: '架空 新年第一牧師',
+      presider: '架空 新年第一司式',
+      organist: '架空 新年第一奏楽',
+      duties: '◇架空 受付甲　架空 受付乙　架空 受付丙　架空 受付丁',
+    })
+
+    // onlyFillEmpty: true は手動入力済みの値を上書きせず空欄のみ補完する
+    const partialDoc = {
+      ...doc,
+      page4: {
+        ...doc.page4,
+        nextWeek: {
+          ...doc.page4.nextWeek,
+          dateLabel: '１月３日',
+          preacher: '架空 手動入力牧師',
+          presider: '',
+          organist: '',
+          duties: '',
+        },
+      },
+    }
+    const filled = applyNextWeekPreviewFromSchedule(partialDoc, parsed.data, {
+      onlyFillEmpty: true,
+    })
+    expect(filled.applied).toBe(true)
+    expect(filled.nextDoc.page4.nextWeek).toMatchObject({
+      dateLabel: '１月３日',
+      preacher: '架空 手動入力牧師',
+      presider: '架空 新年第一司式',
+      organist: '架空 新年第一奏楽',
+      duties: '◇架空 受付甲　架空 受付乙　架空 受付丙　架空 受付丁',
+    })
   })
 })

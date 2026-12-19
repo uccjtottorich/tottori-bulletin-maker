@@ -203,7 +203,62 @@ export function extractWeeklyAnniversaries(
   return { birth, baptism, memorial }
 }
 
-const SHEET_NAME_RE = /(\d{1,2})\s*月.*?(\d{4})\s*年/
+const SHEET_NAME_MONTH_YEAR_RE = /(\d{1,2})\s*月.*?(\d{4})\s*年/
+const SHEET_NAME_YEAR_MONTH_RE = /(\d{4})\s*年.*?(\d{1,2})\s*月/
+
+function parseSheetYearMonth(
+  sheetName: string,
+): { year: number; month: number } | null {
+  const normalized = toHalfwidthDigits(sheetName)
+  const my = normalized.match(SHEET_NAME_MONTH_YEAR_RE)
+  if (my) {
+    const month = Number(my[1])
+    const year = Number(my[2])
+    if (month >= 1 && month <= 12) return { year, month }
+  }
+  const ym = normalized.match(SHEET_NAME_YEAR_MONTH_RE)
+  if (ym) {
+    const year = Number(ym[1])
+    const month = Number(ym[2])
+    if (month >= 1 && month <= 12) return { year, month }
+  }
+  return null
+}
+
+function normalizeBracketLabel(val: unknown): string {
+  return toHalfwidthDigits(normalizeCellText(val))
+    .replace(/[Ａ-Ｚａ-ｚ]/g, (c) =>
+      String.fromCharCode(c.charCodeAt(0) - 0xfee0),
+    )
+    .replace(/[\s\u3000]+/g, '')
+}
+
+function isValidCalendarDate(year: number, month: number, day: number): boolean {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false
+  const dt = new Date(Date.UTC(year, month - 1, day))
+  return (
+    dt.getUTCFullYear() === year &&
+    dt.getUTCMonth() === month - 1 &&
+    dt.getUTCDate() === day
+  )
+}
+
+function isCalendarSunday(year: number, month: number, day: number): boolean {
+  if (!isValidCalendarDate(year, month, day)) return false
+  return new Date(Date.UTC(year, month - 1, day)).getUTCDay() === 0
+}
+
+function shiftYearMonth(
+  year: number,
+  month: number,
+  delta: number,
+): { year: number; month: number } {
+  const total = year * 12 + (month - 1) + delta
+  return {
+    year: Math.floor(total / 12),
+    month: (total % 12) + 1,
+  }
+}
 
 function normalizeTimeToken(raw: string): string {
   let s = formatMeetingTime(raw).replace(/[\s\u3000]+/g, '')
@@ -300,23 +355,62 @@ function parseCellDateToken(
   sheetYear: number,
   sheetMonth: number,
 ): string | null {
+  if (typeof rawCell === 'number' && Number.isFinite(rawCell) && rawCell > 20000) {
+    const parsed = XLSX.SSF.parse_date_code(rawCell)
+    if (parsed && isValidCalendarDate(parsed.y, parsed.m, parsed.d)) {
+      return toIsoDate(parsed.y, parsed.m, parsed.d)
+    }
+    return null
+  }
+
   const txt = toHalfwidthDigits(normalizeCellText(rawCell))
   if (!txt) return null
 
-  const md = txt.match(/^(\d{1,2})\s*月\s*(\d{1,2})\s*日?/)
+  const ymd = txt.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/)
+  if (ymd) {
+    const y = Number(ymd[1])
+    const m = Number(ymd[2])
+    const d = Number(ymd[3])
+    if (isValidCalendarDate(y, m, d)) {
+      return toIsoDate(y, m, d)
+    }
+    return null
+  }
+
+  const md =
+    txt.match(/^(\d{1,2})\s*月\s*(\d{1,2})\s*日?/) ??
+    txt.match(/^(\d{1,2})\/(\d{1,2})(?!\d)/)
   if (md) {
     const m = Number(md[1])
     const d = Number(md[2])
     let y = sheetYear
     if (sheetMonth === 1 && m === 12) y -= 1
     else if (sheetMonth === 12 && m === 1) y += 1
-    return toIsoDate(y, m, d)
+    if (isValidCalendarDate(y, m, d)) {
+      return toIsoDate(y, m, d)
+    }
+    return null
   }
 
   const dayOnly = txt.match(/^(\d{1,2})\s*日?$/)
   if (dayOnly) {
     const d = Number(dayOnly[1])
-    if (d >= 1 && d <= 31) {
+    if (d < 1 || d > 31) return null
+    if (isCalendarSunday(sheetYear, sheetMonth, d)) {
+      return toIsoDate(sheetYear, sheetMonth, d)
+    }
+    if (d >= 22) {
+      const prev = shiftYearMonth(sheetYear, sheetMonth, -1)
+      if (isCalendarSunday(prev.year, prev.month, d)) {
+        return toIsoDate(prev.year, prev.month, d)
+      }
+    } else if (d <= 7) {
+      const next = shiftYearMonth(sheetYear, sheetMonth, 1)
+      if (isCalendarSunday(next.year, next.month, d)) {
+        return toIsoDate(next.year, next.month, d)
+      }
+    }
+    if (isValidCalendarDate(sheetYear, sheetMonth, d)) {
       return toIsoDate(sheetYear, sheetMonth, d)
     }
   }
@@ -388,11 +482,11 @@ export function parseMonthlyScheduleWorkbook(
   const weeks: Record<string, ScheduleWeekRecord> = {}
 
   for (const sheetName of wb.SheetNames) {
-    const sm = toHalfwidthDigits(sheetName).match(SHEET_NAME_RE)
-    if (!sm) continue
+    const ym = parseSheetYearMonth(sheetName)
+    if (!ym) continue
 
-    const sheetMonth = Number(sm[1])
-    const sheetYear = Number(sm[2])
+    const sheetMonth = ym.month
+    const sheetYear = ym.year
     const ws = wb.Sheets[sheetName]
     if (!ws) continue
 
@@ -420,7 +514,7 @@ export function parseMonthlyScheduleWorkbook(
 
     // Verify canonical 3-column Sunday block via presence of 【主日礼拝】 at colSun
     const hasCanonicalLabel = rows.some(
-      (r) => normalizeCellText(r[colSun]) === '【主日礼拝】',
+      (r) => normalizeBracketLabel(r[colSun]) === '【主日礼拝】',
     )
     if (!hasCanonicalLabel) continue
 
@@ -442,7 +536,7 @@ export function parseMonthlyScheduleWorkbook(
       let prayerRow = -1
       const scanLimit = Math.min(rows.length, r + 8)
       for (let sr = r + 1; sr < scanLimit; sr++) {
-        const label = normalizeCellText(rows[sr]?.[colSun])
+        const label = normalizeBracketLabel(rows[sr]?.[colSun])
         if (sr > r + 1 && parseCellDateToken(rows[sr]?.[colSun], sheetYear, sheetMonth)) {
           break
         }
@@ -462,13 +556,16 @@ export function parseMonthlyScheduleWorkbook(
 
       // 1. 【主日礼拝】 -> 説教 / 司式 / 奏楽
       const mainCell1 = normalizeCellText(rows[mainRow]?.[colSun + 1])
-      const mainCell2 = normalizeCellText(rows[mainRow + 1]?.[colSun + 1])
+      const mainCell2 =
+        normalizeBracketLabel(rows[mainRow + 1]?.[colSun]) === ''
+          ? normalizeCellText(rows[mainRow + 1]?.[colSun + 1])
+          : ''
       const mainCombined = `${mainCell1}\n${mainCell2}`
       const preacherMatch = mainCombined.match(/説教[:：]\s*([^\n\u3000]+)/)
       // Allow single-space inside person name (e.g. 〇〇 △△牧師)
       const preacherLineMatch = mainCombined.match(/説教[:：]\s*([^\n]+)/)
       const preacherRaw = preacherLineMatch
-        ? preacherLineMatch[1].split(/　{2,}/)[0]
+        ? preacherLineMatch[1].split(/(?:　{2,}|[\s\u3000]+(?:司式|奏楽)[:：])/)[0]
         : (preacherMatch?.[1] ?? '')
       const presiderMatch = mainCombined.match(
         /司式[:：]\s*(.+?)(?=(?:[\s\u3000]+奏楽[:：])|$|\n)/,
@@ -667,8 +764,8 @@ export function detectAndParseExcelFile(
     }
   }
 
-  const hasMonthlyScheduleSheets = names.some((n) =>
-    SHEET_NAME_RE.test(toHalfwidthDigits(n)),
+  const hasMonthlyScheduleSheets = names.some(
+    (n) => parseSheetYearMonth(n) !== null,
   )
   if (hasMonthlyScheduleSheets) {
     return {
@@ -695,6 +792,81 @@ export type MasterApplyScope =
   | 'anniversaries'
 
 /**
+ * 指定週報日 + 7日（次週礼拝日）の月予定表データから
+ * 4面「次週礼拝予告」（dateLabel・説教・司式者・奏楽者・当番）を反映する。
+ */
+export function applyNextWeekPreviewFromSchedule(
+  doc: BulletinDocument,
+  schedule: ScheduleMasterData | null | undefined,
+  options?: { onlyFillEmpty?: boolean },
+): { nextDoc: BulletinDocument; applied: boolean; targetIso: string } {
+  const targetIso = addDaysIso(doc.date, 7)
+  const nextWeek = schedule?.weeks[targetIso]
+  if (!nextWeek) {
+    return { nextDoc: doc, applied: false, targetIso }
+  }
+
+  const onlyFillEmpty = options?.onlyFillEmpty ?? false
+  const cur = doc.page4.nextWeek
+
+  const nextDateLabel = onlyFillEmpty
+    ? cur.dateLabel.trim()
+      ? cur.dateLabel
+      : formatMonthDay(targetIso)
+    : formatMonthDay(targetIso)
+  const nextPreacher = onlyFillEmpty
+    ? cur.preacher.trim()
+      ? cur.preacher
+      : nextWeek.preacher
+    : nextWeek.preacher || cur.preacher
+  const nextPresider = onlyFillEmpty
+    ? cur.presider.trim()
+      ? cur.presider
+      : nextWeek.presider
+    : nextWeek.presider || cur.presider
+  const nextOrganist = onlyFillEmpty
+    ? cur.organist.trim()
+      ? cur.organist
+      : nextWeek.organist
+    : nextWeek.organist || cur.organist
+  const nextDuties = onlyFillEmpty
+    ? cur.duties.trim()
+      ? cur.duties
+      : nextWeek.duties
+    : nextWeek.duties || cur.duties
+
+  const changed =
+    nextDateLabel !== cur.dateLabel ||
+    nextPreacher !== cur.preacher ||
+    nextPresider !== cur.presider ||
+    nextOrganist !== cur.organist ||
+    nextDuties !== cur.duties
+
+  if (!changed) {
+    return { nextDoc: doc, applied: false, targetIso }
+  }
+
+  return {
+    nextDoc: {
+      ...doc,
+      page4: {
+        ...doc.page4,
+        nextWeek: {
+          ...cur,
+          dateLabel: nextDateLabel,
+          preacher: nextPreacher,
+          presider: nextPresider,
+          organist: nextOrganist,
+          duties: nextDuties,
+        },
+      },
+    },
+    applied: true,
+    targetIso,
+  }
+}
+
+/**
  * マスターデータ（月予定表・記念日）を現在編集中の週報へ一括反映する。
  */
 export function applyMasterDataToBulletin(
@@ -711,6 +883,9 @@ export function applyMasterDataToBulletin(
     const nextWeek = master.schedule.weeks[nextIso]
 
     if (nextWeek) {
+      nextDoc = applyNextWeekPreviewFromSchedule(nextDoc, master.schedule, {
+        onlyFillEmpty: false,
+      }).nextDoc
       nextDoc = {
         ...nextDoc,
         page2: {
@@ -723,7 +898,7 @@ export function applyMasterDataToBulletin(
         },
       }
       appliedItems.push(
-        `次週予定のみ反映（${nextIso}・${nextWeek.meetings.length}件／今週予定は保持）`,
+        `次週予告奉仕者・次週予定のみ反映（${nextIso}・${nextWeek.meetings.length}件／今週予定は保持）`,
       )
     } else {
       warnings.push(`月予定表に次週（${nextIso}）のデータが見つかりませんでした`)
@@ -801,6 +976,9 @@ export function applyMasterDataToBulletin(
     }
 
     if (nextWeek) {
+      nextDoc = applyNextWeekPreviewFromSchedule(nextDoc, master.schedule, {
+        onlyFillEmpty: false,
+      }).nextDoc
       nextDoc = {
         ...nextDoc,
         page2: {
@@ -810,17 +988,6 @@ export function applyMasterDataToBulletin(
             id: `nw-xl-${Date.now()}-${idx}`,
             time: formatMeetingTime(m.time),
           })),
-        },
-        page4: {
-          ...nextDoc.page4,
-          nextWeek: {
-            ...nextDoc.page4.nextWeek,
-            dateLabel: formatMonthDay(nextIso),
-            preacher: nextWeek.preacher || nextDoc.page4.nextWeek.preacher,
-            presider: nextWeek.presider || nextDoc.page4.nextWeek.presider,
-            organist: nextWeek.organist || nextDoc.page4.nextWeek.organist,
-            duties: nextWeek.duties || nextDoc.page4.nextWeek.duties,
-          },
         },
       }
       appliedItems.push(

@@ -15,6 +15,7 @@ import {
   extractWeeklyAnniversaries,
   type MasterApplyScope,
   type MasterDataCache,
+  type ScheduleMasterData,
 } from '../utils/excelMasterData'
 
 interface MasterDataControlProps {
@@ -22,6 +23,7 @@ interface MasterDataControlProps {
   master: MasterDataCache
   onUpdateMaster: (updater: (prev: MasterDataCache) => MasterDataCache) => void
   onApplyMaster: (scope: MasterApplyScope) => void
+  onScheduleLoaded?: (schedule: ScheduleMasterData) => boolean
   onToast: (message: string, tone?: 'info' | 'error') => void
   onApplied?: () => void
 }
@@ -31,6 +33,7 @@ export function MasterDataControl({
   master,
   onUpdateMaster,
   onApplyMaster,
+  onScheduleLoaded,
   onToast,
   onApplied,
 }: MasterDataControlProps) {
@@ -52,9 +55,12 @@ export function MasterDataControl({
       const parsed = detectAndParseExcelFile(buf, file.name)
       if (parsed.kind === 'schedule') {
         onUpdateMaster((prev) => ({ ...prev, schedule: parsed.data }))
+        const filledNextWeek = onScheduleLoaded?.(parsed.data) ?? false
         const weekCount = Object.keys(parsed.data.weeks).length
         onToast(
-          `月予定表「${file.name}」を読み込みました（${weekCount}週分・メモリ保持／タブ終了で自動消去）`,
+          `月予定表「${file.name}」を読み込みました（${weekCount}週分・メモリ保持／タブ終了で自動消去${
+            filledNextWeek ? '／次週礼拝予告の空欄奉仕者を補完' : ''
+          }）`,
         )
       } else {
         onUpdateMaster((prev) => ({ ...prev, anniversaries: parsed.data }))
@@ -259,7 +265,7 @@ export function MasterDataControl({
                 type="button"
                 disabled={!master.schedule}
                 onClick={() => applyAndNotify('schedule-next-only')}
-                title="現在編集中の「【今週の集会と予定】」は変更せず、「【次週以降の主な集会】」のみを月予定表Excelから反映します"
+                title="現在編集中の「【今週の集会と予定】」は変更せず、「【次週以降の主な集会】」および4面「次週礼拝予告」の奉仕者を月予定表Excelから反映します"
                 className="cursor-pointer rounded border border-indigo-300 bg-indigo-50 px-2 py-1 text-[11px] font-semibold text-indigo-800 hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-45"
               >
                 次週予定のみ反映

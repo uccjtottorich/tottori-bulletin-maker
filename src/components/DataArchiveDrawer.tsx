@@ -16,6 +16,7 @@ import type { BulletinDocument, FontFamilyKey } from '../types/bulletin'
 import type {
   MasterApplyScope,
   MasterDataCache,
+  ScheduleMasterData,
 } from '../utils/excelMasterData'
 import { FONT_OPTIONS } from '../utils/fonts'
 import type { EditorTheme } from '../utils/uiStorage'
@@ -30,6 +31,7 @@ interface DataArchiveDrawerProps {
   masterData: MasterDataCache
   onUpdateMaster: (updater: (prev: MasterDataCache) => MasterDataCache) => void
   onApplyMaster: (scope: MasterApplyScope) => void
+  onScheduleLoaded?: (schedule: ScheduleMasterData) => boolean
   onExportJson: () => void
   onImportJson: (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -54,6 +56,7 @@ export function DataArchiveDrawer({
   masterData,
   onUpdateMaster,
   onApplyMaster,
+  onScheduleLoaded,
   onExportJson,
   onImportJson,
   onFontChange,
@@ -212,6 +215,7 @@ export function DataArchiveDrawer({
             master={masterData}
             onUpdateMaster={onUpdateMaster}
             onApplyMaster={onApplyMaster}
+            onScheduleLoaded={onScheduleLoaded}
             onToast={onToast}
             onApplied={onClose}
           />

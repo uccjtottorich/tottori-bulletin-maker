@@ -33,6 +33,7 @@ import {
   normalizeChurchHeaderLayout,
   normalizeCustomIllustrationDataUrl,
 } from './churchHeaderLayout'
+import type { ScheduleMasterData } from './excelMasterData'
 import { ensureBulletinSchemaVersion } from './storage'
 import {
   formatJapaneseDate,
@@ -462,10 +463,12 @@ function buildCarryOverOrderItems(
 export function carryOverToNextWeek(
   doc: BulletinDocument,
   customDefaults?: CustomDefaultsStore,
+  schedule?: ScheduleMasterData | null,
 ): BulletinDocument {
   const store = customDefaults ?? loadCustomDefaults()
   const nextDate = addDaysIso(doc.date, 7)
   const followingDate = addDaysIso(nextDate, 7)
+  const followingSchedule = schedule?.weeks[followingDate]
   const ts = Date.now()
   const { nextWeek } = doc.page4
 
@@ -757,10 +760,10 @@ export function carryOverToNextWeek(
         hymns: DEFAULT_NEXT_WEEK_HYMNS,
         responsivePsalm: '',
         responsivePsalmPage: '',
-        preacher: '',
-        presider: '',
-        organist: '',
-        duties: '',
+        preacher: followingSchedule?.preacher ?? '',
+        presider: followingSchedule?.presider ?? '',
+        organist: followingSchedule?.organist ?? '',
+        duties: followingSchedule?.duties ?? '',
       },
       showSermonMemo: true,
       sermonMemoHeading: '≪説教メモ≫',
