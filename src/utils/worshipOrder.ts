@@ -96,6 +96,153 @@ export function hasCommunionOrderItem(page1: Page1Data): boolean {
   return getEffectiveOrderItems(page1).some(isCommunionOrderItem)
 }
 
+export const BASE_WORSHIP_ORDER_IDS = [
+  'prelude',
+  'call',
+  'open-hymn',
+  'lords-prayer',
+  'psalm',
+  'creed',
+  'scripture',
+  'pastoral-prayer',
+  'sermon-hymn',
+  'sermon',
+  'prayer',
+  'response-hymn',
+  'offering',
+  'thanksgiving-prayer',
+  'sending',
+  'benediction',
+  'postlude',
+] as const
+
+export function buildBaseOrderItems(page1: Page1Data): WorshipOrderItem[] {
+  return [
+    {
+      id: 'prelude',
+      stand: false,
+      label: '前奏',
+      content: '',
+      leader: page1.preludeLeader,
+    },
+    {
+      id: 'call',
+      stand: false,
+      label: '招詞',
+      content: page1.callToWorship,
+      leader: page1.callToWorshipLeader,
+    },
+    {
+      id: 'open-hymn',
+      stand: page1.openingHymnStand,
+      label: '讃美歌',
+      content: page1.openingHymn,
+      leader: page1.openingHymnLeader,
+    },
+    {
+      id: 'lords-prayer',
+      stand: page1.lordsPrayerStand,
+      label: '主の祈り',
+      content: page1.lordsPrayer,
+      leader: page1.lordsPrayerLeader,
+    },
+    {
+      id: 'psalm',
+      stand: false,
+      label: '交読詩編',
+      content: page1.responsivePsalm,
+      leader: page1.responsivePsalmLeader,
+      page: page1.responsivePsalmPage ?? '',
+    },
+    {
+      id: 'creed',
+      stand: false,
+      label: '使徒信条',
+      content: page1.apostlesCreed,
+      leader: page1.apostlesCreedLeader,
+    },
+    {
+      id: 'scripture',
+      stand: false,
+      label: '聖書',
+      content: page1.scripture,
+      leader: page1.scriptureLeader,
+      page: page1.scripturePage ?? '',
+      testament: page1.scriptureTestament ?? '旧約',
+    },
+    {
+      id: 'pastoral-prayer',
+      stand: false,
+      label: '牧会祈祷',
+      content: '',
+      leader: page1.pastoralPrayerLeader,
+    },
+    {
+      id: 'sermon-hymn',
+      stand: page1.sermonHymnStand,
+      label: '讃美歌',
+      content: page1.sermonHymn,
+      leader: page1.sermonHymnLeader,
+    },
+    {
+      id: 'sermon',
+      stand: false,
+      label: '説教',
+      content: page1.sermonTitle,
+      leader: page1.sermonLeader,
+    },
+    {
+      id: 'prayer',
+      stand: false,
+      label: '祈祷',
+      content: '',
+      leader: page1.prayerLeader,
+    },
+    {
+      id: 'response-hymn',
+      stand: page1.responseHymnStand,
+      label: '讃美歌',
+      content: page1.responseHymn,
+      leader: page1.responseHymnLeader,
+    },
+    {
+      id: 'offering',
+      stand: false,
+      label: '献金',
+      content: page1.offeringContent,
+      leader: page1.offeringLeader,
+    },
+    {
+      id: 'thanksgiving-prayer',
+      stand: false,
+      label: '感謝祈祷',
+      content: '',
+      leader: page1.thanksgivingPrayerLeader,
+    },
+    {
+      id: 'sending',
+      stand: page1.sendingHymnStand,
+      label: '派遣',
+      content: page1.sendingHymn,
+      leader: page1.sendingHymnLeader,
+    },
+    {
+      id: 'benediction',
+      stand: page1.benedictionStand,
+      label: '祝祷',
+      content: '',
+      leader: page1.benedictionLeader,
+    },
+    {
+      id: 'postlude',
+      stand: false,
+      label: '後奏',
+      content: '',
+      leader: page1.postludeLeader,
+    },
+  ]
+}
+
 export function buildLegacyOrderItems(page1: Page1Data): WorshipOrderItem[] {
   const { specialToggles, customItems } = page1
 

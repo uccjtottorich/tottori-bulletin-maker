@@ -12,7 +12,11 @@ import {
   type BulletinDocument,
   DEFAULT_NEXT_WEEK_HYMNS,
 } from '../types/bulletin'
-import { getEffectiveOrderItems } from '../utils/worshipOrder'
+import {
+  BASE_WORSHIP_ORDER_IDS,
+  buildBaseOrderItems,
+  getEffectiveOrderItems,
+} from '../utils/worshipOrder'
 import {
   addDaysIso,
   carryOverToNextWeek,
@@ -343,5 +347,287 @@ describe('次週へ繰越および会計年度切替ロジック', () => {
     fireEvent.change(input, { target: { value: '83-229-580-123-91' } })
     fireEvent.click(view.getByRole('button', { name: '数字表記を整える' }))
     expect(input.value).toBe('８３-２２９-５８０-１２３-９１')
+  })
+
+  it('蝋燭点火・奉唱・聖餐式などで説教前・献金前の讃美歌行が欠落した週報を繰り越すと17項目に復元し4曲を正確に割り当てる', () => {
+    const base = createFactorySamplePreset()
+    const baseItems = buildBaseOrderItems(base.page1)
+    const specialOrderItems = baseItems.flatMap((item) => {
+      if (item.id === 'prelude') {
+        return [
+          item,
+          {
+            id: 'custom-candle',
+            stand: false,
+            label: '蝋燭点火',
+            content: 'アドベントクランツ',
+            leader: 'CS代表',
+          },
+        ]
+      }
+      if (item.id === 'sermon-hymn') {
+        return [
+          {
+            id: 'custom-anthem',
+            stand: false,
+            label: '奉唱',
+            content: '聖歌隊特別曲',
+            leader: '聖歌隊',
+          },
+        ]
+      }
+      if (item.id === 'response-hymn') {
+        return [
+          {
+            id: 'custom-communion',
+            stand: false,
+            label: '聖餐式',
+            content: '讃81「主の食卓を囲み」',
+            leader: '一　同',
+          },
+        ]
+      }
+      return [item]
+    })
+
+    // 15 base items + 3 special items = 18 items
+    expect(specialOrderItems).toHaveLength(18)
+
+    const doc: BulletinDocument = {
+      ...base,
+      page1: {
+        ...base.page1,
+        orderItems: specialOrderItems,
+      },
+      page4: {
+        ...base.page4,
+        nextWeek: {
+          ...base.page4.nextWeek,
+          hymns: '83-269-278-91',
+        },
+      },
+    }
+
+    const carried = carryOverToNextWeek(doc)
+    const items = carried.page1.orderItems ?? []
+
+    expect(items).toHaveLength(17)
+    expect(items.map((it) => it.id)).toEqual([...BASE_WORSHIP_ORDER_IDS])
+
+    // 1) 招詞の次: ◎ 讃美歌
+    expect(items[1].id).toBe('call')
+    expect(items[2]).toMatchObject({
+      id: 'open-hymn',
+      stand: true,
+      label: '讃美歌',
+      content: '讃83(1)「聖なるかな」',
+    })
+
+    // 2) 牧会祈祷の次 / 説教の前: ◎ 讃美歌
+    expect(items[7].id).toBe('pastoral-prayer')
+    expect(items[8]).toMatchObject({
+      id: 'sermon-hymn',
+      stand: true,
+      label: '讃美歌',
+      content: '讃269',
+      leader: '一　同',
+    })
+    expect(items[9].id).toBe('sermon')
+
+    // 3) 祈祷の次 / 献金の前: ◎ 讃美歌
+    expect(items[10].id).toBe('prayer')
+    expect(items[11]).toMatchObject({
+      id: 'response-hymn',
+      stand: true,
+      label: '讃美歌',
+      content: '讃278',
+      leader: '一　同',
+    })
+    expect(items[12].id).toBe('offering')
+
+    // 4) 感謝祈祷の次: ◎ 派遣
+    expect(items[13].id).toBe('thanksgiving-prayer')
+    expect(items[14]).toMatchObject({
+      id: 'sending',
+      stand: true,
+      label: '派遣',
+      content: '讃91「神の恵みゆたかに受け」',
+    })
+
+    // Scalar fields synced
+    expect(carried.page1.openingHymn).toBe('讃83(1)「聖なるかな」')
+    expect(carried.page1.sermonHymn).toBe('讃269')
+    expect(carried.page1.responseHymn).toBe('讃278')
+    expect(carried.page1.sendingHymn).toBe('讃91「神の恵みゆたかに受け」')
+    expect(carried.page1.sermonHymnStand).toBe(true)
+    expect(carried.page1.responseHymnStand).toBe(true)
+    expect(carried.page1.sermonHymnLeader).toBe('一　同')
+    expect(carried.page1.responseHymnLeader).toBe('一　同')
+  })
+
+  it('sermon-hymn や response-hymn が奉唱・聖餐式に上書き編集されていても繰越時に◎ 讃美歌へ復元し非讃美歌内容を混入させない', () => {
+    const base = createFactorySamplePreset()
+    const repurposedItems = buildBaseOrderItems(base.page1).map((item) => {
+      if (item.id === 'sermon-hymn') {
+        return {
+          ...item,
+          stand: false,
+          label: '奉唱',
+          content: '聖歌隊曲',
+          leader: '聖歌隊',
+        }
+      }
+      if (item.id === 'response-hymn') {
+        return {
+          ...item,
+          stand: false,
+          label: '聖餐式',
+          content: '讃81',
+          leader: '牧　師',
+        }
+      }
+      return item
+    })
+
+    // 4曲指定あり
+    const docWithHymns: BulletinDocument = {
+      ...base,
+      page1: {
+        ...base.page1,
+        sermonHymn: '聖歌隊曲',
+        sermonHymnStand: false,
+        sermonHymnLeader: '聖歌隊',
+        responseHymn: '讃81',
+        responseHymnStand: false,
+        responseHymnLeader: '牧　師',
+        orderItems: repurposedItems,
+      },
+      page4: {
+        ...base.page4,
+        nextWeek: { ...base.page4.nextWeek, hymns: '83-269-278-91' },
+      },
+    }
+    const carriedWithHymns = carryOverToNextWeek(docWithHymns)
+    const itemsWithHymns = carriedWithHymns.page1.orderItems ?? []
+    expect(itemsWithHymns).toHaveLength(17)
+    expect(itemsWithHymns.map((it) => it.id)).toEqual([
+      ...BASE_WORSHIP_ORDER_IDS,
+    ])
+    expect(itemsWithHymns[8]).toMatchObject({
+      id: 'sermon-hymn',
+      stand: true,
+      label: '讃美歌',
+      content: '讃269',
+      leader: '一　同',
+    })
+    expect(itemsWithHymns[11]).toMatchObject({
+      id: 'response-hymn',
+      stand: true,
+      label: '讃美歌',
+      content: '讃278',
+      leader: '一　同',
+    })
+
+    // 中間が空欄のデフォルト値 ("83-  -  -91") の場合、非讃美歌内容が混入しない
+    const docBlank: BulletinDocument = {
+      ...docWithHymns,
+      page4: {
+        ...base.page4,
+        nextWeek: { ...base.page4.nextWeek, hymns: '83-  -  -91' },
+      },
+    }
+    const carriedBlank = carryOverToNextWeek(docBlank)
+    const itemsBlank = carriedBlank.page1.orderItems ?? []
+    expect(itemsBlank).toHaveLength(17)
+    expect(itemsBlank[8]).toMatchObject({
+      id: 'sermon-hymn',
+      stand: true,
+      label: '讃美歌',
+      content: '',
+      leader: '一　同',
+    })
+    expect(itemsBlank[11]).toMatchObject({
+      id: 'response-hymn',
+      stand: true,
+      label: '讃美歌',
+      content: '',
+      leader: '一　同',
+    })
+    expect(carriedBlank.page1.sermonHymn).toBe('')
+    expect(carriedBlank.page1.responseHymn).toBe('')
+  })
+
+  it('全角ハイフンや中黒区切りの4曲指定および讃美歌・派遣スロット全欠落・手動追加custom讃美歌ありでも17項目へ正確に復元・反映する', () => {
+    const base = createFactorySamplePreset()
+    const missingAllHymnSlots = buildBaseOrderItems(base.page1).flatMap(
+      (item) => {
+        if (
+          item.id === 'open-hymn' ||
+          item.id === 'sermon-hymn' ||
+          item.id === 'response-hymn' ||
+          item.id === 'sending'
+        ) {
+          return item.id === 'sermon-hymn'
+            ? [
+                {
+                  id: 'custom-manual-hymn',
+                  stand: true,
+                  label: '讃美歌',
+                  content: '讃999',
+                  leader: '一　同',
+                },
+              ]
+            : []
+        }
+        return [item]
+      },
+    )
+
+    for (const rawHymns of ['８３－２６９－２７８－９１', '83・269・278・91']) {
+      const doc: BulletinDocument = {
+        ...base,
+        page1: {
+          ...base.page1,
+          orderItems: missingAllHymnSlots,
+        },
+        page4: {
+          ...base.page4,
+          nextWeek: { ...base.page4.nextWeek, hymns: rawHymns },
+        },
+      }
+      const carried = carryOverToNextWeek(doc)
+      const items = carried.page1.orderItems ?? []
+
+      expect(items).toHaveLength(17)
+      expect(items.map((it) => it.id)).toEqual([...BASE_WORSHIP_ORDER_IDS])
+      expect(items[2]).toMatchObject({
+        id: 'open-hymn',
+        stand: true,
+        label: '讃美歌',
+        content: '讃83(1)「聖なるかな」',
+        leader: '一　同',
+      })
+      expect(items[8]).toMatchObject({
+        id: 'sermon-hymn',
+        stand: true,
+        label: '讃美歌',
+        content: '讃269',
+        leader: '一　同',
+      })
+      expect(items[11]).toMatchObject({
+        id: 'response-hymn',
+        stand: true,
+        label: '讃美歌',
+        content: '讃278',
+        leader: '一　同',
+      })
+      expect(items[14]).toMatchObject({
+        id: 'sending',
+        stand: true,
+        label: '派遣',
+        content: '讃91「神の恵みゆたかに受け」',
+        leader: '一　同',
+      })
+    }
   })
 })

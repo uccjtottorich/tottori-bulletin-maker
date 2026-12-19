@@ -4,8 +4,10 @@ import {
   DEFAULT_NEXT_WEEK_HYMNS,
   type MeetingItem,
   type MeetingReportItem,
+  type Page1Data,
   type PageKey,
   type SeasonalNoticeSection,
+  type WorshipOrderItem,
 } from '../types/bulletin'
 import {
   cloneBlockOverrides,
@@ -37,7 +39,38 @@ import {
   formatWorshipNumerals,
   parseIssueNumber,
 } from './textSanitize'
-import { isCommunionOrderItem } from './worshipOrder'
+import {
+  BASE_WORSHIP_ORDER_IDS,
+  buildBaseOrderItems,
+  isCommunionOrderItem,
+  syncPage1FromOrderItems,
+} from './worshipOrder'
+
+const BASE_WORSHIP_ORDER_ID_SET = new Set<string>(BASE_WORSHIP_ORDER_IDS)
+
+function isStandardHymnLabel(label: string): boolean {
+  const clean = label.replace(/[\s\u3000]+/g, '')
+  return clean.includes('讃美歌') || clean.includes('賛美歌')
+}
+
+function isStandardSendingLabel(label: string): boolean {
+  const clean = label.replace(/[\s\u3000]+/g, '')
+  return clean.includes('派遣')
+}
+
+function isRepurposedHymnSlot(item: WorshipOrderItem): boolean {
+  if (
+    item.id === 'open-hymn' ||
+    item.id === 'sermon-hymn' ||
+    item.id === 'response-hymn'
+  ) {
+    return !isStandardHymnLabel(item.label)
+  }
+  if (item.id === 'sending') {
+    return !isStandardSendingLabel(item.label)
+  }
+  return false
+}
 
 export function addDaysIso(isoDate: string, days: number): string {
   const match = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/)
@@ -106,7 +139,7 @@ function parseHymnList(
   // Normalize fullwidth digits/hyphens before splitting
   const normalized = hymnsRaw
     .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
-    .replace(/[ー−―‐－]/g, '-')
+    .replace(/[ー−―‐－–—]/g, '-')
     .trim()
 
   const hyphenSlots = normalized.split('-').map((p) => p.trim())
@@ -139,7 +172,7 @@ function parseHymnList(
   }
 
   const parts = normalized
-    .split(/[-、,\s　]+/)
+    .split(/[-、,・\s　]+/)
     .map((p) => p.trim())
     .filter(Boolean)
 
@@ -282,6 +315,150 @@ export function getCarryOverSummary(doc: BulletinDocument): CarryOverSummary {
   }
 }
 
+function buildCarryOverOrderItems(
+  sourceOrderItems: WorshipOrderItem[] | undefined,
+  baseTemplateItems: WorshipOrderItem[],
+  promoted: {
+    callToWorship: string
+    parsedHymns: {
+      openingHymn: string
+      sermonHymn: string
+      responseHymn: string
+      sendingHymn: string
+    }
+    promotePsalm: boolean
+    responsivePsalm: string
+    nwPsalmPage: string
+    promoteScripture: boolean
+    scripture: string
+    nwScripturePage: string
+    nwScriptureTestament: Page1Data['scriptureTestament']
+    sermonTitle: string
+  },
+): WorshipOrderItem[] {
+  if (!Array.isArray(sourceOrderItems)) {
+    return baseTemplateItems
+  }
+
+  const seenIds = new Set<string>()
+  const updatedItems: WorshipOrderItem[] = []
+
+  for (const item of sourceOrderItems) {
+    if (!BASE_WORSHIP_ORDER_ID_SET.has(item.id)) continue
+    if (seenIds.has(item.id)) continue
+    if (isCommunionOrderItem(item) || isRepurposedHymnSlot(item)) continue
+    seenIds.add(item.id)
+
+    switch (item.id) {
+      case 'call':
+        updatedItems.push({
+          ...item,
+          content: promoted.callToWorship || item.content,
+        })
+        break
+      case 'open-hymn':
+        updatedItems.push({ ...item, content: promoted.parsedHymns.openingHymn })
+        break
+      case 'psalm':
+        updatedItems.push(
+          promoted.promotePsalm
+            ? {
+                ...item,
+                content: promoted.responsivePsalm,
+                page: promoted.nwPsalmPage,
+              }
+            : { ...item },
+        )
+        break
+      case 'scripture':
+        updatedItems.push(
+          promoted.promoteScripture
+            ? {
+                ...item,
+                content: promoted.scripture,
+                page: promoted.nwScripturePage,
+                testament: promoted.nwScriptureTestament,
+              }
+            : { ...item },
+        )
+        break
+      case 'sermon-hymn':
+        updatedItems.push({ ...item, content: promoted.parsedHymns.sermonHymn })
+        break
+      case 'sermon':
+        updatedItems.push({ ...item, content: promoted.sermonTitle })
+        break
+      case 'response-hymn':
+        updatedItems.push({ ...item, content: promoted.parsedHymns.responseHymn })
+        break
+      case 'sending':
+        updatedItems.push({ ...item, content: promoted.parsedHymns.sendingHymn })
+        break
+      default:
+        updatedItems.push({ ...item })
+        break
+    }
+  }
+
+  for (let i = 0; i < baseTemplateItems.length; i++) {
+    const template = baseTemplateItems[i]
+    if (updatedItems.some((it) => it.id === template.id)) continue
+
+    let restoredItem: WorshipOrderItem
+    if (
+      template.id === 'open-hymn' ||
+      template.id === 'sermon-hymn' ||
+      template.id === 'response-hymn'
+    ) {
+      restoredItem = {
+        ...template,
+        stand: true,
+        label: '讃美歌',
+        leader: '一　同',
+      }
+    } else if (template.id === 'sending') {
+      restoredItem = {
+        ...template,
+        stand: true,
+        label: '派遣',
+        leader: '一　同',
+      }
+    } else {
+      restoredItem = { ...template }
+    }
+
+    let insertAt = -1
+    for (let j = i - 1; j >= 0; j--) {
+      const prevIdx = updatedItems.findIndex(
+        (it) => it.id === baseTemplateItems[j].id,
+      )
+      if (prevIdx !== -1) {
+        insertAt = prevIdx + 1
+        break
+      }
+    }
+    if (insertAt === -1) {
+      for (let k = i + 1; k < baseTemplateItems.length; k++) {
+        const nextIdx = updatedItems.findIndex(
+          (it) => it.id === baseTemplateItems[k].id,
+        )
+        if (nextIdx !== -1) {
+          insertAt = nextIdx
+          break
+        }
+      }
+    }
+
+    if (insertAt === -1) {
+      updatedItems.push(restoredItem)
+    } else {
+      updatedItems.splice(insertAt, 0, restoredItem)
+    }
+  }
+
+  return updatedItems
+}
+
 export function carryOverToNextWeek(
   doc: BulletinDocument,
   customDefaults?: CustomDefaultsStore,
@@ -319,11 +496,32 @@ export function carryOverToNextWeek(
       .replace(/予告$/, '')
       .replace(/^[\s\u3000]+|[\s\u3000]+$/g, '') || doc.page1.serviceTitle
 
+  const sourceOrderById = new Map<string, WorshipOrderItem>()
+  if (Array.isArray(doc.page1.orderItems)) {
+    for (const item of doc.page1.orderItems) {
+      if (!sourceOrderById.has(item.id)) {
+        sourceOrderById.set(item.id, item)
+      }
+    }
+  }
+
+  const getHymnFallback = (
+    slotId: 'open-hymn' | 'sermon-hymn' | 'response-hymn' | 'sending',
+    scalarFallback: string,
+  ): string => {
+    const existing = sourceOrderById.get(slotId)
+    if (!existing) return scalarFallback
+    if (isCommunionOrderItem(existing) || isRepurposedHymnSlot(existing)) {
+      return ''
+    }
+    return existing.content
+  }
+
   const parsedHymns = parseHymnList(nextWeek.hymns, {
-    openingHymn: doc.page1.openingHymn,
-    sermonHymn: doc.page1.sermonHymn,
-    responseHymn: doc.page1.responseHymn,
-    sendingHymn: doc.page1.sendingHymn,
+    openingHymn: getHymnFallback('open-hymn', doc.page1.openingHymn),
+    sermonHymn: getHymnFallback('sermon-hymn', doc.page1.sermonHymn),
+    responseHymn: getHymnFallback('response-hymn', doc.page1.responseHymn),
+    sendingHymn: getHymnFallback('sending', doc.page1.sendingHymn),
   })
 
   const promotedThisWeekMeetings: MeetingItem[] =
@@ -397,6 +595,79 @@ export function carryOverToNextWeek(
     ? getEffectiveServiceTitleDefault('page4.serviceTitleStyle', store)
     : { ...doc.page4.serviceTitleStyle }
 
+  const nextPage1Base: Page1Data = {
+    ...doc.page1,
+    serviceTitleStyle: nextP1ServiceTitleStyle,
+    scriptureStyle: nextP1ScriptureStyle,
+    leaderLineStyle: nextLeaderLineStyle,
+    longLabelOverrides: preservedLongLabelOverrides,
+    startTime: nextWeek.startTime.trim() || doc.page1.startTime,
+    serviceTitle: formatWorshipNumerals(promotedServiceTitle),
+    callToWorship: nextWeek.callToWorship.trim() || doc.page1.callToWorship,
+    openingHymn: parsedHymns.openingHymn,
+    responsivePsalm: promotePsalm
+      ? nextWeek.responsivePsalm.trim()
+      : doc.page1.responsivePsalm,
+    responsivePsalmPage: promotePsalm
+      ? nwPsalmPage
+      : doc.page1.responsivePsalmPage,
+    scripture: promoteScripture ? nextWeek.scripture.trim() : doc.page1.scripture,
+    scripturePage: promoteScripture ? nwScripturePage : doc.page1.scripturePage,
+    scriptureTestament: promoteScripture
+      ? nwScriptureTestament
+      : doc.page1.scriptureTestament,
+    sermonHymn: parsedHymns.sermonHymn,
+    sermonTitle: nextWeek.sermonTitle,
+    responseHymn: parsedHymns.responseHymn,
+    sendingHymn: parsedHymns.sendingHymn,
+    specialToggles: {
+      anthem: { ...doc.page1.specialToggles.anthem, enabled: false },
+      communion: { ...doc.page1.specialToggles.communion, enabled: false },
+      birthdayBlessing: {
+        ...doc.page1.specialToggles.birthdayBlessing,
+        enabled: false,
+      },
+      elderBlessing: {
+        ...doc.page1.specialToggles.elderBlessing,
+        enabled: false,
+      },
+      childBlessing: {
+        ...doc.page1.specialToggles.childBlessing,
+        enabled: false,
+      },
+      bereavedIntro: {
+        ...doc.page1.specialToggles.bereavedIntro,
+        enabled: false,
+      },
+    },
+    customItems: [],
+    preacher: nextWeek.preacher,
+    presider: nextWeek.presider,
+    organist: nextWeek.organist,
+    communionServers: '',
+    communionDuty: '',
+    duties: nextWeek.duties,
+    bottomNoteOffsetY: normalizeBottomNoteOffsetY(doc.page1.bottomNoteOffsetY),
+  }
+
+  const baseTemplateItems = buildBaseOrderItems(nextPage1Base)
+  const nextOrderItems = buildCarryOverOrderItems(
+    doc.page1.orderItems,
+    baseTemplateItems,
+    {
+      callToWorship: nextWeek.callToWorship.trim(),
+      parsedHymns,
+      promotePsalm,
+      responsivePsalm: nextWeek.responsivePsalm.trim(),
+      nwPsalmPage,
+      promoteScripture,
+      scripture: nextWeek.scripture.trim(),
+      nwScripturePage,
+      nwScriptureTestament,
+      sermonTitle: nextWeek.sermonTitle,
+    },
+  )
+
   return ensureBulletinSchemaVersion({
     ...doc,
     issueNumber: parseIssueNumber(doc.issueNumber, 1) + 1,
@@ -412,112 +683,7 @@ export function carryOverToNextWeek(
       ),
     },
     density: nextDensity,
-    page1: {
-      ...doc.page1,
-      serviceTitleStyle: nextP1ServiceTitleStyle,
-      scriptureStyle: nextP1ScriptureStyle,
-      leaderLineStyle: nextLeaderLineStyle,
-      longLabelOverrides: preservedLongLabelOverrides,
-      startTime: nextWeek.startTime.trim() || doc.page1.startTime,
-      serviceTitle: formatWorshipNumerals(promotedServiceTitle),
-      callToWorship:
-        nextWeek.callToWorship.trim() || doc.page1.callToWorship,
-      openingHymn: parsedHymns.openingHymn,
-      responsivePsalm: promotePsalm
-        ? nextWeek.responsivePsalm.trim()
-        : doc.page1.responsivePsalm,
-      responsivePsalmPage: promotePsalm
-        ? nwPsalmPage
-        : doc.page1.responsivePsalmPage,
-      scripture: promoteScripture
-        ? nextWeek.scripture.trim()
-        : doc.page1.scripture,
-      scripturePage: promoteScripture
-        ? nwScripturePage
-        : doc.page1.scripturePage,
-      scriptureTestament: promoteScripture
-        ? nwScriptureTestament
-        : doc.page1.scriptureTestament,
-      sermonHymn: parsedHymns.sermonHymn,
-      sermonTitle: nextWeek.sermonTitle,
-      responseHymn: parsedHymns.responseHymn,
-      sendingHymn: parsedHymns.sendingHymn,
-      specialToggles: {
-        anthem: { ...doc.page1.specialToggles.anthem, enabled: false },
-        communion: { ...doc.page1.specialToggles.communion, enabled: false },
-        birthdayBlessing: {
-          ...doc.page1.specialToggles.birthdayBlessing,
-          enabled: false,
-        },
-        elderBlessing: {
-          ...doc.page1.specialToggles.elderBlessing,
-          enabled: false,
-        },
-        childBlessing: {
-          ...doc.page1.specialToggles.childBlessing,
-          enabled: false,
-        },
-        bereavedIntro: {
-          ...doc.page1.specialToggles.bereavedIntro,
-          enabled: false,
-        },
-      },
-      customItems: [],
-      orderItems: Array.isArray(doc.page1.orderItems)
-        ? doc.page1.orderItems
-            .filter(
-              (item) =>
-                !item.id.startsWith('special-') &&
-                !item.id.startsWith('custom-') &&
-                !isCommunionOrderItem(item),
-            )
-            .map((item) => {
-              switch (item.id) {
-                case 'call':
-                  return {
-                    ...item,
-                    content: nextWeek.callToWorship.trim() || item.content,
-                  }
-                case 'open-hymn':
-                  return { ...item, content: parsedHymns.openingHymn }
-                case 'psalm':
-                  return promotePsalm
-                    ? {
-                        ...item,
-                        content: nextWeek.responsivePsalm.trim(),
-                        page: nwPsalmPage,
-                      }
-                    : item
-                case 'scripture':
-                  return promoteScripture
-                    ? {
-                        ...item,
-                        content: nextWeek.scripture.trim(),
-                        page: nwScripturePage,
-                        testament: nwScriptureTestament,
-                      }
-                    : item
-                case 'sermon-hymn':
-                  return { ...item, content: parsedHymns.sermonHymn }
-                case 'sermon':
-                  return { ...item, content: nextWeek.sermonTitle }
-                case 'response-hymn':
-                  return { ...item, content: parsedHymns.responseHymn }
-                case 'sending':
-                  return { ...item, content: parsedHymns.sendingHymn }
-                default:
-                  return { ...item }
-              }
-            })
-        : undefined,
-      preacher: nextWeek.preacher,
-      presider: nextWeek.presider,
-      organist: nextWeek.organist,
-      communionServers: '',
-      communionDuty: '',
-      duties: nextWeek.duties,
-      bottomNoteOffsetY: normalizeBottomNoteOffsetY(doc.page1.bottomNoteOffsetY),
-    },
+    page1: syncPage1FromOrderItems(nextPage1Base, nextOrderItems),
     page2: {
       thisWeekMeetings: promotedThisWeekMeetings,
       nextWeekMeetings: [],
