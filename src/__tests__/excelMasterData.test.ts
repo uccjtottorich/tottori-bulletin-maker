@@ -205,7 +205,7 @@ describe('Excelマスターデータ解析と週報反映', () => {
       ['【CS礼拝】', 'お話：架空 重複CS', '', '', '', '', '', '', ''],
       ['【主日礼拝】', '説教：架空 重複牧師', ''],
       ['3', '', '', '', '', '', '', '', ''],
-      ['【CS礼拝】', '冬休み', '', '', '', '', '', '', ''],
+      ['【CS礼拝】', '冬休み', '', '', '新年会\n13:30', 'シオン会例会\n10:00', '', '', ''],
       ['【 主日礼拝 】', '説教：架空 新年第一牧師', ''],
       ['', '司式：架空 新年第一司式　奏楽：架空 新年第一奏楽', ''],
       ['【 受 付 】', '架空 受付甲　架空 受付乙　架空 受付丙　架空 受付丁', ''],
@@ -242,6 +242,14 @@ describe('Excelマスターデータ解析と週報反映', () => {
       organist: '架空 新年第一奏楽',
       duties: '◇架空 受付甲　架空 受付乙　架空 受付丙　架空 受付丁',
     })
+    const jan3Meetings = parsed.data.weeks['2027-01-03'].meetings
+    expect(jan3Meetings[0]?.dateText).toBe('1月3日(日)')
+    expect(
+      jan3Meetings.find((m) => m.title === '新年会')?.dateText,
+    ).toBe('1月5日(火)')
+    expect(
+      jan3Meetings.find((m) => m.title === 'シオン会例会')?.dateText,
+    ).toBe('1月6日(水)')
 
     // 2026-12-27 (No.39) で schedule-next-only を実行 -> 今週予定・1面を保持し4面予告も反映
     const base = createFactorySamplePreset()
@@ -268,6 +276,16 @@ describe('Excelマスターデータ解析と週報反映', () => {
       doc.page2.thisWeekMeetings,
     )
     expect(nextOnly.nextDoc.page2.nextWeekMeetings.length).toBeGreaterThan(0)
+    expect(nextOnly.nextDoc.page2.nextWeekMeetings[0]?.dateText).toBe('1月3日(日)')
+    expect(
+      nextOnly.nextDoc.page2.nextWeekMeetings.find((m) => m.title === '新年会')
+        ?.dateText,
+    ).toBe('1月5日(火)')
+    expect(
+      nextOnly.nextDoc.page2.nextWeekMeetings.find(
+        (m) => m.title === 'シオン会例会',
+      )?.dateText,
+    ).toBe('1月6日(水)')
     expect(nextOnly.nextDoc.page4.nextWeek).toMatchObject({
       dateLabel: '1月3日',
       preacher: '架空 新年第一牧師',
@@ -302,5 +320,25 @@ describe('Excelマスターデータ解析と週報反映', () => {
       organist: '架空 新年第一奏楽',
       duties: '◇架空 受付甲　架空 受付乙　架空 受付丙　架空 受付丁',
     })
+
+    // 2027-01-03 当週の applyMasterDataToBulletin('schedule-both') でも thisWeekMeetings に先頭ゼロが付かない
+    const janDoc = { ...base, issueNumber: 40, date: '2027-01-03' }
+    const bothApplied = applyMasterDataToBulletin(
+      janDoc,
+      master,
+      'schedule-both',
+    )
+    expect(bothApplied.nextDoc.page2.thisWeekMeetings[0]?.dateText).toBe(
+      '1月3日(日)',
+    )
+    expect(
+      bothApplied.nextDoc.page2.thisWeekMeetings.find((m) => m.title === '新年会')
+        ?.dateText,
+    ).toBe('1月5日(火)')
+    expect(
+      bothApplied.nextDoc.page2.thisWeekMeetings.find(
+        (m) => m.title === 'シオン会例会',
+      )?.dateText,
+    ).toBe('1月6日(水)')
   })
 })

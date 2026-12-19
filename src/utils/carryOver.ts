@@ -103,7 +103,7 @@ export function formatMonthDayWithWeekday(isoDate: string): string {
   const day = Number(match[3])
   const weekdays = ['日', '月', '火', '水', '木', '金', '土']
   const w = weekdays[new Date(Date.UTC(year, month - 1, day)).getUTCDay()]
-  return `${month}月${String(day).padStart(2, '0')}日(${w})`
+  return `${month}月${day}日(${w})`
 }
 
 function formatHymnFromNumber(
@@ -246,15 +246,20 @@ function buildMeetingReportTemplates(
 
   const hasWorship = mapped.some((m) => m.title.includes('主日礼拝'))
   if (!hasWorship) {
+    const stripLeadingZero = (s: string) =>
+      s.replace(/(?<!\d)0([1-9])(?=[月日])/g, '$1')
+    const firstMatchesSunday =
+      mapped.length > 0 &&
+      stripLeadingZero(mapped[0].dateText) === stripLeadingZero(sundayLabel)
     const firstNonSameIdx = mapped.findIndex((m) => !m.sameAsAbove)
     const worshipRow: MeetingReportItem = {
       id: `mr-co-${ts}-worship`,
       dateText: sundayLabel,
-      sameAsAbove: firstNonSameIdx !== -1 && mapped[0]?.dateText === sundayLabel,
+      sameAsAbove: firstNonSameIdx !== -1 && firstMatchesSunday,
       title: '主日礼拝',
       count: '',
     }
-    if (mapped.length > 0 && mapped[0].dateText === sundayLabel) {
+    if (firstMatchesSunday) {
       mapped.splice(1, 0, { ...worshipRow, sameAsAbove: true })
     } else {
       mapped.unshift({ ...worshipRow, sameAsAbove: false })

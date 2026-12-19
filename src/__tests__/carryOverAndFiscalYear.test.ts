@@ -20,6 +20,7 @@ import {
 import {
   addDaysIso,
   carryOverToNextWeek,
+  formatMonthDayWithWeekday,
   getCarryOverSummary,
 } from '../utils/carryOver'
 import type { ScheduleMasterData } from '../utils/excelMasterData'
@@ -48,6 +49,12 @@ describe('次週へ繰越および会計年度切替ロジック', () => {
     expect(addDaysIso('2027-03-28', 7)).toBe('2027-04-04')
     expect(addDaysIso('2028-02-27', 7)).toBe('2028-03-05') // 2028年はうるう年
     expect(addDaysIso('2026-12-27', 7)).toBe('2027-01-03')
+  })
+
+  it('formatMonthDayWithWeekday が月・日の先頭ゼロを付けずに整形する', () => {
+    expect(formatMonthDayWithWeekday('2027-01-03')).toBe('1月3日(日)')
+    expect(formatMonthDayWithWeekday('2027-01-05')).toBe('1月5日(火)')
+    expect(formatMonthDayWithWeekday('2026-12-27')).toBe('12月27日(日)')
   })
 
   it('3月末から4月への繰越で号数+1・日付+7日・年度フォルダ(2026年度→2027年度)が切り替わる', () => {
