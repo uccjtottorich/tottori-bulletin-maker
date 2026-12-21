@@ -25,11 +25,17 @@
   }
   .editor-theme-root > header h1 { color: white; letter-spacing: .045em; }
   .editor-theme-root > header h1 + p { color: #ffffffd9; font-variant-numeric: tabular-nums; }
-  .editor-theme-root > header > div:first-child > div:first-child > svg {
-    color: #ffe5ac;
-    width: 25px; height: 25px;
+  .editor-theme-root > header .church-logo {
+    color: #f3d999;
+    filter: drop-shadow(0 1px 2px #0004);
   }
-  .editor-theme-root[data-theme="tigers"] > header > div:first-child > div:first-child > svg { color: var(--theme-primary-text); }
+  .editor-theme-root > header .desktop-title > .church-logo {
+    width: 34px;
+    height: 34px;
+  }
+  .editor-theme-root[data-theme="tigers"] > header .church-logo {
+    color: var(--theme-primary-text);
+  }
   .editor-theme-root > header button {
     border-radius: var(--desk-edge);
     box-shadow: 0 1px 3px #0002;

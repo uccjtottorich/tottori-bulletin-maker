@@ -21,6 +21,7 @@
   #file-actions > span { grid-column: 1/-1; order: 1; justify-self: start; }
   #file-actions > button:last-child:nth-child(even):has(.lucide-folder-open) { grid-column: 1/-1; }
   .mobile-issue { flex: 1; }
+  .mobile-issue > .church-logo { width: 26px; height: 26px; }
   .view-switch { flex: 2; max-width: 22rem; background: #0002; border-radius: var(--desk-edge); }
   .view-switch button { flex: 1 0 auto; white-space: nowrap; color: white; }
   .view-switch button[aria-pressed="true"] { background: white; color: var(--theme-primary); }
@@ -51,6 +52,8 @@
   .editor-theme-root > header .mobile-focus-bar button { color: white; background: #0002; box-shadow: none; }
   @media (max-width: 385px) {
     [data-typing="true"] .memo-hint { display: none; }
+    .mobile-issue { gap: 4px; }
+    .mobile-issue > .church-logo { width: 22px; height: 22px; }
   }
   .editor-theme-root[data-theme="tigers"] .mobile-focus-bar button { color: var(--theme-accent); }
   [data-typing="true"] .memo-body textarea {

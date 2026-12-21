@@ -35,7 +35,7 @@ export default defineConfig({
         short_name: '週報エディタ',
         description: 'A5×4面・A4横両面面付け対応の主日礼拝週報作成エディタ',
         lang: 'ja',
-        theme_color: '#4f46e5',
+        theme_color: '#392853',
         background_color: '#f1f5f9',
         display: 'standalone',
         start_url: '/tottori-bulletin-maker/',

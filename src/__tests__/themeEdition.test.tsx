@@ -71,4 +71,24 @@ describe('UIテーマエ디션（すみれ標準・タイガース）', () => {
     expect(json).not.toContain('tigers')
     expect(json).not.toContain('sumire')
   })
+
+  it('デスクトップ・モバイルの各ヘッダーに教会ロゴを表示し、週報プレビュー・印刷には含めない', () => {
+    const view = render(<App />)
+    const desktopTitle = view.container.querySelector('.desktop-title') as HTMLElement
+    const mobileIssue = view.container.querySelector('.mobile-issue') as HTMLElement
+
+    const desktopLogo = within(desktopTitle).getByTestId('tottori-church-logo')
+    const mobileLogo = within(mobileIssue).getByTestId('tottori-church-logo')
+
+    expect(desktopLogo.getAttribute('aria-hidden')).toBe('true')
+    expect(mobileLogo.getAttribute('aria-hidden')).toBe('true')
+
+    const printOnly = view.container.querySelector('.print-only')
+    expect(printOnly?.querySelector('[data-testid="tottori-church-logo"]')).toBeNull()
+
+    const previewPages = view.container.querySelectorAll('.a5-page')
+    previewPages.forEach((page) => {
+      expect(page.querySelector('[data-testid="tottori-church-logo"]')).toBeNull()
+    })
+  })
 })

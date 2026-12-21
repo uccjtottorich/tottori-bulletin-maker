@@ -8,7 +8,6 @@ import {
   CalendarPlus,
   Check,
   Download,
-  FileText,
   FolderOpen,
   FolderSync,
   Loader2,
@@ -32,6 +31,7 @@ import { Page4Editor } from './components/editor/Page4Editor'
 import type { PageDOMRefs } from './components/preview/A5PageFrame'
 import { PreviewPane } from './components/preview/PreviewPane'
 import { PrintSheets } from './components/preview/PrintSheets'
+import { TottoriChurchLogo } from './components/TottoriChurchLogo'
 import { createSamplePreset } from './data/samplePreset'
 import { useWorkspaceFolder } from './hooks/useWorkspaceFolder'
 import type {
@@ -915,8 +915,8 @@ export function App() {
           }
         }} className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--theme-border)] bg-[var(--theme-bg-surface)] px-4 py-2 shadow-2xs">
           <div className="header-info flex flex-wrap items-center gap-3">
-            <div className="desktop-title flex items-center gap-2">
-              <FileText className="h-5 w-5 text-[var(--theme-primary)]" />
+            <div className="desktop-title flex items-center gap-2.5">
+              <TottoriChurchLogo className="church-logo h-9 w-9 shrink-0" />
               <div>
                 <h1 className="text-sm font-bold tracking-tight text-[var(--theme-text-main)]">
                   主日礼拝週報エディタ
@@ -927,12 +927,15 @@ export function App() {
               </div>
             </div>
 
-            <div className="phone-only mobile-issue min-w-0 flex-col text-white">
-              <span className="flex w-full items-center gap-1 text-sm font-bold">
-                <span className="truncate">週報 No.{doc.issueNumber}</span>
-                {isOffline && <WifiOff aria-label="オフライン" className="h-4 w-4 shrink-0" />}
-              </span>
-              <span className="w-full truncate text-[11px]">{formatJapaneseDate(doc.date)}</span>
+            <div className="phone-only mobile-issue min-w-0 items-center gap-1.5 text-white">
+              <TottoriChurchLogo className="church-logo h-7 w-7 shrink-0" />
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="flex w-full items-center gap-1 text-sm font-bold">
+                  <span className="truncate">週報 No.{doc.issueNumber}</span>
+                  {isOffline && <WifiOff aria-label="オフライン" className="h-4 w-4 shrink-0" />}
+                </span>
+                <span className="w-full truncate text-[11px]">{formatJapaneseDate(doc.date)}</span>
+              </div>
             </div>
             {isOffline && (
               <span
