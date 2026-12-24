@@ -477,12 +477,13 @@ export function tokenizeOfferingEntries(raw: string): string[] {
   for (let idx = 0; idx < rawTokens.length; idx++) {
     const cur = rawTokens[idx]
     const next = rawTokens[idx + 1]
+    const nextBeforeParen = next ? next.replace(/[（(][\s\S]*$/, '') : ''
     if (
       next &&
       !containsParen(cur) &&
-      !containsParen(next) &&
       Array.from(cur).length <= 2 &&
-      (Array.from(next).length <= 2 || next.includes('・'))
+      nextBeforeParen.length > 0 &&
+      (Array.from(nextBeforeParen).length <= 2 || nextBeforeParen.includes('・'))
     ) {
       merged.push(`${cur}　${next}`)
       idx += 1

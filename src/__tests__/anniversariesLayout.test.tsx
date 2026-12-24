@@ -7,7 +7,6 @@ import {
   calcScaledOfferingInnerWidthEm,
   formatCategoryLabel,
   Page3Preview,
-  shouldUseBlockOfferingLayout,
   shouldUsePerDayAnniversaryLayout,
 } from '../components/preview/Page3Preview'
 import { PrintSheets } from '../components/preview/PrintSheets'
@@ -550,13 +549,13 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
       expect(heading?.textContent).toBe(expectedHeading)
     }
 
-    // 少人数・短文項目はインライン（ml-[0.5em] + gap-x-[1em]）、単一半角スペース入り個人名と家族表記は分割されない
+    // 全項目が2列ぶら下げインデント（items-start + ml-[0.5em] + flex-1 + gap-x-[1em]）、単一半角スペース入り個人名と家族表記は分割されない
     const birthCat = offSection.querySelector(
       '[data-offering-category="birth"]',
     ) as HTMLElement
     expect(birthCat.dataset.offeringLayout).toBe('inline')
     expect(birthCat.className).toContain('flex')
-    expect(birthCat.className).toContain('items-baseline')
+    expect(birthCat.className).toContain('items-start')
     const birthBody = birthCat.querySelector('div') as HTMLElement
     expect(birthBody.className).toContain('ml-[0.5em]')
     expect(birthBody.className).toContain('flex-1')
@@ -580,14 +579,17 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     const xmasCat = offSection.querySelector(
       '[data-offering-category="sp-xmas"]',
     ) as HTMLElement
-    expect(xmasCat.dataset.offeringLayout).toBe('block')
-    const xmasBody = xmasCat.querySelector('div') as HTMLElement
-    expect(xmasBody.className).toContain('pl-[0.75em]')
+    expect(xmasCat.dataset.offeringLayout).toBe('inline')
+    expect(xmasCat.className).toContain('items-start')
+    const xmasBody = xmasCat.querySelector(
+      '[data-offering-body="true"]',
+    ) as HTMLElement
+    expect(xmasBody.className).toContain('ml-[0.5em]')
+    expect(xmasBody.className).toContain('flex-1')
+    expect(xmasBody.className).toContain('flex-wrap')
+    expect(xmasBody.className).toContain('gap-x-[1em]')
+    expect(xmasBody.className).not.toContain('pl-[0.75em]')
     expect(xmasBody.className).not.toMatch(/max-w-\[|pr-/)
-    const xmasRows = xmasBody.querySelectorAll('.flex.w-full.min-w-0.flex-wrap')
-    expect(xmasRows).toHaveLength(1)
-    expect(xmasRows[0].className).toContain('gap-x-[1em]')
-    expect(xmasRows[0].className).not.toMatch(/max-w-\[|pr-/)
     expect(within(xmasCat).getByText('架空一郎').className).toContain(
       'whitespace-nowrap',
     )
@@ -665,173 +667,157 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     expect(amountOnlyHeader?.className).not.toContain('mb-[0.2em]')
   })
 
-  it('shouldUseBlockOfferingLayout が人数ではなく1行幅・累計の合計幅に応じてインラインとブロックを判定する', () => {
-    // 1〜4件かつ短文はインライン（No.1 指定献金を含む）
-    expect(shouldUseBlockOfferingLayout('（誕　生）', ['青木太郎'])).toBe(false)
-    expect(
-      shouldUseBlockOfferingLayout('（指　定）', [
-        '青木太郎（聖書購入）',
-        '遠藤次郎（維持費）',
-      ]),
-    ).toBe(false)
-    expect(
-      shouldUseBlockOfferingLayout('（感　謝）', [
-        '青木太郎',
-        '石井花子',
-        '上田一郎',
-        '遠藤次郎',
-      ]),
-    ).toBe(false)
-
-    // 5名以上でも1行幅(11pt基準 약27.7全角単位)に収まる短文はインライン
-    expect(
-      shouldUseBlockOfferingLayout('（誕　生）', ['一', '二', '三', '四', '五']),
-    ).toBe(false)
-
-    // 3名でも括弧付記などで1行幅を超える場合はブロック（全角約27文字超相当）
-    expect(
-      shouldUseBlockOfferingLayout('（誕　生）', [
-        '架空やよい（〇〇）',
-        '仮名花子',
-        '試作美知子（〇〇・〇〇）',
-      ]),
-    ).toBe(true)
-    expect(
-      shouldUseBlockOfferingLayout('（誕　生）', [
-        '架空やよい（〇〇） 仮名花子 試作美知子（〇〇・〇〇）',
-      ]),
-    ).toBe(true)
-
-    // No.38 クリスマス（5トークン + 累計）はブロック
-    expect(
-      shouldUseBlockOfferingLayout(
-        '（クリスマス）',
-        [
-          '架空一郎',
-          '架空二郎',
-          '架空三郎',
-          '清水　誠',
-          '中村　良子・健・優',
-        ],
-        '（累計：499,000円）',
-      ),
-    ).toBe(true)
-
-    // 長文はブロック
-    expect(
-      shouldUseBlockOfferingLayout('（感　謝）', [
-        '青木太郎（〇〇〇〇〇〇〇〇）',
-        '遠藤次郎（〇〇〇〇〇〇）',
-      ]),
-    ).toBe(true)
-
-    // 累計付きは合算幅で判定し、収まればインライン、超えればブロック
-    expect(
-      shouldUseBlockOfferingLayout(
-        '（クリスマス）',
-        ['青木太郎'],
-        '（累計：120,000円）',
-      ),
-    ).toBe(false)
-    expect(
-      shouldUseBlockOfferingLayout(
-        '（クリスマス）',
-        ['青木太郎', '石井花子', '上田一郎'],
-        '（累計：499,000円）',
-      ),
-    ).toBe(true)
-
-    // 累計のみはインライン
-    expect(
-      shouldUseBlockOfferingLayout('（イースター）', [], '（累計：50,000円）'),
-    ).toBe(false)
-  })
-
-  it('実DOM計測(clientWidth / scrollWidth)が有効な環境では人数ではなく1行収容可否のみでインライン/ブロックを切り替える', () => {
-    const origClientWidthDesc = Object.getOwnPropertyDescriptor(
-      HTMLElement.prototype,
-      'clientWidth',
-    )
-    const origScrollWidthDesc = Object.getOwnPropertyDescriptor(
-      HTMLElement.prototype,
-      'scrollWidth',
-    )
-
-    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
-      configurable: true,
-      get(this: HTMLElement) {
-        const cat = this.dataset?.offeringCategory
-        if (cat === 'birth') return 480
-        if (cat === 'baptism') return 200
-        return 0
-      },
-    })
-    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
-      configurable: true,
-      get(this: HTMLElement) {
-        if (this.tagName === 'H3') return 74
-        if (this.dataset?.offeringBody === 'true') {
-          const cat = this.closest('[data-offering-category]')?.getAttribute(
-            'data-offering-category',
-          )
-          if (cat === 'birth') return 350
-          if (cat === 'baptism') return 140
-        }
-        return 0
-      },
-    })
-
-    try {
-      const doc = createFactorySamplePreset()
-      doc.page3.offerings = {
-        worshipAmount: '',
-        monthlyAmount: '',
-        // フォールバック閾値(27.7全角単位)を超える5名でも、実測で1行(74 + 7.3 + 350 <= 480)に収まればインライン
-        birth: '青木太郎　石井花子　上田一郎　遠藤次郎　大野美咲',
-        // フォールバック閾値内の2名でも、実測で1行(74 + 7.3 + 140 > 200.5)を超えればブロック
-        baptism: '青木太郎　石井花子',
-        marriage: '',
-        memorial: '',
-        thanksgiving: '',
-        designated: '',
-        specialOfferings: [],
-      }
-
-      const { container } = render(<Page3Preview doc={doc} />)
-      const birthCat = container.querySelector(
-        '[data-offering-category="birth"]',
-      ) as HTMLElement
-      const baptismCat = container.querySelector(
-        '[data-offering-category="baptism"]',
-      ) as HTMLElement
-
-      expect(birthCat.dataset.offeringLayout).toBe('inline')
-      expect(baptismCat.dataset.offeringLayout).toBe('block')
-      expect(within(birthCat).getByText('青木太郎').textContent).toBe('青木太郎')
-    } finally {
-      cleanup()
-      if (origClientWidthDesc) {
-        Object.defineProperty(
-          HTMLElement.prototype,
-          'clientWidth',
-          origClientWidthDesc,
-        )
-      } else {
-        delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth
-      }
-      if (origScrollWidthDesc) {
-        Object.defineProperty(
-          HTMLElement.prototype,
-          'scrollWidth',
-          origScrollWidthDesc,
-        )
-      } else {
-        delete (HTMLElement.prototype as { scrollWidth?: number }).scrollWidth
-      }
+  it('全名簿型献金項目が2列ぶら下げインデント構造に統一され、氏名単位折り返し・括弧付き長文・自由幅ラベル・印刷/自動調整と両立する', () => {
+    const doc = createFactorySamplePreset()
+    doc.page3.offerings = {
+      worshipAmount: '20,000円',
+      monthlyAmount: '100,000円',
+      extraAmounts: [],
+      birth: '金　鍾圭（感謝）',
+      baptism:
+        '金　鍾圭　田賀由美子　仲程愛美　橋原一輝　長嶺ひかり　橋原栄見　林　澄子　松岡義人　松岡朋子　チャン チェオン ジェン　山本隆史(隆史・美慈・真悠・恕蔵・潤子)',
+      marriage: '',
+      memorial: '',
+      thanksgiving: '',
+      designated: '',
+      specialOfferings: [
+        {
+          id: 'sp-free-wide',
+          label: '特別感謝献金',
+          names: '青木太郎　石井花子　上田一郎　遠藤次郎　大野美咲',
+          cumulative: '150,000円',
+          labelStyle: { widthMode: 'free', scaleX: 100, letterSpacingEm: 0 },
+        },
+        {
+          id: 'sp-xmas',
+          label: 'クリスマス',
+          names:
+            '架空一郎　架空二郎　架空三郎　清水　誠　中村　良子・健・優　松岡義人　松岡朋子',
+          cumulative: '499,000円',
+        },
+      ],
     }
+
+    const framed = render(
+      <A5PageFrame
+        pageKey="page3"
+        density={DEFAULT_DENSITY_BY_PAGE.page3}
+        fontOption={getFontOption('ud-kyokasho')}
+      >
+        <Page3Preview doc={doc} />
+      </A5PageFrame>,
+    )
+    const offSection = framed.container.querySelector(
+      '[data-section-id="p3-offerings"]',
+    ) as HTMLElement
+    expect(offSection).not.toBeNull()
+    expect(offSection.innerHTML).not.toContain('text-[')
+    expect(offSection.style.fontSize).toContain('--block-font-offerings')
+    expect(offSection.style.lineHeight).toContain('--block-lh-offerings')
+
+    // 項目間縦間隔は --page-p-gap * 0.42 に統一
+    const listContainer = offSection.querySelector('.bulletin-p-gap') as HTMLElement
+    expect(listContainer.style.gap).toBe('calc(var(--page-p-gap, 2.5pt) * 0.42)')
+
+    // すべての名簿型項目が items-start 2列（左 shrink-0 whitespace-nowrap / 右 ml-[0.5em] flex-1 flex-wrap）
+    for (const key of ['birth', 'baptism', 'sp-free-wide', 'sp-xmas'] as const) {
+      const row = offSection.querySelector(
+        `[data-offering-category="${key}"]`,
+      ) as HTMLElement
+      expect(row.dataset.offeringLayout).toBe('inline')
+      expect(row.className).toContain('flex')
+      expect(row.className).toContain('items-start')
+      const heading = row.querySelector('h3') as HTMLElement
+      expect(heading.className).toContain('shrink-0')
+      expect(heading.className).toContain('whitespace-nowrap')
+      expect(heading.className).toContain('leading-[inherit]')
+      const body = row.querySelector('[data-offering-body="true"]') as HTMLElement
+      expect(body.className).toContain('ml-[0.5em]')
+      expect(body.className).toContain('flex-1')
+      expect(body.className).toContain('flex-wrap')
+      expect(body.className).toContain('gap-x-[1em]')
+      expect(body.className).not.toContain('pl-[0.75em]')
+    }
+
+    // 姓・名間の全角/半角スペース入り氏名が1トークンかつ whitespace-nowrap で保持される
+    const baptismRow = offSection.querySelector(
+      '[data-offering-category="baptism"]',
+    ) as HTMLElement
+    for (const exactName of [
+      '金　鍾圭',
+      '林　澄子',
+      'チャン チェオン ジェン',
+    ]) {
+      const span = within(baptismRow).getByText(
+        (_content, el) => el?.tagName === 'SPAN' && el.textContent === exactName,
+      )
+      expect(span.className).toContain('whitespace-nowrap')
+    }
+
+    // 括弧付記の姓・名マージ（金　鍾圭（感謝））も1トークンに結合され、長文括弧付き氏名は超過時のみ折り返し可能
+    const birthRow = offSection.querySelector(
+      '[data-offering-category="birth"]',
+    ) as HTMLElement
+    const kimWithNote = within(birthRow).getByText(
+      (_content, el) =>
+        el?.tagName === 'SPAN' && el.textContent === '金　鍾圭（感謝）',
+    )
+    expect(kimWithNote.className).toContain('min-w-0')
+    expect(kimWithNote.className).toContain('max-w-full')
+    expect(kimWithNote.className).toContain('break-words')
+
+    const yamamotoLong = within(baptismRow).getByText(
+      (_content, el) =>
+        el?.tagName === 'SPAN' &&
+        el.textContent === '山本隆史(隆史・美慈・真悠・恕蔵・潤子)',
+    )
+    expect(yamamotoLong.className).toContain('min-w-0')
+    expect(yamamotoLong.className).toContain('max-w-full')
+    expect(yamamotoLong.className).toContain('break-words')
+
+    // 自由幅（圧縮解除）ラベルの項目でも圧縮なし＋2列ぶら下げインデントが維持される
+    const freeRow = offSection.querySelector(
+      '[data-offering-category="sp-free-wide"]',
+    ) as HTMLElement
+    expect(
+      freeRow.querySelector('[data-offering-long-label-inner="true"]'),
+    ).toBeNull()
+    expect(freeRow.querySelector('h3')?.textContent).toBe('（特別感謝献金）')
+
+    // PrintSheets（3面・2面移動）でも同一2列構造で出力される
+    const printOn3 = render(<PrintSheets doc={doc} />)
+    const printPage3 = printOn3.container.querySelector(
+      '[data-page="page3"]',
+    ) as HTMLElement
+    for (const key of ['baptism', 'sp-free-wide', 'sp-xmas'] as const) {
+      const row = printPage3.querySelector(
+        `[data-offering-category="${key}"]`,
+      ) as HTMLElement
+      expect(row.dataset.offeringLayout).toBe('inline')
+      expect(row.className).toContain('items-start')
+      expect(
+        row.querySelector('[data-offering-body="true"]')?.className,
+      ).toContain('flex-1')
+    }
+
+    doc.page3.offeringsPage = 2
+    const printOn2 = render(<PrintSheets doc={doc} />)
+    const printPage2 = printOn2.container.querySelector(
+      '[data-page="page2"]',
+    ) as HTMLElement
+    expect(
+      printPage2
+        .querySelector('[data-offering-category="sp-free-wide"]')
+        ?.getAttribute('data-offering-layout'),
+    ).toBe('inline')
+    expect(
+      printPage2
+        .querySelector('[data-offering-category="sp-free-wide"] [data-offering-body="true"]')
+        ?.className,
+    ).toContain('ml-[0.5em]')
   })
 
-  it('サンプルデータ(No.1 / 2026年12月6日)で少人数項目がインライン化され、クリスマスは全幅ブロック・集会報告(10件)も揃って描画される', () => {
+  it('サンプルデータ(No.1 / 2026年12月6日)でクリスマスを含む全項目が2列ぶら下げインデントになり、集会報告(10件)も揃って描画される', () => {
     const doc = createFactorySamplePreset()
     const { container } = render(<Page3Preview doc={doc} />)
 
@@ -853,23 +839,21 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
       'memorial',
       'thanksgiving',
       'designated',
+      'sp-1',
     ] as const) {
       const row = offSection.querySelector(
         `[data-offering-category="${inlineKey}"]`,
       ) as HTMLElement | null
       expect(row).not.toBeNull()
       expect(row?.dataset.offeringLayout).toBe('inline')
-      const bodyDiv = row?.querySelector('div') as HTMLElement
+      expect(row?.className).toContain('items-start')
+      const bodyDiv = row?.querySelector(
+        '[data-offering-body="true"]',
+      ) as HTMLElement
       expect(bodyDiv.className).toContain('ml-[0.5em]')
+      expect(bodyDiv.className).toContain('flex-1')
+      expect(bodyDiv.className).not.toContain('pl-[0.75em]')
     }
-
-    const xmasRow = offSection.querySelector(
-      '[data-offering-category="sp-1"]',
-    ) as HTMLElement | null
-    expect(xmasRow).not.toBeNull()
-    expect(xmasRow?.dataset.offeringLayout).toBe('block')
-    const xmasBodyDiv = xmasRow?.querySelector('div') as HTMLElement
-    expect(xmasBodyDiv.className).toContain('pl-[0.75em]')
 
     const mrSection = container.querySelector(
       '[data-section-id="p3-meeting-reports"]',
@@ -893,7 +877,7 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
       printPage3
         .querySelector('[data-offering-category="sp-1"]')
         ?.getAttribute('data-offering-layout'),
-    ).toBe('block')
+    ).toBe('inline')
     expect(
       printPage3.querySelectorAll(
         '[data-section-id="p3-meeting-reports"] .grid.grid-cols-\\[7\\.6em_1fr_3\\.6em\\]',
@@ -1661,13 +1645,13 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
         )
       }
 
-      // 初期状態（68% / -0.02em）: ブロック型（クリスマス）・インライン型（イースター）の両方に適用
-      assertLabelStyles(previewRoot, 'sp-1', 'block', 'クリスマス', 68, -0.02)
+      // 初期状態（68% / -0.02em）: クリスマス・イースターの両方に2列インラインで適用
+      assertLabelStyles(previewRoot, 'sp-1', 'inline', 'クリスマス', 68, -0.02)
       assertLabelStyles(previewRoot, 'sp-easter', 'inline', 'イースター', 68, -0.02)
       const printPage3Initial = printRoot.querySelector(
         '[data-page="page3"]',
       ) as HTMLElement
-      assertLabelStyles(printPage3Initial, 'sp-1', 'block', 'クリスマス', 68, -0.02)
+      assertLabelStyles(printPage3Initial, 'sp-1', 'inline', 'クリスマス', 68, -0.02)
 
       // 献金報告の微調整パネルを開き、横幅 82%・字間 -0.03em へ変更
       fireEvent.click(within(editorRoot).getByRole('button', { name: '献金報告' }))
@@ -1687,9 +1671,9 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
       fireEvent.change(lsSlider, { target: { value: '-0.03' } })
 
       // 再マウントなしでプレビュー・印刷用Page3の両方に即時反映される
-      assertLabelStyles(previewRoot, 'sp-1', 'block', 'クリスマス', 82, -0.03)
+      assertLabelStyles(previewRoot, 'sp-1', 'inline', 'クリスマス', 82, -0.03)
       assertLabelStyles(previewRoot, 'sp-easter', 'inline', 'イースター', 82, -0.03)
-      assertLabelStyles(printPage3Initial, 'sp-1', 'block', 'クリスマス', 82, -0.03)
+      assertLabelStyles(printPage3Initial, 'sp-1', 'inline', 'クリスマス', 82, -0.03)
       assertLabelStyles(
         printPage3Initial,
         'sp-easter',
@@ -1709,7 +1693,7 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
       const printPage2 = printRoot.querySelector(
         '[data-page="page2"]',
       ) as HTMLElement
-      assertLabelStyles(printPage2, 'sp-1', 'block', 'クリスマス', 82, -0.03)
+      assertLabelStyles(printPage2, 'sp-1', 'inline', 'クリスマス', 82, -0.03)
 
       // デフォルト保存で localStorage・新規作成ドキュメントへ引き継がれる
       fireEvent.click(
