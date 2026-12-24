@@ -733,6 +733,7 @@ export function carryOverToNextWeek(
       offerings: {
         worshipAmount: '',
         monthlyAmount: '',
+        extraAmounts: [],
         birth: '',
         baptism: '',
         marriage: '',
@@ -746,6 +747,7 @@ export function carryOverToNextWeek(
             label: s.label,
             names: '',
             cumulative: '',
+            ...(s.labelStyle ? { labelStyle: { ...s.labelStyle } } : {}),
           })),
       },
       meetingReports: generatedReports,

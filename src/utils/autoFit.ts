@@ -4,6 +4,8 @@ import type {
   CustomDefaultsStore,
   CustomLayoutDefault,
   LongLabelStyle,
+  OfferingLabelStyle,
+  OfferingLabelWidthMode,
   PageDensitySettings,
   PageKey,
   PageMeasurement,
@@ -98,8 +100,17 @@ export function isLongLabelStyleModified(
 export const DEFAULT_OFFERING_LONG_LABEL_SCALE_X = 68
 export const DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM = -0.02
 
+export const DEFAULT_OFFERING_4CHAR_LABEL_SCALE_X = 84
+export const DEFAULT_OFFERING_4CHAR_LABEL_LETTER_SPACING_EM = -0.01
+export const DEFAULT_OFFERING_4CHAR_LABEL_FONT_SIZE_EM = 0.9
+
 export const OFFERING_LONG_LABEL_BOUNDS = {
   scaleX: { min: 45, max: 100, step: 1 },
+  letterSpacingEm: { min: -0.15, max: 0.05, step: 0.01 },
+} as const
+
+export const OFFERING_ITEM_LABEL_BOUNDS = {
+  scaleX: { min: 50, max: 100, step: 1 },
   letterSpacingEm: { min: -0.15, max: 0.05, step: 0.01 },
 } as const
 
@@ -252,16 +263,174 @@ export function splitOfferingLabel(
 }
 
 /**
- * 献金報告の種別ラベルが「長め（括弧内3文字以上、または括弧なし4文字以上）」かを判定する。
- * 標準2文字（（誕　生）、（受　洗）、（感　謝）、（指　定）、（特別）等）は false を返す。
+ * 献金報告の種別ラベル内の実質文字数（空白・外側括弧を除く）を返す。
+ */
+export function getOfferingLabelCharCount(label: string): number {
+  const clean = label.replace(/[\s\u3000]+/g, '')
+  const parenMatch = clean.match(/^[（(]([\s\S]*)[）)]$/)
+  const inner = parenMatch ? parenMatch[1] : clean
+  return Array.from(inner).length
+}
+
+/**
+ * 献金報告の種別ラベルが「長め（実質4文字以上）」かを判定する。
+ * 2〜3文字（（誕　生）、（受　洗）、（特別）、（感謝祭）等）は false を返す。
  */
 export function isLongOfferingLabel(fullLabel: string): boolean {
-  const clean = fullLabel.replace(/[\s\u3000]+/g, '')
-  const parenMatch = clean.match(/^[（(]([\s\S]*)[）)]$/)
-  if (parenMatch) {
-    return Array.from(parenMatch[1]).length >= 3
+  return getOfferingLabelCharCount(fullLabel) >= 4
+}
+
+export interface ResolvedOfferingLabelStyle {
+  widthMode: OfferingLabelWidthMode
+  scaleX: number
+  letterSpacingEm: number
+  fontSizeEm: number
+  charCount: number
+}
+
+export function getDefaultOfferingLabelStyle(
+  label: string,
+  sectionLongStyle?: LongLabelStyle,
+): ResolvedOfferingLabelStyle {
+  const charCount = getOfferingLabelCharCount(label)
+  if (charCount <= 3) {
+    return {
+      widthMode: 'fixed',
+      scaleX: 100,
+      letterSpacingEm: 0,
+      fontSizeEm: 1,
+      charCount,
+    }
   }
-  return Array.from(clean).length >= 4
+  if (charCount === 4) {
+    return {
+      widthMode: 'fixed',
+      scaleX: DEFAULT_OFFERING_4CHAR_LABEL_SCALE_X,
+      letterSpacingEm: DEFAULT_OFFERING_4CHAR_LABEL_LETTER_SPACING_EM,
+      fontSizeEm: DEFAULT_OFFERING_4CHAR_LABEL_FONT_SIZE_EM,
+      charCount,
+    }
+  }
+  return {
+    widthMode: 'fixed',
+    scaleX: sectionLongStyle?.scaleX ?? DEFAULT_OFFERING_LONG_LABEL_SCALE_X,
+    letterSpacingEm:
+      sectionLongStyle?.letterSpacingEm ??
+      DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM,
+    fontSizeEm: 1,
+    charCount,
+  }
+}
+
+export function normalizeOfferingLabelStyle(
+  raw: unknown,
+): OfferingLabelStyle | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return undefined
+  }
+  const rec = raw as {
+    widthMode?: unknown
+    scaleX?: unknown
+    letterSpacingEm?: unknown
+  }
+  const hasValidMode = rec.widthMode === 'free' || rec.widthMode === 'fixed'
+  const hasScaleX = typeof rec.scaleX === 'number' && Number.isFinite(rec.scaleX)
+  const hasLetterSpacing =
+    typeof rec.letterSpacingEm === 'number' &&
+    Number.isFinite(rec.letterSpacingEm)
+  if (!hasValidMode && !hasScaleX && !hasLetterSpacing) {
+    return undefined
+  }
+  const widthMode: OfferingLabelWidthMode =
+    rec.widthMode === 'free' ? 'free' : 'fixed'
+  const fallbackScaleX =
+    widthMode === 'free' ? 100 : DEFAULT_OFFERING_LONG_LABEL_SCALE_X
+  const fallbackLetterSpacing =
+    widthMode === 'free' ? 0 : DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM
+
+  const scaleX = roundTo(
+    clamp(
+      hasScaleX ? (rec.scaleX as number) : fallbackScaleX,
+      OFFERING_ITEM_LABEL_BOUNDS.scaleX.min,
+      OFFERING_ITEM_LABEL_BOUNDS.scaleX.max,
+    ),
+    0,
+  )
+  const letterSpacingEm = roundTo(
+    clamp(
+      hasLetterSpacing
+        ? (rec.letterSpacingEm as number)
+        : fallbackLetterSpacing,
+      OFFERING_ITEM_LABEL_BOUNDS.letterSpacingEm.min,
+      OFFERING_ITEM_LABEL_BOUNDS.letterSpacingEm.max,
+    ),
+    2,
+  )
+  return { widthMode, scaleX, letterSpacingEm }
+}
+
+export function resolveOfferingLabelStyle(
+  label: string,
+  override?: OfferingLabelStyle,
+  sectionLongStyle?: LongLabelStyle,
+): ResolvedOfferingLabelStyle {
+  const def = getDefaultOfferingLabelStyle(label, sectionLongStyle)
+  if (!override) return def
+  if (override.widthMode === 'free') {
+    return {
+      widthMode: 'free',
+      scaleX: 100,
+      letterSpacingEm: roundTo(
+        clamp(
+          Number.isFinite(override.letterSpacingEm)
+            ? override.letterSpacingEm
+            : 0,
+          OFFERING_ITEM_LABEL_BOUNDS.letterSpacingEm.min,
+          OFFERING_ITEM_LABEL_BOUNDS.letterSpacingEm.max,
+        ),
+        2,
+      ),
+      fontSizeEm: 1,
+      charCount: def.charCount,
+    }
+  }
+  return {
+    widthMode: 'fixed',
+    scaleX: roundTo(
+      clamp(
+        Number.isFinite(override.scaleX) ? override.scaleX : def.scaleX,
+        OFFERING_ITEM_LABEL_BOUNDS.scaleX.min,
+        OFFERING_ITEM_LABEL_BOUNDS.scaleX.max,
+      ),
+      0,
+    ),
+    letterSpacingEm: roundTo(
+      clamp(
+        Number.isFinite(override.letterSpacingEm)
+          ? override.letterSpacingEm
+          : def.letterSpacingEm,
+        OFFERING_ITEM_LABEL_BOUNDS.letterSpacingEm.min,
+        OFFERING_ITEM_LABEL_BOUNDS.letterSpacingEm.max,
+      ),
+      2,
+    ),
+    fontSizeEm: def.fontSizeEm,
+    charCount: def.charCount,
+  }
+}
+
+export function isOfferingLabelStyleModified(
+  label: string,
+  override?: OfferingLabelStyle,
+  sectionLongStyle?: LongLabelStyle,
+): boolean {
+  if (!override) return false
+  const def = getDefaultOfferingLabelStyle(label, sectionLongStyle)
+  return (
+    override.widthMode !== def.widthMode ||
+    override.scaleX !== def.scaleX ||
+    Math.abs(override.letterSpacingEm - def.letterSpacingEm) > 1e-6
+  )
 }
 
 export interface PageBlockSpec {

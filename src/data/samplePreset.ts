@@ -374,6 +374,7 @@ export function createFactorySamplePreset(): BulletinDocument {
       offerings: {
         worshipAmount: '20,000円',
         monthlyAmount: '100,000円',
+        extraAmounts: [],
         birth: '青木太郎',
         baptism: '石井花子',
         marriage: '',

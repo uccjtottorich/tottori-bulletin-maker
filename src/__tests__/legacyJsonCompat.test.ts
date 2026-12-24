@@ -106,6 +106,7 @@ describe('旧バージョンJSONデータの互換性・復元', () => {
 
     // 旧フラット特別献金 -> specialOfferings 配列
     expect(migrated.page3.offerings.worshipAmount).toBe('12,345円')
+    expect(migrated.page3.offerings.extraAmounts).toEqual([])
     expect(migrated.page3.offerings.specialOfferings).toEqual([
       {
         id: 'sp-legacy-0',
@@ -114,6 +115,88 @@ describe('旧バージョンJSONデータの互換性・復元', () => {
         cumulative: '50,000円',
       },
     ])
+  })
+
+  it('金額専用追加項目(extraAmounts)と個別ラベル調整(labelStyle)が保存・読込・範囲外クランプ・旧JSON互換で正しく扱われる', () => {
+    const withNewFields = mergeWithPreset({
+      page3: {
+        offerings: {
+          extraAmounts: [
+            {
+              id: 'amt-candle',
+              label: 'キャンドルサービス席上献金',
+              amount: '12,345円',
+            },
+          ],
+          specialOfferings: [
+            {
+              id: 'sp-free',
+              label: '特別感謝',
+              names: '架空 太郎',
+              cumulative: '',
+              labelStyle: {
+                widthMode: 'free',
+                scaleX: 100,
+                letterSpacingEm: 0,
+              },
+            },
+            {
+              id: 'sp-clamped',
+              label: '総員献金',
+              names: '架空 花子',
+              cumulative: '',
+              labelStyle: {
+                widthMode: 'fixed',
+                scaleX: 20,
+                letterSpacingEm: 0.5,
+              },
+            },
+          ],
+        },
+      },
+    })
+
+    const reparsed = parseBulletinJson(JSON.stringify(withNewFields))
+    expect(reparsed.page3.offerings.extraAmounts).toEqual([
+      {
+        id: 'amt-candle',
+        label: 'キャンドルサービス席上献金',
+        amount: '12,345円',
+      },
+    ])
+    expect(reparsed.page3.offerings.specialOfferings[0]?.labelStyle).toEqual({
+      widthMode: 'free',
+      scaleX: 100,
+      letterSpacingEm: 0,
+    })
+    expect(reparsed.page3.offerings.specialOfferings[1]?.labelStyle).toEqual({
+      widthMode: 'fixed',
+      scaleX: 50,
+      letterSpacingEm: 0.05,
+    })
+
+    // 新規フィールドがない旧JSONもエラーなく復元される
+    const withoutNewFields = parseBulletinJson(
+      JSON.stringify({
+        issueNumber: 55,
+        page3: {
+          offerings: {
+            worshipAmount: '10,000円',
+            specialOfferings: [
+              { id: 'sp-old', label: '特別感謝', names: '架空 一郎', cumulative: '' },
+            ],
+          },
+        },
+      }),
+    )
+    expect(withoutNewFields.page3.offerings.extraAmounts).toEqual([])
+    expect(
+      withoutNewFields.page3.offerings.specialOfferings[0]?.labelStyle,
+    ).toBeUndefined()
+    expect(
+      'labelStyle' in
+        (withoutNewFields.page3.offerings.specialOfferings[0] ?? {}),
+    ).toBe(false)
   })
 
   it('移行バックアップラッパー形式の JSON を parseBulletinJson で透過的に読み込める', () => {

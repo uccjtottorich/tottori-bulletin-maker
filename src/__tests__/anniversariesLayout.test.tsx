@@ -1017,13 +1017,14 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     expect(rows[0].children[0].textContent).toBe('・12月17日(木)')
   })
 
-  it('献金報告の長めラベル調整（横幅・字間）が3文字以上の全ラベルに即時・印刷出力まで適用され、2文字項目は維持される', () => {
+  it('献金報告の文字数別デフォルト（2〜3文字非圧縮・4文字専用・5文字以上共通）がプレビュー・印刷出力まで正しく適用される', () => {
     const doc = createFactorySamplePreset()
     doc.page3.offeringLongLabelScaleX = 68
     doc.page3.offeringLongLabelLetterSpacingEm = -0.02
     doc.page3.offerings = {
       worshipAmount: '20,000円',
       monthlyAmount: '100,000円',
+      extraAmounts: [],
       birth: '青木太郎',
       baptism: '石井花子',
       marriage: '',
@@ -1032,6 +1033,25 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
       designated: '大野美咲',
       specialOfferings: [
         { id: 'sp-short', label: '特別', names: '木村健太', cumulative: '' },
+        { id: 'sp-thanks', label: '感謝祭', names: '森一郎', cumulative: '' },
+        {
+          id: 'sp-social',
+          label: '社会事業',
+          names: '中村良子',
+          cumulative: '',
+        },
+        {
+          id: 'sp-tokubetsu',
+          label: '特別感謝',
+          names: '高橋次郎',
+          cumulative: '',
+        },
+        {
+          id: 'sp-souin',
+          label: '総員献金',
+          names: '佐藤花子',
+          cumulative: '',
+        },
         {
           id: 'sp-xmas',
           label: 'クリスマス',
@@ -1044,18 +1064,6 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
           names: '清水誠',
           cumulative: '',
         },
-        {
-          id: 'sp-social',
-          label: '社会事業',
-          names: '中村良子',
-          cumulative: '',
-        },
-        {
-          id: 'sp-thanks',
-          label: '感謝祭',
-          names: '森一郎',
-          cumulative: '',
-        },
       ],
     }
 
@@ -1064,7 +1072,7 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
       '[data-section-id="p3-offerings"]',
     ) as HTMLElement
 
-    // 2文字カテゴリ（礼拝・月定・誕生・受洗・就眠・感謝・指定・特別）には長めラベル用縮小を適用しない
+    // 2〜3文字カテゴリ（礼拝・月定・誕生・受洗・就眠・感謝・指定・特別・感謝祭）には圧縮を適用しない
     const headerAmounts = offSection.querySelector(
       '[data-offering-header-amounts="true"]',
     ) as HTMLElement
@@ -1072,28 +1080,28 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
       headerAmounts.querySelector('[data-offering-long-label-inner="true"]'),
     ).toBeNull()
 
-    for (const twoCharKey of [
+    for (const shortKey of [
       'birth',
       'baptism',
       'memorial',
       'thanksgiving',
       'designated',
       'sp-short',
+      'sp-thanks',
     ] as const) {
       const row = offSection.querySelector(
-        `[data-offering-category="${twoCharKey}"]`,
+        `[data-offering-category="${shortKey}"]`,
       ) as HTMLElement
       expect(
         row.querySelector('[data-offering-long-label-inner="true"]'),
       ).toBeNull()
     }
 
-    // 3文字以上の全カテゴリ（クリスマス・イースター・社会事業・感謝祭）へ scaleX / letterSpacing が適用される
+    // 4文字カテゴリ（社会事業・特別感謝・総員献金）は専用デフォルト（0.9em / scaleX(0.84) / -0.01em）
     for (const [key, expectedHeading] of [
-      ['sp-xmas', '（クリスマス）'],
-      ['sp-easter', '（イースター）'],
       ['sp-social', '（社会事業）'],
-      ['sp-thanks', '（感謝祭）'],
+      ['sp-tokubetsu', '（特別感謝）'],
+      ['sp-souin', '（総員献金）'],
     ] as const) {
       const row = offSection.querySelector(
         `[data-offering-category="${key}"]`,
@@ -1104,22 +1112,51 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
         '[data-offering-long-label-inner="true"]',
       ) as HTMLElement | null
       expect(inner).not.toBeNull()
+      expect(inner?.style.fontSize).toBe('0.9em')
+      expect(inner?.style.transform).toBe('scaleX(0.84)')
+      expect(inner?.style.transformOrigin).toBe('left center')
+      expect(inner?.style.letterSpacing).toBe('-0.01em')
+    }
+
+    // 5文字以上カテゴリ（クリスマス・イースター）はセクション共通設定（68% / -0.02em）
+    for (const [key, expectedHeading] of [
+      ['sp-xmas', '（クリスマス）'],
+      ['sp-easter', '（イースター）'],
+    ] as const) {
+      const row = offSection.querySelector(
+        `[data-offering-category="${key}"]`,
+      ) as HTMLElement
+      const h3 = row.querySelector('h3') as HTMLElement
+      expect(h3.textContent).toBe(expectedHeading)
+      const inner = row.querySelector(
+        '[data-offering-long-label-inner="true"]',
+      ) as HTMLElement | null
+      expect(inner).not.toBeNull()
+      expect(inner?.style.fontSize).toBe('')
       expect(inner?.style.transform).toBe('scaleX(0.68)')
       expect(inner?.style.transformOrigin).toBe('left center')
       expect(inner?.style.letterSpacing).toBe('-0.02em')
     }
 
-    // 数値変更時の即時反映 & PrintSheets（3面・2面移動）での同一出力確認
+    // セクション共通スライダー変更時は5文字以上にのみ即時反映され、4文字は専用既定値を維持する
     doc.page3.offeringLongLabelScaleX = 82
     doc.page3.offeringLongLabelLetterSpacingEm = -0.05
 
     const updatedView = render(<Page3Preview doc={doc} />)
-    for (const key of ['sp-xmas', 'sp-easter', 'sp-social', 'sp-thanks']) {
+    for (const key of ['sp-xmas', 'sp-easter']) {
       const inner = updatedView.container.querySelector(
         `[data-offering-category="${key}"] [data-offering-long-label-inner="true"]`,
       ) as HTMLElement
       expect(inner.style.transform).toBe('scaleX(0.82)')
       expect(inner.style.letterSpacing).toBe('-0.05em')
+    }
+    for (const key of ['sp-social', 'sp-tokubetsu', 'sp-souin']) {
+      const inner = updatedView.container.querySelector(
+        `[data-offering-category="${key}"] [data-offering-long-label-inner="true"]`,
+      ) as HTMLElement
+      expect(inner.style.fontSize).toBe('0.9em')
+      expect(inner.style.transform).toBe('scaleX(0.84)')
+      expect(inner.style.letterSpacing).toBe('-0.01em')
     }
 
     const printOn3 = render(<PrintSheets doc={doc} />)
@@ -1130,6 +1167,11 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
       expect(inner.style.transform).toBe('scaleX(0.82)')
       expect(inner.style.letterSpacing).toBe('-0.05em')
     }
+    const printFour = printOn3.container.querySelector(
+      '[data-page="page3"] [data-offering-category="sp-tokubetsu"] [data-offering-long-label-inner="true"]',
+    ) as HTMLElement
+    expect(printFour.style.fontSize).toBe('0.9em')
+    expect(printFour.style.transform).toBe('scaleX(0.84)')
 
     doc.page3.offeringsPage = 2
     const printOn2 = render(<PrintSheets doc={doc} />)
@@ -1138,6 +1180,302 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     ) as HTMLElement
     expect(printPage2Easter.style.transform).toBe('scaleX(0.82)')
     expect(printPage2Easter.style.letterSpacing).toBe('-0.05em')
+  })
+
+  it('金額専用の追加献金項目を礼拝・月定の下に自由幅で追加・整形・並替・削除でき、未追加時は余白が増えない', () => {
+    function ExtraAmountsHarness() {
+      const [doc, setDoc] = useState(() => createFactorySamplePreset())
+      return (
+        <div>
+          <div data-testid="editor-root">
+            <Page3Editor
+              doc={doc}
+              onUpdateDoc={setDoc}
+              onChangeDensity={(next) =>
+                setDoc((prev) => ({
+                  ...prev,
+                  density: { ...prev.density, page3: next },
+                }))
+              }
+              onJumpToPage2Notices={() => {}}
+            />
+          </div>
+          <div data-testid="preview-root">
+            <A5PageFrame
+              pageKey="page3"
+              density={doc.density.page3}
+              fontOption={getFontOption('ud-kyokasho')}
+            >
+              <Page3Preview doc={doc} />
+            </A5PageFrame>
+          </div>
+          <div data-testid="print-root">
+            <PrintSheets doc={doc} />
+          </div>
+        </div>
+      )
+    }
+
+    const { getByTestId } = render(<ExtraAmountsHarness />)
+    const editorRoot = getByTestId('editor-root')
+    const previewRoot = getByTestId('preview-root')
+    const printRoot = getByTestId('print-root')
+
+    // 未追加時: extraAmounts コンテナは非表示、礼拝・月定行に mb-[0.2em] あり
+    expect(
+      previewRoot.querySelector('[data-offering-extra-amounts="true"]'),
+    ).toBeNull()
+    expect(
+      previewRoot.querySelector('[data-offering-header-amounts="true"]')
+        ?.className,
+    ).toContain('mb-[0.2em]')
+
+    fireEvent.click(within(editorRoot).getByRole('button', { name: '献金報告' }))
+    fireEvent.click(
+      within(editorRoot).getByRole('button', { name: '金額項目を追加' }),
+    )
+
+    const labelInputs = within(editorRoot).getAllByLabelText(
+      '金額項目名',
+    ) as HTMLInputElement[]
+    const amountInputs = within(editorRoot).getAllByLabelText(
+      '金額',
+    ) as HTMLInputElement[]
+    fireEvent.change(labelInputs[0], {
+      target: { value: 'キャンドルサービス席上献金' },
+    })
+    fireEvent.change(amountInputs[0], { target: { value: '12345' } })
+    fireEvent.blur(amountInputs[0])
+    expect(amountInputs[0].value).toBe('12,345円')
+
+    // プレビュー配置順: headerAmounts → extraAmounts → birth
+    const offSection = previewRoot.querySelector(
+      '[data-section-id="p3-offerings"]',
+    ) as HTMLElement
+    expect(offSection.innerHTML).not.toContain('text-[')
+    const headerEl = offSection.querySelector(
+      '[data-offering-header-amounts="true"]',
+    ) as HTMLElement
+    const extraEl = offSection.querySelector(
+      '[data-offering-extra-amounts="true"]',
+    ) as HTMLElement
+    const birthEl = offSection.querySelector(
+      '[data-offering-category="birth"]',
+    ) as HTMLElement
+    expect(extraEl).not.toBeNull()
+    expect(headerEl.className).not.toContain('mb-[0.2em]')
+    expect(extraEl.className).toContain('mb-[0.2em]')
+    expect(headerEl.nextElementSibling).toBe(extraEl)
+    expect(extraEl.nextElementSibling).toBe(birthEl)
+
+    // 自由幅（scaleX・圧縮用ラッパーなし）で表示される
+    expect(extraEl.textContent).toContain('（キャンドルサービス席上献金）')
+    expect(extraEl.textContent).toContain('12,345円')
+    expect(
+      extraEl.querySelector('[data-offering-long-label-inner="true"]'),
+    ).toBeNull()
+    expect(extraEl.innerHTML).not.toContain('scaleX')
+
+    // PrintSheets（3面）にも同一表示
+    const printExtra = printRoot.querySelector(
+      '[data-page="page3"] [data-offering-extra-amounts="true"]',
+    ) as HTMLElement
+    expect(printExtra.textContent).toContain('（キャンドルサービス席上献金）')
+    expect(printExtra.textContent).toContain('12,345円')
+
+    // 2件目を追加して上へ移動（並替確認）
+    fireEvent.click(
+      within(editorRoot).getByRole('button', { name: '金額項目を追加' }),
+    )
+    const labelInputs2 = within(editorRoot).getAllByLabelText(
+      '金額項目名',
+    ) as HTMLInputElement[]
+    const amountInputs2 = within(editorRoot).getAllByLabelText(
+      '金額',
+    ) as HTMLInputElement[]
+    fireEvent.change(labelInputs2[1], { target: { value: '年末特別献金' } })
+    fireEvent.change(amountInputs2[1], { target: { value: '5000' } })
+    fireEvent.blur(amountInputs2[1])
+
+    const rows = editorRoot.querySelectorAll('.offering-amount-row')
+    expect(rows).toHaveLength(2)
+    fireEvent.click(
+      within(rows[1] as HTMLElement).getByRole('button', { name: '上へ移動' }),
+    )
+    const extraRowsAfterMove = extraEl.querySelectorAll(
+      '[data-offering-extra-amount]',
+    )
+    expect(extraRowsAfterMove[0].textContent).toContain('年末特別献金')
+    expect(extraRowsAfterMove[0].textContent).toContain('5,000円')
+    expect(extraRowsAfterMove[1].textContent).toContain(
+      'キャンドルサービス席上献金',
+    )
+
+    // 2件すべて削除するとコンテナが消えて余白が戻る
+    const rowsBeforeDelete = editorRoot.querySelectorAll('.offering-amount-row')
+    fireEvent.click(
+      within(rowsBeforeDelete[0] as HTMLElement).getByRole('button', {
+        name: '行を削除',
+      }),
+    )
+    const lastRow = editorRoot.querySelector('.offering-amount-row') as HTMLElement
+    fireEvent.click(
+      within(lastRow).getByRole('button', { name: '行を削除' }),
+    )
+    expect(
+      previewRoot.querySelector('[data-offering-extra-amounts="true"]'),
+    ).toBeNull()
+    expect(
+      previewRoot.querySelector('[data-offering-header-amounts="true"]')
+        ?.className,
+    ).toContain('mb-[0.2em]')
+  })
+
+  it('特別献金ごとの個別「微調整」パネル（固定幅/自由幅・長体・字間・リセット・変更点インジケータ）が即時・印刷出力へ反映される', () => {
+    function PerItemTuningHarness() {
+      const [doc, setDoc] = useState(() => {
+        const base = createFactorySamplePreset()
+        return {
+          ...base,
+          page3: {
+            ...base.page3,
+            offerings: {
+              ...base.page3.offerings,
+              specialOfferings: [
+                {
+                  id: 'sp-4char',
+                  label: '特別感謝',
+                  names: '青木太郎',
+                  cumulative: '',
+                },
+                {
+                  id: 'sp-xmas',
+                  label: 'クリスマス',
+                  names: '石井花子',
+                  cumulative: '',
+                },
+              ],
+            },
+          },
+        }
+      })
+      return (
+        <div>
+          <div data-testid="editor-root">
+            <Page3Editor
+              doc={doc}
+              onUpdateDoc={setDoc}
+              onChangeDensity={(next) =>
+                setDoc((prev) => ({
+                  ...prev,
+                  density: { ...prev.density, page3: next },
+                }))
+              }
+              onJumpToPage2Notices={() => {}}
+            />
+          </div>
+          <div data-testid="preview-root">
+            <Page3Preview doc={doc} />
+          </div>
+          <div data-testid="print-root">
+            <PrintSheets doc={doc} />
+          </div>
+        </div>
+      )
+    }
+
+    const { getByTestId } = render(<PerItemTuningHarness />)
+    const editorRoot = getByTestId('editor-root')
+    const previewRoot = getByTestId('preview-root')
+    const printRoot = getByTestId('print-root')
+
+    fireEvent.click(within(editorRoot).getByRole('button', { name: '献金報告' }))
+
+    const toggleBtn = within(editorRoot).getByTitle(
+      '特別感謝のラベル表示を微調整',
+    )
+    // 初期状態では閉じており、変更点インジケータは無い
+    expect(toggleBtn.getAttribute('aria-expanded')).toBe('false')
+    expect(toggleBtn.querySelector('[title="標準値から微調整中"]')).toBeNull()
+
+    // パネルを開く
+    fireEvent.click(toggleBtn)
+    expect(toggleBtn.getAttribute('aria-expanded')).toBe('true')
+
+    const panel = within(editorRoot)
+      .getByText('4文字・既定 84%')
+      .closest('div.rounded-md') as HTMLElement
+    expect(panel).not.toBeNull()
+
+    const widthModeGroup = within(panel).getByRole('group', {
+      name: '幅モード',
+    })
+    const scaleSlider = within(panel).getByLabelText(
+      /^長体（横幅）/,
+    ) as HTMLInputElement
+    const lsSlider = within(panel).getByLabelText(/^字間/) as HTMLInputElement
+    expect(scaleSlider.min).toBe('50')
+    expect(scaleSlider.max).toBe('100')
+
+    // 自由幅（圧縮解除）へ切替 -> プレビュー・印刷ともに圧縮なし、長体スライダー無効、変更インジケータ表示
+    fireEvent.click(
+      within(widthModeGroup).getByRole('button', { name: '自由幅（圧縮解除）' }),
+    )
+    expect(scaleSlider.disabled).toBe(true)
+    expect(toggleBtn.querySelector('[title="標準値から微調整中"]')).not.toBeNull()
+    expect(
+      previewRoot.querySelector(
+        '[data-offering-category="sp-4char"] [data-offering-long-label-inner="true"]',
+      ),
+    ).toBeNull()
+    expect(
+      printRoot.querySelector(
+        '[data-page="page3"] [data-offering-category="sp-4char"] [data-offering-long-label-inner="true"]',
+      ),
+    ).toBeNull()
+
+    // 固定幅へ戻す -> 4文字既定へ復帰しインジケータが消える
+    fireEvent.click(
+      within(widthModeGroup).getByRole('button', { name: '固定幅（括弧合わせ）' }),
+    )
+    expect(scaleSlider.disabled).toBe(false)
+    expect(toggleBtn.querySelector('[title="標準値から微調整中"]')).toBeNull()
+    const restoredInner = previewRoot.querySelector(
+      '[data-offering-category="sp-4char"] [data-offering-long-label-inner="true"]',
+    ) as HTMLElement
+    expect(restoredInner.style.fontSize).toBe('0.9em')
+    expect(restoredInner.style.transform).toBe('scaleX(0.84)')
+    expect(restoredInner.style.letterSpacing).toBe('-0.01em')
+
+    // 長体・字間を個別変更 -> 即時プレビュー＆印刷へ反映
+    fireEvent.change(scaleSlider, { target: { value: '90' } })
+    fireEvent.change(lsSlider, { target: { value: '-0.03' } })
+    expect(toggleBtn.querySelector('[title="標準値から微調整中"]')).not.toBeNull()
+    const tunedPreviewInner = previewRoot.querySelector(
+      '[data-offering-category="sp-4char"] [data-offering-long-label-inner="true"]',
+    ) as HTMLElement
+    const tunedPrintInner = printRoot.querySelector(
+      '[data-page="page3"] [data-offering-category="sp-4char"] [data-offering-long-label-inner="true"]',
+    ) as HTMLElement
+    expect(tunedPreviewInner.style.transform).toBe('scaleX(0.9)')
+    expect(tunedPreviewInner.style.letterSpacing).toBe('-0.03em')
+    expect(tunedPrintInner.style.transform).toBe('scaleX(0.9)')
+    expect(tunedPrintInner.style.letterSpacing).toBe('-0.03em')
+
+    // 5文字側には影響しない
+    const xmasInner = previewRoot.querySelector(
+      '[data-offering-category="sp-xmas"] [data-offering-long-label-inner="true"]',
+    ) as HTMLElement
+    expect(xmasInner.style.transform).toBe('scaleX(0.68)')
+
+    // リセットで4文字既定値へ復帰しインジケータが消える
+    fireEvent.click(within(panel).getByRole('button', { name: 'リセット' }))
+    expect(toggleBtn.querySelector('[title="標準値から微調整中"]')).toBeNull()
+    const resetInner = previewRoot.querySelector(
+      '[data-offering-category="sp-4char"] [data-offering-long-label-inner="true"]',
+    ) as HTMLElement
+    expect(resetInner.style.transform).toBe('scaleX(0.84)')
+    expect(resetInner.style.letterSpacing).toBe('-0.01em')
   })
 
   it('Page3Editor の「献金報告の長めラベル調整」でデフォルト保存とリセットが正しく連動する', () => {

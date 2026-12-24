@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { cleanup, fireEvent, render } from '@testing-library/react'
+import { cleanup, fireEvent, render, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import { Page4Editor } from '../components/editor/Page4Editor'
@@ -27,6 +27,7 @@ import type { ScheduleMasterData } from '../utils/excelMasterData'
 import {
   parseBulletinJson,
   serializeBulletinJson,
+  SESSION_DRAFT_STORAGE_KEY,
 } from '../utils/storage'
 import {
   getJapaneseFiscalYearLabel,
@@ -699,5 +700,107 @@ describe('次週へ繰越および会計年度切替ロジック', () => {
       organist: '架空 新年奏楽',
       duties: '◇架空 受付甲　架空 受付乙　架空 受付丙　架空 受付丁',
     })
+  })
+
+  it('次週へ繰越で金額専用追加献金(extraAmounts)はクリアされ、特別献金の個別labelStyleは引き継がれ、Undoで両方復元できる', () => {
+    const base = createFactorySamplePreset()
+    const docWithOfferings: BulletinDocument = {
+      ...base,
+      page3: {
+        ...base.page3,
+        offerings: {
+          ...base.page3.offerings,
+          extraAmounts: [
+            {
+              id: 'amt-1',
+              label: 'キャンドルサービス席上献金',
+              amount: '12,345円',
+            },
+          ],
+          specialOfferings: [
+            {
+              id: 'sp-4char',
+              label: '特別感謝',
+              names: '架空 太郎',
+              cumulative: '50,000円',
+              labelStyle: {
+                widthMode: 'fixed',
+                scaleX: 88,
+                letterSpacingEm: -0.02,
+              },
+            },
+          ],
+        },
+      },
+    }
+
+    const carried = carryOverToNextWeek(docWithOfferings)
+    expect(carried.page3.offerings.extraAmounts).toEqual([])
+    expect(carried.page3.offerings.specialOfferings).toHaveLength(1)
+    expect(carried.page3.offerings.specialOfferings[0]).toMatchObject({
+      label: '特別感謝',
+      names: '',
+      cumulative: '',
+      labelStyle: {
+        widthMode: 'fixed',
+        scaleX: 88,
+        letterSpacingEm: -0.02,
+      },
+    })
+
+    // App 上での sessionStorage 自動保存・次週へ繰越・元に戻す（Undo）連携
+    const appView = render(React.createElement(App))
+    const pageNav = appView.getByRole('navigation', { name: '編集ページ切替' })
+    fireEvent.click(within(pageNav).getByRole('button', { name: /記念日・報告/ }))
+    fireEvent.click(appView.getByRole('button', { name: '献金報告' }))
+    fireEvent.click(appView.getByRole('button', { name: '金額項目を追加' }))
+    const amtLabel = appView.getByLabelText('金額項目名') as HTMLInputElement
+    const amtVal = appView.getByLabelText('金額') as HTMLInputElement
+    fireEvent.change(amtLabel, {
+      target: { value: 'キャンドルサービス席上献金' },
+    })
+    fireEvent.change(amtVal, { target: { value: '12345' } })
+    fireEvent.blur(amtVal)
+
+    fireEvent.click(
+      appView.getByTitle('クリスマスのラベル表示を微調整'),
+    )
+    const widthSlider = appView.getByLabelText(
+      /^長体（横幅）/,
+    ) as HTMLInputElement
+    fireEvent.change(widthSlider, { target: { value: '75' } })
+
+    // sessionStorage 自動保存にも新規フィールドが含まれていることを確認
+    const draftRaw = sessionStorage.getItem(SESSION_DRAFT_STORAGE_KEY)
+    if (draftRaw) {
+      const draftDoc = parseBulletinJson(draftRaw)
+      expect(draftDoc.page3.offerings.extraAmounts?.[0]).toMatchObject({
+        label: 'キャンドルサービス席上献金',
+        amount: '12,345円',
+      })
+      expect(draftDoc.page3.offerings.specialOfferings[0]?.labelStyle).toMatchObject({
+        widthMode: 'fixed',
+        scaleX: 75,
+      })
+    }
+
+    // 次週へ繰越 -> extraAmounts が空になる
+    fireEvent.click(appView.getByRole('button', { name: /次週へ繰越/ }))
+    fireEvent.click(appView.getByRole('button', { name: /次週へ繰越を実行/ }))
+    fireEvent.click(within(pageNav).getByRole('button', { name: /記念日・報告/ }))
+    fireEvent.click(appView.getByRole('button', { name: '献金報告' }))
+    expect(appView.queryByLabelText('金額項目名')).toBeNull()
+
+    // 元に戻す（Undo） -> extraAmounts と個別 labelStyle の両方が復元される
+    fireEvent.click(appView.getByRole('button', { name: /元に戻す/ }))
+    expect(
+      (appView.getByLabelText('金額項目名') as HTMLInputElement).value,
+    ).toBe('キャンドルサービス席上献金')
+    expect((appView.getByLabelText('金額') as HTMLInputElement).value).toBe(
+      '12,345円',
+    )
+    expect(
+      (appView.getByLabelText(/^長体（横幅）/) as HTMLInputElement).value,
+    ).toBe('75')
   })
 })

@@ -6,6 +6,7 @@ import {
   type CustomDefaultsStore,
   type LongLabelStyle,
   type NextWeekPreviewData,
+  type OfferingAmountItem,
   type OfferingData,
   type Page1Data,
   type PageKey,
@@ -25,6 +26,7 @@ import {
   getDefaultLongLabelStyle,
   LONG_LABEL_BOUNDS,
   normalizeBottomNoteOffsetY,
+  normalizeOfferingLabelStyle,
   ZERO_BLOCK_OFFSETS,
 } from './autoFit'
 import {
@@ -600,14 +602,32 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
         if (!rawOff || typeof rawOff !== 'object') {
           return {
             ...baseOff,
+            extraAmounts: [],
             specialOfferings: cloneBaseSpecials(),
           }
         }
+
+        const extraAmounts: OfferingAmountItem[] = Array.isArray(
+          rawOff.extraAmounts,
+        )
+          ? rawOff.extraAmounts.map((item, idx) => {
+              const rec = (item ?? {}) as Partial<OfferingAmountItem>
+              return {
+                id:
+                  typeof rec.id === 'string' && rec.id
+                    ? rec.id
+                    : `amt-${idx}`,
+                label: typeof rec.label === 'string' ? rec.label : '',
+                amount: typeof rec.amount === 'string' ? rec.amount : '',
+              }
+            })
+          : []
 
         let specialOfferings: SpecialOfferingEntry[]
         if (Array.isArray(rawOff.specialOfferings)) {
           specialOfferings = rawOff.specialOfferings.map((item, idx) => {
             const rec = (item ?? {}) as Partial<SpecialOfferingEntry>
+            const labelStyle = normalizeOfferingLabelStyle(rec.labelStyle)
             return {
               id:
                 typeof rec.id === 'string' && rec.id
@@ -617,6 +637,7 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
               names: typeof rec.names === 'string' ? rec.names : '',
               cumulative:
                 typeof rec.cumulative === 'string' ? rec.cumulative : '',
+              ...(labelStyle ? { labelStyle } : {}),
             }
           })
         } else if (
@@ -649,6 +670,7 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
             typeof rawOff.monthlyAmount === 'string'
               ? rawOff.monthlyAmount
               : baseOff.monthlyAmount,
+          extraAmounts,
           birth:
             typeof rawOff.birth === 'string' ? rawOff.birth : baseOff.birth,
           baptism:

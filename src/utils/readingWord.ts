@@ -85,6 +85,7 @@ export function readingParagraphs(doc: BulletinDocument) {
     ['教会員記念日', anniversaries],
     ['先週の献金報告', [
       field('礼拝献金', formatOfferingAmount(o.worshipAmount)), field('月定献金', formatOfferingAmount(o.monthlyAmount)),
+      ...(o.extraAmounts ?? []).map(x => field(x.label.trim() || '特別献金', formatOfferingAmount(x.amount))),
       field('誕生', o.birth), field('受洗', o.baptism), field('結婚', o.marriage),
       field('就眠', o.memorial), field('感謝', o.thanksgiving), field('指定', o.designated),
       ...(o.specialOfferings ?? []).map(x => field(x.label.trim() || '特別献金', join(x.names,field('累計',formatOfferingAmount(x.cumulative))))),

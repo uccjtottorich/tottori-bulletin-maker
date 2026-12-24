@@ -272,16 +272,32 @@ export interface AnniversaryEntry {
   names: string
 }
 
+export interface OfferingAmountItem {
+  id: string
+  label: string
+  amount: string
+}
+
+export type OfferingLabelWidthMode = 'fixed' | 'free'
+
+export interface OfferingLabelStyle {
+  widthMode: OfferingLabelWidthMode
+  scaleX: number
+  letterSpacingEm: number
+}
+
 export interface SpecialOfferingEntry {
   id: string
   label: string
   names: string
   cumulative: string
+  labelStyle?: OfferingLabelStyle
 }
 
 export interface OfferingData {
   worshipAmount: string
   monthlyAmount: string
+  extraAmounts?: OfferingAmountItem[]
   birth: string
   baptism: string
   marriage: string

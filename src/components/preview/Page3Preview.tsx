@@ -3,6 +3,7 @@ import type {
   AnniversaryEntry,
   BulletinDocument,
   EditorSectionId,
+  OfferingLabelStyle,
   Page3Data,
   PageKey,
 } from '../../types/bulletin'
@@ -12,7 +13,7 @@ import {
   DEFAULT_OFFERING_LONG_LABEL_SCALE_X,
   getBlockContainerStyle,
   getEffectiveBlockLayout,
-  isLongOfferingLabel,
+  resolveOfferingLabelStyle,
   splitOfferingLabel,
 } from '../../utils/autoFit'
 import {
@@ -71,6 +72,7 @@ export function calcScaledOfferingInnerWidthEm(
   inner: string,
   longScaleX: number,
   longLetterSpacingEm: number,
+  fontSizeEm = 1,
 ): number {
   const scale = longScaleX / 100
   const innerLen = Array.from(inner).length
@@ -78,6 +80,7 @@ export function calcScaledOfferingInnerWidthEm(
     1,
     (calcFullwidthCharUnits(inner) +
       Math.max(0, innerLen - 1) * longLetterSpacingEm) *
+      fontSizeEm *
       scale,
   )
   return Math.round(raw * 10000) / 10000
@@ -87,28 +90,63 @@ export function getOfferingLabelDisplayUnits(
   formattedLabel: string,
   longScaleX: number,
   longLetterSpacingEm: number,
+  labelStyle?: OfferingLabelStyle,
 ): number {
-  if (!isLongOfferingLabel(formattedLabel)) {
+  const resolved = resolveOfferingLabelStyle(formattedLabel, labelStyle, {
+    scaleX: longScaleX,
+    letterSpacingEm: longLetterSpacingEm,
+  })
+  const split = splitOfferingLabel(formattedLabel)
+
+  if (resolved.widthMode === 'free') {
+    if (split) {
+      const innerLen = Array.from(split.inner).length
+      const innerUnits = Math.max(
+        1,
+        calcFullwidthCharUnits(split.inner) +
+          Math.max(0, innerLen - 1) * resolved.letterSpacingEm,
+      )
+      return (
+        calcFullwidthCharUnits(split.open) +
+        innerUnits +
+        calcFullwidthCharUnits(split.close)
+      )
+    }
+    const len = Array.from(formattedLabel).length
+    return Math.max(
+      1,
+      calcFullwidthCharUnits(formattedLabel) +
+        Math.max(0, len - 1) * resolved.letterSpacingEm,
+    )
+  }
+
+  const needsStyled =
+    resolved.scaleX < 100 ||
+    Math.abs(resolved.letterSpacingEm) > 1e-6 ||
+    Math.abs(resolved.fontSizeEm - 1) > 1e-6
+  if (!needsStyled) {
     return calcFullwidthCharUnits(formattedLabel)
   }
-  const split = splitOfferingLabel(formattedLabel)
+
   if (split) {
     return (
       calcFullwidthCharUnits(split.open) +
       calcScaledOfferingInnerWidthEm(
         split.inner,
-        longScaleX,
-        longLetterSpacingEm,
+        resolved.scaleX,
+        resolved.letterSpacingEm,
+        resolved.fontSizeEm,
       ) +
       calcFullwidthCharUnits(split.close)
     )
   }
-  const scale = longScaleX / 100
+  const scale = resolved.scaleX / 100
   const len = Array.from(formattedLabel).length
   return Math.max(
     1,
     (calcFullwidthCharUnits(formattedLabel) +
-      Math.max(0, len - 1) * longLetterSpacingEm) *
+      Math.max(0, len - 1) * resolved.letterSpacingEm) *
+      resolved.fontSizeEm *
       scale,
   )
 }
@@ -179,15 +217,66 @@ function OfferingCategorySubheading({
   headingRef,
   longScaleX,
   longLetterSpacingEm,
+  labelStyle,
 }: {
   label: string
   className?: string
   headingRef?: Ref<HTMLHeadingElement>
   longScaleX: number
   longLetterSpacingEm: number
+  labelStyle?: OfferingLabelStyle
 }) {
   const formatted = formatCategoryLabel(label)
-  if (!isLongOfferingLabel(formatted)) {
+  const resolved = resolveOfferingLabelStyle(label, labelStyle, {
+    scaleX: longScaleX,
+    letterSpacingEm: longLetterSpacingEm,
+  })
+  const headingClassName =
+    `bulletin-bold m-0 leading-[1.15] font-bold tracking-[0.02em] text-neutral-900 ${className}`.trim()
+  const split = splitOfferingLabel(formatted)
+
+  if (resolved.widthMode === 'free') {
+    if (Math.abs(resolved.letterSpacingEm) <= 1e-6) {
+      return (
+        <CategorySubheading
+          label={label}
+          className={className}
+          headingRef={headingRef}
+        />
+      )
+    }
+    if (split) {
+      return (
+        <h3 ref={headingRef} className={headingClassName}>
+          <span>{split.open}</span>
+          <span
+            data-offering-free-label-inner="true"
+            style={{ letterSpacing: `${resolved.letterSpacingEm}em` }}
+          >
+            {split.inner}
+          </span>
+          <span>{split.close}</span>
+        </h3>
+      )
+    }
+    return (
+      <h3 ref={headingRef} className={headingClassName}>
+        <span
+          data-offering-free-label-inner="true"
+          style={{ letterSpacing: `${resolved.letterSpacingEm}em` }}
+        >
+          {formatted}
+        </span>
+      </h3>
+    )
+  }
+
+  const needsStyledInner =
+    resolved.scaleX < 100 ||
+    Math.abs(resolved.letterSpacingEm) > 1e-6 ||
+    Math.abs(resolved.fontSizeEm - 1) > 1e-6
+
+  if (!needsStyledInner) {
     return (
       <CategorySubheading
         label={label}
@@ -197,16 +286,23 @@ function OfferingCategorySubheading({
     )
   }
 
-  const split = splitOfferingLabel(formatted)
-  const scale = longScaleX / 100
-  const headingClassName =
-    `bulletin-bold m-0 leading-[1.15] font-bold tracking-[0.02em] text-neutral-900 ${className}`.trim()
+  const scale = resolved.scaleX / 100
+  const innerStyle = {
+    display: 'inline-block' as const,
+    ...(Math.abs(resolved.fontSizeEm - 1) > 1e-6
+      ? { fontSize: `${resolved.fontSizeEm}em` }
+      : {}),
+    transform: `scaleX(${scale})`,
+    transformOrigin: 'left center',
+    letterSpacing: `${resolved.letterSpacingEm}em`,
+  }
 
   if (split) {
     const scaledInnerWidthEm = calcScaledOfferingInnerWidthEm(
       split.inner,
-      longScaleX,
-      longLetterSpacingEm,
+      resolved.scaleX,
+      resolved.letterSpacingEm,
+      resolved.fontSizeEm,
     )
     return (
       <h3 ref={headingRef} className={headingClassName}>
@@ -221,12 +317,7 @@ function OfferingCategorySubheading({
           <span
             data-offering-long-label-inner="true"
             className="inline-block whitespace-nowrap"
-            style={{
-              display: 'inline-block',
-              transform: `scaleX(${scale})`,
-              transformOrigin: 'left center',
-              letterSpacing: `${longLetterSpacingEm}em`,
-            }}
+            style={innerStyle}
           >
             {split.inner}
           </span>
@@ -241,12 +332,7 @@ function OfferingCategorySubheading({
       <span
         data-offering-long-label-inner="true"
         className="inline-block whitespace-nowrap"
-        style={{
-          display: 'inline-block',
-          transform: `scaleX(${scale})`,
-          transformOrigin: 'left center',
-          letterSpacing: `${longLetterSpacingEm}em`,
-        }}
+        style={innerStyle}
       >
         {formatted}
       </span>
@@ -388,6 +474,7 @@ function OfferingRow({
   fontFamily,
   longScaleX,
   longLetterSpacingEm,
+  labelStyle,
 }: {
   categoryKey: string
   label: string
@@ -397,6 +484,7 @@ function OfferingRow({
   fontFamily: string
   longScaleX: number
   longLetterSpacingEm: number
+  labelStyle?: OfferingLabelStyle
 }) {
   const isEmpty = !value.trim() && !cumulative?.trim()
   const tokens = isEmpty
@@ -413,6 +501,7 @@ function OfferingRow({
     formattedLabel,
     longScaleX,
     longLetterSpacingEm,
+    labelStyle,
   )
   const fallbackIsBlock = isEmpty
     ? false
@@ -510,6 +599,9 @@ function OfferingRow({
     fontFamily,
     longScaleX,
     longLetterSpacingEm,
+    labelStyle?.widthMode,
+    labelStyle?.scaleX,
+    labelStyle?.letterSpacingEm,
     fallbackIsBlock,
   ])
 
@@ -551,6 +643,7 @@ function OfferingRow({
           headingRef={headingRef}
           longScaleX={longScaleX}
           longLetterSpacingEm={longLetterSpacingEm}
+          labelStyle={labelStyle}
         />
         <div
           ref={bodyRef}
@@ -575,6 +668,7 @@ function OfferingRow({
         headingRef={headingRef}
         longScaleX={longScaleX}
         longLetterSpacingEm={longLetterSpacingEm}
+        labelStyle={labelStyle}
       />
       <div className={`mt-[0.04em] w-full min-w-0 ${CATEGORY_BODY_INDENT_CLASS}`}>
         <div
@@ -602,6 +696,7 @@ export function hasOfferingsContent(page3: Page3Data): boolean {
   if (
     o.worshipAmount.trim() ||
     o.monthlyAmount.trim() ||
+    (o.extraAmounts ?? []).some((a) => a.label.trim() || a.amount.trim()) ||
     o.birth.trim() ||
     o.baptism.trim() ||
     o.marriage.trim() ||
@@ -715,6 +810,10 @@ export function OfferingsSection({
     offerings.worshipAmount.trim().length > 0 ||
     offerings.monthlyAmount.trim().length > 0
 
+  const visibleExtraAmounts = (offerings.extraAmounts ?? []).filter(
+    (a) => a.label.trim().length > 0 || a.amount.trim().length > 0,
+  )
+
   const hasOfferingCategories =
     offerings.birth.trim().length > 0 ||
     offerings.baptism.trim().length > 0 ||
@@ -760,7 +859,9 @@ export function OfferingsSection({
           <div
             data-offering-header-amounts="true"
             className={`flex w-full flex-wrap items-baseline gap-x-[1.5em] tabular-nums ${
-              hasOfferingCategories ? 'mb-[0.2em]' : ''
+              hasOfferingCategories && visibleExtraAmounts.length === 0
+                ? 'mb-[0.2em]'
+                : ''
             }`.trim()}
           >
             <span className="inline-flex items-baseline whitespace-nowrap">
@@ -779,6 +880,41 @@ export function OfferingsSection({
                 {formatOfferingAmount(offerings.monthlyAmount)}
               </span>
             </span>
+          </div>
+        )}
+
+        {visibleExtraAmounts.length > 0 && (
+          <div
+            data-offering-extra-amounts="true"
+            className={`flex w-full flex-col tabular-nums ${
+              hasOfferingCategories ? 'mb-[0.2em]' : ''
+            }`.trim()}
+            style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.34)' }}
+          >
+            {visibleExtraAmounts.map((item) => {
+              const trimmedLabel = item.label.trim()
+              const formattedAmount = formatOfferingAmount(item.amount).trim()
+              return (
+                <div
+                  key={item.id}
+                  data-offering-extra-amount={item.id}
+                  className="flex w-full flex-wrap items-baseline"
+                >
+                  {trimmedLabel && (
+                    <span className="bulletin-bold font-bold text-neutral-900">
+                      {formatCategoryLabel(trimmedLabel)}
+                    </span>
+                  )}
+                  {formattedAmount && (
+                    <span
+                      className={trimmedLabel ? OFFERING_LABEL_VALUE_GAP_CLASS : ''}
+                    >
+                      {formattedAmount}
+                    </span>
+                  )}
+                </div>
+              )
+            })}
           </div>
         )}
 
@@ -847,6 +983,7 @@ export function OfferingsSection({
             fontFamily={doc.fontFamily}
             longScaleX={offeringLongScaleX}
             longLetterSpacingEm={offeringLongLetterSpacingEm}
+            labelStyle={sp.labelStyle}
           />
         ))}
       </div>

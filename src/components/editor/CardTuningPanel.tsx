@@ -6,6 +6,7 @@ import type {
   CustomLayoutDefault,
   LeaderLineStyle,
   LongLabelStyle,
+  OfferingLabelStyle,
   PageDensitySettings,
   PageKey,
   ServiceTitleStyle,
@@ -14,7 +15,11 @@ import {
   BLOCK_OVERRIDE_BOUNDS,
   DEFAULT_SERVICE_TITLE_STYLE,
   EFFECTIVE_BLOCK_LIMITS,
+  getDefaultOfferingLabelStyle,
   getEffectiveBlockLayout,
+  isOfferingLabelStyleModified,
+  OFFERING_ITEM_LABEL_BOUNDS,
+  resolveOfferingLabelStyle,
   SERVICE_TITLE_STYLE_BOUNDS,
 } from '../../utils/autoFit'
 import {
@@ -168,6 +173,7 @@ export function SliderRow({
   min,
   max,
   step,
+  disabled = false,
   onChange,
 }: {
   label: string
@@ -176,10 +182,11 @@ export function SliderRow({
   min: number
   max: number
   step: number
+  disabled?: boolean
   onChange: (val: number) => void
 }) {
   return (
-    <label className="block">
+    <label className={`block ${disabled ? 'opacity-50' : ''}`.trim()}>
       <div className="mb-0.5 flex items-center justify-between text-[11px]">
         <span className="font-medium text-slate-600">{label}</span>
         <span className="font-mono font-semibold text-slate-800">{display}</span>
@@ -190,8 +197,11 @@ export function SliderRow({
         max={max}
         step={step}
         value={value}
+        disabled={disabled}
         onChange={(e) => onChange(parseFloat(e.target.value))}
-        className="h-1.5 w-full cursor-pointer accent-[var(--theme-primary)]"
+        className={`h-1.5 w-full accent-[var(--theme-primary)] ${
+          disabled ? 'cursor-not-allowed' : 'cursor-pointer'
+        }`}
       />
     </label>
   )
@@ -789,6 +799,150 @@ export function LeaderLineStyleEditor({
             {opt.label}
           </button>
         ))}
+      </div>
+    </div>
+  )
+}
+
+export function OfferingItemLabelTuningPanel({
+  label,
+  style,
+  sectionLongStyle,
+  onChange,
+}: {
+  label: string
+  style?: OfferingLabelStyle
+  sectionLongStyle: LongLabelStyle
+  onChange: (next: OfferingLabelStyle | undefined) => void
+}) {
+  const effectiveLabel = label.trim() || '特別'
+  const def = getDefaultOfferingLabelStyle(effectiveLabel, sectionLongStyle)
+  const resolved = resolveOfferingLabelStyle(
+    effectiveLabel,
+    style,
+    sectionLongStyle,
+  )
+  const modified = isOfferingLabelStyleModified(
+    effectiveLabel,
+    style,
+    sectionLongStyle,
+  )
+
+  const badgeText =
+    def.charCount <= 3
+      ? `${def.charCount}文字・圧縮なし`
+      : `${def.charCount}文字・既定 ${def.scaleX}%`
+
+  const deltaScaleX = roundTo(resolved.scaleX - def.scaleX, 0)
+  const deltaLetter = roundTo(resolved.letterSpacingEm - def.letterSpacingEm, 2)
+
+  const applyPatch = (patch: { scaleX?: number; letterSpacingEm?: number }) => {
+    const next: OfferingLabelStyle = {
+      widthMode: resolved.widthMode,
+      scaleX: patch.scaleX ?? resolved.scaleX,
+      letterSpacingEm: patch.letterSpacingEm ?? resolved.letterSpacingEm,
+    }
+    if (
+      next.widthMode === def.widthMode &&
+      next.scaleX === def.scaleX &&
+      Math.abs(next.letterSpacingEm - def.letterSpacingEm) <= 1e-6
+    ) {
+      onChange(undefined)
+    } else {
+      onChange(next)
+    }
+  }
+
+  return (
+    <div className="space-y-2 rounded-md border border-slate-200 bg-white p-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="text-[11px] font-semibold text-slate-700">
+            ラベル表示の微調整
+          </span>
+          <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+            {badgeText}
+          </span>
+        </div>
+        <button
+          type="button"
+          disabled={!modified}
+          onClick={() => onChange(undefined)}
+          className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100 disabled:cursor-default disabled:opacity-35"
+        >
+          <RotateCcw className="h-2.5 w-2.5" />
+          リセット
+        </button>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[11px] font-medium text-slate-600">幅モード</span>
+        <div
+          role="group"
+          aria-label="幅モード"
+          className="inline-flex rounded-md border border-slate-300 bg-slate-50 p-0.5 text-[11px]"
+        >
+          <button
+            type="button"
+            aria-pressed={resolved.widthMode === 'fixed'}
+            onClick={() => {
+              if (resolved.widthMode !== 'fixed') {
+                onChange(undefined)
+              }
+            }}
+            className={`cursor-pointer rounded px-2 py-0.5 font-semibold transition ${
+              resolved.widthMode === 'fixed'
+                ? 'bg-[var(--theme-primary)] text-[var(--theme-primary-text)]'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            固定幅（括弧合わせ）
+          </button>
+          <button
+            type="button"
+            aria-pressed={resolved.widthMode === 'free'}
+            onClick={() => {
+              onChange({
+                widthMode: 'free',
+                scaleX: 100,
+                letterSpacingEm: 0,
+              })
+            }}
+            className={`cursor-pointer rounded px-2 py-0.5 font-semibold transition ${
+              resolved.widthMode === 'free'
+                ? 'bg-[var(--theme-primary)] text-[var(--theme-primary-text)]'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            自由幅（圧縮解除）
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+        <SliderRow
+          label="長体（横幅）"
+          value={resolved.scaleX}
+          display={
+            resolved.widthMode === 'free'
+              ? '100%（自由幅）'
+              : `${resolved.scaleX}% (${formatSigned(deltaScaleX, 0, '')})`
+          }
+          min={OFFERING_ITEM_LABEL_BOUNDS.scaleX.min}
+          max={OFFERING_ITEM_LABEL_BOUNDS.scaleX.max}
+          step={OFFERING_ITEM_LABEL_BOUNDS.scaleX.step}
+          disabled={resolved.widthMode === 'free'}
+          onChange={(v) => applyPatch({ scaleX: v })}
+        />
+        <SliderRow
+          label="字間"
+          value={resolved.letterSpacingEm}
+          display={`${resolved.letterSpacingEm >= 0 ? '+' : ''}${resolved.letterSpacingEm.toFixed(2)} em (${formatSigned(deltaLetter, 2, '')})`}
+          min={OFFERING_ITEM_LABEL_BOUNDS.letterSpacingEm.min}
+          max={OFFERING_ITEM_LABEL_BOUNDS.letterSpacingEm.max}
+          step={OFFERING_ITEM_LABEL_BOUNDS.letterSpacingEm.step}
+          onChange={(v) => applyPatch({ letterSpacingEm: v })}
+        />
       </div>
     </div>
   )

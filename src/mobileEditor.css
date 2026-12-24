@@ -130,6 +130,11 @@
     grid-template-columns: minmax(0,1fr) auto;
     padding: 8px; border: 1px solid var(--theme-border); border-radius: var(--desk-edge);
   }
+  .desk-panel .offering-amount-row {
+    grid-template-columns: minmax(0,1fr) auto;
+    padding: 8px; border: 1px solid var(--theme-border); border-radius: var(--desk-edge);
+  }
+  .offering-amount-row > :first-child { grid-column: 1/-1; }
   .meeting-row > :nth-child(3) { grid-column: 1/-1; }
   .meeting-row > label { justify-self: end; min-width: 44px; min-height: 44px; }
   .meeting-actions { gap: 4px; }
