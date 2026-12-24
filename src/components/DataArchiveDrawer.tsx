@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react'
 import {
+  BookOpen,
   Download,
   FileJson,
   FolderOpen,
@@ -40,6 +41,8 @@ interface DataArchiveDrawerProps {
   onResetSample: () => void
   hasCustomDefaults: boolean
   onResetCustomDefaults: () => void
+  yomiganaCount: number
+  onOpenYomiganaDictModal: () => void
   sharedPcMode: boolean
   onToggleSharedPcMode: (enabled: boolean) => void
   editorTheme: EditorTheme
@@ -63,6 +66,8 @@ export function DataArchiveDrawer({
   onResetSample,
   hasCustomDefaults,
   onResetCustomDefaults,
+  yomiganaCount,
+  onOpenYomiganaDictModal,
   sharedPcMode,
   onToggleSharedPcMode,
   editorTheme,
@@ -237,7 +242,7 @@ export function DataArchiveDrawer({
               JSONファイル手動保存・読込
             </h3>
             <p className="mt-1 text-[11px] text-slate-500">
-              作業フォルダ非対応ブラウザや個別バックアップ用の書き出し・読み込みです。
+              作業フォルダ非対応ブラウザや個別バックアップ用の書き出し・読み込みです（ふりがな辞書も連動して保存・復元されます）。
             </p>
             <div className="mt-2.5 grid grid-cols-2 gap-2">
               <button
@@ -266,6 +271,17 @@ export function DataArchiveDrawer({
                 className="hidden"
               />
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                onClose()
+                onOpenYomiganaDictModal()
+              }}
+              className="mt-2 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-indigo-200 bg-indigo-50/70 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
+            >
+              <BookOpen className="h-3.5 w-3.5" />
+              ふりがな辞書管理（{yomiganaCount}件）
+            </button>
           </section>
 
           {/* 4. Global Font & Sample Reset */}

@@ -32,6 +32,7 @@ import type { PageDOMRefs } from './components/preview/A5PageFrame'
 import { PreviewPane } from './components/preview/PreviewPane'
 import { PrintSheets } from './components/preview/PrintSheets'
 import { TottoriChurchLogo } from './components/TottoriChurchLogo'
+import { YomiganaDictModal } from './components/YomiganaDictModal'
 import { createSamplePreset } from './data/samplePreset'
 import { useWorkspaceFolder } from './hooks/useWorkspaceFolder'
 import type {
@@ -85,12 +86,19 @@ import {
 import {
   clearDraftFromSessionStorage,
   exportBulletinJson,
+  extractYomiganaDictFromJson,
   getBulletinPrintTitle,
   loadDraftFromSessionStorageWithStatus,
   parseBulletinJson,
   saveDraftToSessionStorage,
   type SessionDraftLoadResult,
 } from './utils/storage'
+import {
+  loadYomiganaDict,
+  mergeYomiganaDict,
+  saveYomiganaDict,
+  type YomiganaDict,
+} from './utils/yomiganaDict'
 import { formatJapaneseDate } from './utils/textSanitize'
 import {
   loadEditorTheme,
@@ -172,6 +180,10 @@ export function App() {
   )
   const [tabScrollSeq, setTabScrollSeq] = useState(0)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [yomiganaDict, setYomiganaDict] = useState<YomiganaDict>(() =>
+    loadYomiganaDict(),
+  )
+  const [yomiganaDictModalOpen, setYomiganaDictModalOpen] = useState(false)
 
   const [measurements, setMeasurements] = useState<
     Partial<Record<PageKey, PageMeasurement>>
@@ -464,8 +476,13 @@ export function App() {
     [customDefaults, doc.density, handleDensityChange, showToast],
   )
 
+  const handleChangeYomiganaDict = useCallback((next: YomiganaDict) => {
+    setYomiganaDict(next)
+    saveYomiganaDict(next)
+  }, [])
+
   const handleExportJson = () => {
-    const filename = exportBulletinJson(doc)
+    const filename = exportBulletinJson(doc, yomiganaDict)
     showToast(`${filename} を保存しました`)
   }
 
@@ -493,6 +510,14 @@ export function App() {
         }
         throw err
       }
+      const importedDict = extractYomiganaDictFromJson(text)
+      let dictMsg = ''
+      if (importedDict && Object.keys(importedDict).length > 0) {
+        const merged = mergeYomiganaDict(yomiganaDict, importedDict)
+        setYomiganaDict(merged)
+        saveYomiganaDict(merged)
+        dictMsg = `（ふりがな辞書 ${Object.keys(importedDict).length}件を統合）`
+      }
       setUndoSnapshot({
         doc,
         label: `JSON読込前の状態（No.${doc.issueNumber}）`,
@@ -500,7 +525,7 @@ export function App() {
       setSessionSaveBlockedByUnsupportedSchema(false)
       setDoc(parsed)
       setMeasurements({})
-      showToast(`${file.name} を読み込みました`)
+      showToast(`${file.name} を読み込みました${dictMsg}`)
       return true
     } catch (err) {
       showToast(
@@ -1352,6 +1377,11 @@ export function App() {
                     handleLeftTabClick('page2')
                     setExpandRequest({ sectionId: 'p2-notices', seq: Date.now() })
                   }}
+                  yomiganaDict={yomiganaDict}
+                  onChangeYomiganaDict={handleChangeYomiganaDict}
+                  onOpenYomiganaDictModal={() => setYomiganaDictModalOpen(true)}
+                  onBeforeBulkChange={handleBeforeBulkChange}
+                  onToast={showToast}
                   expandRequest={expandRequest}
                   highlightedSection={highlightedSection}
                 >
@@ -1459,6 +1489,8 @@ export function App() {
             Boolean(savedChurchHeaderLayoutDefault)
           }
           onResetCustomDefaults={handleResetCustomDefaults}
+          yomiganaCount={Object.keys(yomiganaDict).length}
+          onOpenYomiganaDictModal={() => setYomiganaDictModalOpen(true)}
           sharedPcMode={sharedPcMode}
           onToggleSharedPcMode={handleToggleSharedPcMode}
           editorTheme={editorTheme}
@@ -1504,6 +1536,15 @@ export function App() {
             doc={doc}
             onCancel={() => setCarryOverOpen(false)}
             onConfirm={handleConfirmCarryOver}
+          />
+        )}
+
+        {yomiganaDictModalOpen && (
+          <YomiganaDictModal
+            dict={yomiganaDict}
+            onChangeDict={handleChangeYomiganaDict}
+            onClose={() => setYomiganaDictModalOpen(false)}
+            onToast={showToast}
           />
         )}
       </div>

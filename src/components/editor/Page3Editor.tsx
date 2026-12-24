@@ -1,6 +1,14 @@
 import { confirmMeetingDelete } from './meetingActions'
 import { useState } from 'react'
-import { ArrowDown, ArrowLeft, ArrowUp, Plus, Trash2 } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowDownAZ,
+  ArrowLeft,
+  ArrowUp,
+  BookOpen,
+  Plus,
+  Trash2,
+} from 'lucide-react'
 import type {
   AnniversaryEntry,
   BulletinDocument,
@@ -29,7 +37,20 @@ import {
   formatOfferingAmount,
   normalizeMeetingReportCount,
 } from '../../utils/textSanitize'
+import {
+  findUnregisteredOfferingNames,
+  getOfferingTextsForTarget,
+  loadYomiganaDict,
+  mergeYomiganaDict,
+  type OfferingSortTarget,
+  saveYomiganaDict,
+  sortOfferingsData,
+  type UnregisteredOfferingName,
+  type YomiganaDict,
+} from '../../utils/yomiganaDict'
 import { PlainInput, PlainTextarea } from '../PlainInputs'
+import { YomiganaDictModal } from '../YomiganaDictModal'
+import { YomiganaPromptModal } from '../YomiganaPromptModal'
 import {
   BlockOffsetsEditor,
   CardTuningToggleButton,
@@ -52,6 +73,11 @@ interface Page3EditorProps {
   ) => void
   onSaveOfferingLongLabelDefault?: (style: LongLabelStyle) => void
   onJumpToPage2Notices: () => void
+  yomiganaDict?: YomiganaDict
+  onChangeYomiganaDict?: (next: YomiganaDict) => void
+  onOpenYomiganaDictModal?: () => void
+  onBeforeBulkChange?: (undoLabel: string, toastMessage?: string) => void
+  onToast?: (message: string, tone?: 'info' | 'error') => void
   highlightedSection?: EditorSectionId | null
   expandRequest?: { sectionId: EditorSectionId; seq: number } | null
 }
@@ -65,6 +91,11 @@ export function Page3Editor({
   onSaveBlockDefault,
   onSaveOfferingLongLabelDefault,
   onJumpToPage2Notices,
+  yomiganaDict,
+  onChangeYomiganaDict,
+  onOpenYomiganaDictModal,
+  onBeforeBulkChange,
+  onToast,
   highlightedSection,
   expandRequest,
 }: Page3EditorProps) {
@@ -75,6 +106,77 @@ export function Page3Editor({
   const [openSpecialTuningIds, setOpenSpecialTuningIds] = useState<
     Record<string, boolean>
   >({})
+  const [localYomiganaDict, setLocalYomiganaDict] = useState<YomiganaDict>(
+    () => (yomiganaDict !== undefined ? {} : loadYomiganaDict()),
+  )
+  const [localDictModalOpen, setLocalDictModalOpen] = useState(false)
+  const [pendingSort, setPendingSort] = useState<{
+    target: OfferingSortTarget
+    missingNames: UnregisteredOfferingName[]
+  } | null>(null)
+
+  const activeYomiganaDict = yomiganaDict ?? localYomiganaDict
+  const setActiveYomiganaDict = (next: YomiganaDict) => {
+    if (onChangeYomiganaDict) {
+      onChangeYomiganaDict(next)
+    } else {
+      setLocalYomiganaDict(next)
+      saveYomiganaDict(next)
+    }
+  }
+
+  const executeSortWithDict = (
+    target: OfferingSortTarget,
+    dictToUse: YomiganaDict,
+  ) => {
+    const { next, changed } = sortOfferingsData(
+      page3.offerings,
+      dictToUse,
+      target,
+    )
+    if (!changed) {
+      onToast?.('すでに50音順になっています')
+      return
+    }
+    onBeforeBulkChange?.(
+      '献金者名簿の50音順並べ替え前の状態',
+      '献金者名簿を50音順に並べ替えました',
+    )
+    onUpdateDoc((prev) => ({
+      ...prev,
+      page3: {
+        ...prev.page3,
+        offerings: next,
+      },
+    }))
+  }
+
+  const requestOfferingSort = (target: OfferingSortTarget) => {
+    const texts = getOfferingTextsForTarget(page3.offerings, target)
+    const missingNames = findUnregisteredOfferingNames(
+      texts,
+      activeYomiganaDict,
+    )
+    if (missingNames.length > 0) {
+      setPendingSort({ target, missingNames })
+      return
+    }
+    executeSortWithDict(target, activeYomiganaDict)
+  }
+
+  const handleConfirmPromptSort = (entries: Record<string, string>) => {
+    if (!pendingSort) return
+    const merged =
+      Object.keys(entries).length > 0
+        ? mergeYomiganaDict(activeYomiganaDict, entries)
+        : activeYomiganaDict
+    if (Object.keys(entries).length > 0) {
+      setActiveYomiganaDict(merged)
+    }
+    const target = pendingSort.target
+    setPendingSort(null)
+    executeSortWithDict(target, merged)
+  }
 
   const { page3, notices } = doc
   const density = doc.density.page3
@@ -679,35 +781,79 @@ export function Page3Editor({
             )}
           </div>
 
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2">
+            <span className="text-[11px] font-medium text-slate-600">
+              献金者名簿（50音順）
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => requestOfferingSort({ kind: 'all' })}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+              >
+                <ArrowDownAZ className="h-3.5 w-3.5" />
+                50音順に並べる
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenYomiganaDictModal
+                    ? onOpenYomiganaDictModal()
+                    : setLocalDictModalOpen(true)
+                }
+                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <BookOpen className="h-3.5 w-3.5 text-slate-500" />
+                ふりがな辞書管理（{Object.keys(activeYomiganaDict).length}件）
+              </button>
+            </div>
+          </div>
+
           <OfferingInputRow
             label="（誕　生）"
             value={page3.offerings.birth}
             onChange={(v) => updateOffering('birth', v)}
+            onSort={() => requestOfferingSort({ kind: 'standard', key: 'birth' })}
           />
           <OfferingInputRow
             label="（受　洗）"
             value={page3.offerings.baptism}
             onChange={(v) => updateOffering('baptism', v)}
+            onSort={() =>
+              requestOfferingSort({ kind: 'standard', key: 'baptism' })
+            }
           />
           <OfferingInputRow
             label="（結　婚）"
             value={page3.offerings.marriage}
             onChange={(v) => updateOffering('marriage', v)}
+            onSort={() =>
+              requestOfferingSort({ kind: 'standard', key: 'marriage' })
+            }
           />
           <OfferingInputRow
             label="（就　眠）"
             value={page3.offerings.memorial}
             onChange={(v) => updateOffering('memorial', v)}
+            onSort={() =>
+              requestOfferingSort({ kind: 'standard', key: 'memorial' })
+            }
           />
           <OfferingInputRow
             label="（感　謝）"
             value={page3.offerings.thanksgiving}
             onChange={(v) => updateOffering('thanksgiving', v)}
+            onSort={() =>
+              requestOfferingSort({ kind: 'standard', key: 'thanksgiving' })
+            }
           />
           <OfferingInputRow
             label="（指　定）"
             value={page3.offerings.designated}
             onChange={(v) => updateOffering('designated', v)}
+            onSort={() =>
+              requestOfferingSort({ kind: 'standard', key: 'designated' })
+            }
           />
 
           <div className="space-y-2 pt-1">
@@ -745,6 +891,21 @@ export function Page3Editor({
                           特別献金 #{idx + 1}
                         </span>
                         <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={!sp.names.trim()}
+                            onClick={() =>
+                              requestOfferingSort({
+                                kind: 'special',
+                                id: sp.id,
+                              })
+                            }
+                            aria-label={`${sp.label.trim() || `特別献金 #${idx + 1}`}を50音順に並べる`}
+                            title="50音順に並べる"
+                            className="inline-flex cursor-pointer items-center gap-0.5 rounded-md border border-indigo-200 bg-white px-1.5 py-1 text-[11px] font-medium text-indigo-700 hover:bg-indigo-50 disabled:cursor-default disabled:opacity-35"
+                          >
+                            <ArrowDownAZ className="h-3.5 w-3.5" />
+                          </button>
                           <CardTuningToggleButton
                             open={tuningOpen}
                             onToggle={() =>
@@ -1081,6 +1242,24 @@ export function Page3Editor({
           })}
         </div>
       </EditorSection>
+
+      {pendingSort && (
+        <YomiganaPromptModal
+          missingNames={pendingSort.missingNames}
+          onCancel={() => setPendingSort(null)}
+          onSkip={handleConfirmPromptSort}
+          onConfirm={handleConfirmPromptSort}
+        />
+      )}
+
+      {!onOpenYomiganaDictModal && localDictModalOpen && (
+        <YomiganaDictModal
+          dict={activeYomiganaDict}
+          onChangeDict={setActiveYomiganaDict}
+          onClose={() => setLocalDictModalOpen(false)}
+          onToast={(msg, tone) => onToast?.(msg, tone)}
+        />
+      )}
     </EditorMenu>
   )
 }
@@ -1164,15 +1343,29 @@ function OfferingInputRow({
   label,
   value,
   onChange,
+  onSort,
 }: {
   label: string
   value: string
   onChange: (v: string) => void
+  onSort?: () => void
 }) {
   return (
-    <div className="grid grid-cols-[5.5rem_1fr] items-center gap-2">
+    <div className="grid grid-cols-[5.5rem_1fr_auto] items-center gap-1.5">
       <span className="text-xs font-medium text-slate-600">{label}</span>
       <PlainInput value={value} onChange={onChange} placeholder="氏名（空欄で非表示）" />
+      {onSort && (
+        <button
+          type="button"
+          disabled={!value.trim()}
+          onClick={onSort}
+          aria-label={`${label}を50音順に並べる`}
+          title="50音順に並べる"
+          className="inline-flex cursor-pointer items-center justify-center rounded-md border border-slate-200 bg-white p-1.5 text-slate-500 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 disabled:cursor-default disabled:opacity-30"
+        >
+          <ArrowDownAZ className="h-3.5 w-3.5" />
+        </button>
+      )}
     </div>
   )
 }

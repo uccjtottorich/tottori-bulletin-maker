@@ -41,6 +41,7 @@ import {
   resolveStructuredPage,
 } from './scripturePage'
 import { parseIssueNumber } from './textSanitize'
+import { sanitizeYomiganaDict, type YomiganaDict } from './yomiganaDict'
 import {
   buildLegacyOrderItems,
   getLongOrderLabelItems,
@@ -466,6 +467,7 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
 
   const rawRest = { ...raw } as Record<string, unknown>
   delete rawRest.schemaVersion
+  delete rawRest.yomiganaDict
 
   return {
     ...base,
@@ -861,9 +863,18 @@ export function getBulletinJsonFilename(
     : `${BULLETIN_JSON_FILENAME_PREFIX}無題.json`
 }
 
-export function exportBulletinJson(doc: BulletinDocument): string {
+export function exportBulletinJson(
+  doc: BulletinDocument,
+  yomiganaDict?: YomiganaDict,
+): string {
   const filename = getBulletinJsonFilename(doc)
-  const blob = new Blob([serializeBulletinJson(doc, true)], {
+  const normalized = ensureBulletinSchemaVersion(doc)
+  const sanitizedDict = yomiganaDict ? sanitizeYomiganaDict(yomiganaDict) : {}
+  const payload =
+    Object.keys(sanitizedDict).length > 0
+      ? { ...normalized, yomiganaDict: sanitizedDict }
+      : normalized
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {
     type: 'application/json;charset=utf-8',
   })
   const url = URL.createObjectURL(blob)
@@ -875,6 +886,34 @@ export function exportBulletinJson(doc: BulletinDocument): string {
   link.remove()
   URL.revokeObjectURL(url)
   return filename
+}
+
+export function extractYomiganaDictFromJson(text: string): YomiganaDict | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    return null
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return null
+  }
+  const rec = parsed as Record<string, unknown>
+  const candidate =
+    rec.yomiganaDict ??
+    (rec.bulletin &&
+    typeof rec.bulletin === 'object' &&
+    !Array.isArray(rec.bulletin)
+      ? (rec.bulletin as Record<string, unknown>).yomiganaDict
+      : undefined)
+  if (
+    !candidate ||
+    typeof candidate !== 'object' ||
+    Array.isArray(candidate)
+  ) {
+    return null
+  }
+  return sanitizeYomiganaDict(candidate)
 }
 
 export function parseBulletinJson(text: string): BulletinDocument {
