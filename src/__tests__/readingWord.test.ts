@@ -31,3 +31,40 @@ it('非表示の内容を除き、面をまたぐお知らせを順番に一度�
   expect(text).not.toContain('SECRET')
   expect(text.match(/FIRST|LAST/g)).toEqual(['FIRST','LAST'])
 })
+
+it('金額のみの追加項目がプレビューと同じ表示位置・順序で読み上げ段落に出力され、削除済み特別献金IDは末尾へフォールバックする', () => {
+  const doc = createFactorySamplePreset()
+  doc.page3.offerings.specialOfferings = [
+    { id: 'sp-easter', label: 'イースター', names: '架空 春子', cumulative: '10,000円' },
+    { id: 'sp-xmas', label: 'クリスマス', names: '架空 冬男', cumulative: '20,000円' },
+  ]
+  doc.page3.offerings.extraAmounts = [
+    { id: 'e-1', label: '礼拝後項目', amount: '1,000円' },
+    { id: 'e-2', label: '名簿後項目', amount: '2,000円', position: 'afterStandard' },
+    { id: 'e-3', label: 'イースター後項目', amount: '3,000円', position: 'afterSpecial:sp-easter' },
+    { id: 'e-4', label: 'キャンドルサービス席上献金', amount: '4,000円', position: 'afterSpecial:sp-xmas' },
+    { id: 'e-5', label: '末尾項目', amount: '5,000円', position: 'bottom' },
+    { id: 'e-6', label: '削除済み参照項目', amount: '6,000円', position: 'afterSpecial:sp-deleted' },
+  ]
+  const lines = readingParagraphs(doc).map(p => p.text)
+  const start = lines.indexOf('先週の献金報告')
+  const end = lines.indexOf('先週の集会報告')
+  const offeringLines = lines.slice(start + 1, end)
+  expect(offeringLines.map(line => line.split('、')[0])).toEqual([
+    '礼拝献金',
+    '月定献金',
+    '礼拝後項目',
+    '誕生',
+    '受洗',
+    '就眠',
+    '感謝',
+    '指定',
+    '名簿後項目',
+    'イースター',
+    'イースター後項目',
+    'クリスマス',
+    'キャンドルサービス席上献金',
+    '末尾項目',
+    '削除済み参照項目',
+  ])
+})

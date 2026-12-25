@@ -3,6 +3,7 @@ import type { BulletinDocument, MeetingItem, MeetingReportItem } from '../types/
 import { buildOrderOfWorshipRows, hasCommunionOrderItem } from './worshipOrder'
 import { formatJapaneseDate, formatMeetingReportCount, formatOfferingAmount } from './textSanitize'
 import { formatPsalmPageLabel, formatScripturePageLabel } from './scripturePage'
+import { groupExtraAmountsByPosition } from './offeringPositions'
 
 const join = (...parts: (string | undefined)[]) => parts.map(s => s?.trim()).filter(Boolean).join('。')
 const field = (name: string, value: string) => value.trim() ? name + '、' + value.trim() : ''
@@ -79,16 +80,28 @@ export function readingParagraphs(doc: BulletinDocument) {
     ['報告', [b.reports]],
   ])
   const o = c.offerings
+  const specialOfferings = o.specialOfferings ?? []
+  const groupedExtras = groupExtraAmountsByPosition(
+    o.extraAmounts,
+    specialOfferings,
+  )
+  const formatExtraAmountLine = (x: { label: string; amount: string }) =>
+    field(x.label.trim() || '特別献金', formatOfferingAmount(x.amount))
   const anniversaries = (['birth','baptism','memorial'] as const).flatMap((key,i) =>
     c.anniversaries[key].map(x => field(['誕生','受洗','就眠'][i], join(x.day,x.names))))
   section('記念日・献金・集会報告', [
     ['教会員記念日', anniversaries],
     ['先週の献金報告', [
       field('礼拝献金', formatOfferingAmount(o.worshipAmount)), field('月定献金', formatOfferingAmount(o.monthlyAmount)),
-      ...(o.extraAmounts ?? []).map(x => field(x.label.trim() || '特別献金', formatOfferingAmount(x.amount))),
+      ...groupedExtras.afterHeader.map(formatExtraAmountLine),
       field('誕生', o.birth), field('受洗', o.baptism), field('結婚', o.marriage),
       field('就眠', o.memorial), field('感謝', o.thanksgiving), field('指定', o.designated),
-      ...(o.specialOfferings ?? []).map(x => field(x.label.trim() || '特別献金', join(x.names,field('累計',formatOfferingAmount(x.cumulative))))),
+      ...groupedExtras.afterStandard.map(formatExtraAmountLine),
+      ...specialOfferings.flatMap(x => [
+        field(x.label.trim() || '特別献金', join(x.names,field('累計',formatOfferingAmount(x.cumulative)))),
+        ...(groupedExtras.afterSpecialById.get(x.id) ?? []).map(formatExtraAmountLine),
+      ]),
+      ...groupedExtras.bottom.map(formatExtraAmountLine),
     ]],
     ['先週の集会報告', meetings(c.meetingReports)],
   ])

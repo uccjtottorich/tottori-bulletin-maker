@@ -272,10 +272,17 @@ export interface AnniversaryEntry {
   names: string
 }
 
+export type OfferingAmountPosition =
+  | 'afterHeader'
+  | 'afterStandard'
+  | 'bottom'
+  | `afterSpecial:${string}`
+
 export interface OfferingAmountItem {
   id: string
   label: string
   amount: string
+  position?: OfferingAmountPosition
 }
 
 export type OfferingLabelWidthMode = 'fixed' | 'free'

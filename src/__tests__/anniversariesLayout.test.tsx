@@ -1315,6 +1315,195 @@ describe('【今週の記念日】1案レイアウト（見出し＋全幅・日
     ).toContain('mb-[0.2em]')
   })
 
+  it('金額のみの追加項目の表示位置（礼拝・月定の下／献金者名簿の下／特別献金の下／一番下）を自由に切替でき、名称変更追従・削除フォールバック・印刷出力が一致する', () => {
+    function PositionHarness() {
+      const [doc, setDoc] = useState(() => createFactorySamplePreset())
+      return (
+        <div>
+          <div data-testid="editor-root">
+            <Page3Editor
+              doc={doc}
+              onUpdateDoc={setDoc}
+              onChangeDensity={(next) =>
+                setDoc((prev) => ({
+                  ...prev,
+                  density: { ...prev.density, page3: next },
+                }))
+              }
+              onJumpToPage2Notices={() => {}}
+            />
+          </div>
+          <div data-testid="preview-root">
+            <A5PageFrame
+              pageKey="page3"
+              density={doc.density.page3}
+              fontOption={getFontOption('ud-kyokasho')}
+            >
+              <Page3Preview doc={doc} />
+            </A5PageFrame>
+          </div>
+          <div data-testid="print-root">
+            <PrintSheets doc={doc} />
+          </div>
+        </div>
+      )
+    }
+
+    const { getByTestId } = render(<PositionHarness />)
+    const editorRoot = getByTestId('editor-root')
+    const previewRoot = getByTestId('preview-root')
+    const printRoot = getByTestId('print-root')
+
+    fireEvent.click(within(editorRoot).getByRole('button', { name: '献金報告' }))
+
+    // セクション見出しが変更後の文言になっていること
+    expect(within(editorRoot).getByText('金額のみの追加項目')).not.toBeNull()
+    expect(
+      within(editorRoot).queryByText(/金額のみの追加項目（礼拝・月定の下に表示）/),
+    ).toBeNull()
+
+    // 1件追加（キャンドルサービス席上献金）
+    fireEvent.click(
+      within(editorRoot).getByRole('button', { name: '金額項目を追加' }),
+    )
+    const labelInput = within(editorRoot).getByLabelText(
+      '金額項目名',
+    ) as HTMLInputElement
+    const amountInput = within(editorRoot).getByLabelText(
+      '金額',
+    ) as HTMLInputElement
+    const positionSelect = within(editorRoot).getByLabelText(
+      '表示位置',
+    ) as HTMLSelectElement
+
+    fireEvent.change(labelInput, {
+      target: { value: 'キャンドルサービス席上献金' },
+    })
+    fireEvent.change(amountInput, { target: { value: '12345' } })
+    fireEvent.blur(amountInput)
+
+    // デフォルトは「礼拝・月定の下」
+    expect(positionSelect.value).toBe('afterHeader')
+    const optionLabels = Array.from(positionSelect.options).map((o) => o.text)
+    expect(optionLabels).toEqual([
+      '礼拝・月定の下',
+      '献金者名簿の下',
+      '「クリスマス」の下',
+      '一番下（献金報告の末尾）',
+    ])
+
+    const offSection = previewRoot.querySelector(
+      '[data-section-id="p3-offerings"]',
+    ) as HTMLElement
+    const headerEl = offSection.querySelector(
+      '[data-offering-header-amounts="true"]',
+    ) as HTMLElement
+    const designatedEl = offSection.querySelector(
+      '[data-offering-category="designated"]',
+    ) as HTMLElement
+    const sp1El = offSection.querySelector(
+      '[data-offering-category="sp-1"]',
+    ) as HTMLElement
+
+    // 1) 「クリスマス」の下へ変更
+    fireEvent.change(positionSelect, { target: { value: 'afterSpecial:sp-1' } })
+    expect(headerEl.className).toContain('mb-[0.2em]')
+    const afterSpPreview = offSection.querySelector(
+      '[data-offering-extra-position="afterSpecial:sp-1"]',
+    ) as HTMLElement
+    expect(afterSpPreview).not.toBeNull()
+    expect(sp1El.nextElementSibling).toBe(afterSpPreview)
+    expect(afterSpPreview.textContent).toContain('（キャンドルサービス席上献金）')
+    expect(afterSpPreview.textContent).toContain('12,345円')
+
+    // 印刷出力にも同一位置で反映
+    const printSp1 = printRoot.querySelector(
+      '[data-page="page3"] [data-offering-category="sp-1"]',
+    ) as HTMLElement
+    const printAfterSp = printRoot.querySelector(
+      '[data-page="page3"] [data-offering-extra-position="afterSpecial:sp-1"]',
+    ) as HTMLElement
+    expect(printSp1.nextElementSibling).toBe(printAfterSp)
+    expect(printAfterSp.textContent).toContain('キャンドルサービス席上献金')
+
+    // 特別献金の名称変更に追従し、選択値（ID紐づけ）が維持されること
+    const specialNameInput = within(editorRoot).getByDisplayValue(
+      'クリスマス',
+    ) as HTMLInputElement
+    fireEvent.change(specialNameInput, { target: { value: 'クリスマス特別' } })
+    expect(positionSelect.value).toBe('afterSpecial:sp-1')
+    expect(
+      Array.from(positionSelect.options).map((o) => o.text),
+    ).toContain('「クリスマス特別」の下')
+
+    // 2) 「献金者名簿の下」へ変更
+    fireEvent.change(positionSelect, { target: { value: 'afterStandard' } })
+    const afterStdPreview = offSection.querySelector(
+      '[data-offering-extra-position="afterStandard"]',
+    ) as HTMLElement
+    expect(designatedEl.nextElementSibling).toBe(afterStdPreview)
+    expect(afterStdPreview.nextElementSibling).toBe(sp1El)
+
+    // 3) 2件目も同じ「一番下」へ配置し、↑ボタンで順序が入れ替わることを確認
+    fireEvent.change(positionSelect, { target: { value: 'bottom' } })
+    fireEvent.click(
+      within(editorRoot).getByRole('button', { name: '金額項目を追加' }),
+    )
+    const rows = editorRoot.querySelectorAll('.offering-amount-row')
+    const secondLabel = within(rows[1] as HTMLElement).getByLabelText(
+      '金額項目名',
+    ) as HTMLInputElement
+    const secondAmount = within(rows[1] as HTMLElement).getByLabelText(
+      '金額',
+    ) as HTMLInputElement
+    const secondPos = within(rows[1] as HTMLElement).getByLabelText(
+      '表示位置',
+    ) as HTMLSelectElement
+    fireEvent.change(secondLabel, { target: { value: '年末感謝献金' } })
+    fireEvent.change(secondAmount, { target: { value: '5000' } })
+    fireEvent.blur(secondAmount)
+    fireEvent.change(secondPos, { target: { value: 'bottom' } })
+
+    const bottomBeforeMove = offSection.querySelectorAll(
+      '[data-offering-extra-position="bottom"] [data-offering-extra-amount]',
+    )
+    expect(bottomBeforeMove).toHaveLength(2)
+    expect(bottomBeforeMove[0].textContent).toContain('キャンドルサービス席上献金')
+    expect(bottomBeforeMove[1].textContent).toContain('年末感謝献金')
+
+    fireEvent.click(
+      within(rows[1] as HTMLElement).getByRole('button', { name: '上へ移動' }),
+    )
+    const bottomAfterMove = offSection.querySelectorAll(
+      '[data-offering-extra-position="bottom"] [data-offering-extra-amount]',
+    )
+    expect(bottomAfterMove[0].textContent).toContain('年末感謝献金')
+    expect(bottomAfterMove[1].textContent).toContain('キャンドルサービス席上献金')
+
+    // 4) 紐づけ先の特別献金を削除した場合、「一番下」へ安全にフォールバックし表示が消えないこと
+    const updatedRows = editorRoot.querySelectorAll('.offering-amount-row')
+    const candleRowPos = within(updatedRows[1] as HTMLElement).getByLabelText(
+      '表示位置',
+    ) as HTMLSelectElement
+    fireEvent.change(candleRowPos, { target: { value: 'afterSpecial:sp-1' } })
+    expect(
+      offSection.querySelector(
+        '[data-offering-extra-position="afterSpecial:sp-1"]',
+      ),
+    ).not.toBeNull()
+
+    fireEvent.click(within(editorRoot).getByTitle('削除'))
+    expect(
+      offSection.querySelector('[data-offering-category="sp-1"]'),
+    ).toBeNull()
+    expect(candleRowPos.value).toBe('bottom')
+    const fallbackBottom = offSection.querySelector(
+      '[data-offering-extra-position="bottom"]',
+    ) as HTMLElement
+    expect(fallbackBottom.textContent).toContain('キャンドルサービス席上献金')
+    expect(fallbackBottom.textContent).toContain('12,345円')
+  })
+
   it('特別献金ごとの個別「微調整」パネル（固定幅/自由幅・長体・字間・リセット・変更点インジケータ）が即時・印刷出力へ反映される', () => {
     function PerItemTuningHarness() {
       const [doc, setDoc] = useState(() => {

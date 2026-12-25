@@ -18,6 +18,7 @@ import type {
   LongLabelStyle,
   MeetingReportItem,
   OfferingAmountItem,
+  OfferingAmountPosition,
   OfferingData,
   PageDensitySettings,
   PageKey,
@@ -33,6 +34,12 @@ import {
   getEffectiveOfferingLongLabelDefault,
   isBlockLayoutModified,
 } from '../../utils/customDefaults'
+import {
+  buildOfferingPositionOptions,
+  DEFAULT_OFFERING_AMOUNT_POSITION,
+  makeSpecialOfferingPosition,
+  resolveOfferingAmountPosition,
+} from '../../utils/offeringPositions'
 import {
   formatOfferingAmount,
   normalizeMeetingReportCount,
@@ -224,6 +231,7 @@ export function Page3Editor({
         id: `amt-${Date.now()}-${extraAmounts.length}`,
         label: '',
         amount: '',
+        position: DEFAULT_OFFERING_AMOUNT_POSITION,
       },
     ])
   }
@@ -291,7 +299,36 @@ export function Page3Editor({
   }
 
   const removeSpecialOffering = (id: string) => {
-    updateSpecialOfferings(specialOfferings.filter((item) => item.id !== id))
+    const targetPosition = makeSpecialOfferingPosition(id)
+    onUpdateDoc((prev) => {
+      const prevOff = prev.page3.offerings
+      const nextSpecials = (prevOff.specialOfferings ?? []).filter(
+        (item) => item.id !== id,
+      )
+      const prevExtras = prevOff.extraAmounts ?? []
+      const hasLinkedExtras = prevExtras.some(
+        (item) => item.position === targetPosition,
+      )
+      return {
+        ...prev,
+        page3: {
+          ...prev.page3,
+          offerings: {
+            ...prevOff,
+            specialOfferings: nextSpecials,
+            ...(hasLinkedExtras
+              ? {
+                  extraAmounts: prevExtras.map((item) =>
+                    item.position === targetPosition
+                      ? { ...item, position: 'bottom' }
+                      : item,
+                  ),
+                }
+              : {}),
+          },
+        },
+      }
+    })
   }
 
   const updateReports = (next: MeetingReportItem[]) => {
@@ -704,7 +741,7 @@ export function Page3Editor({
           <div className="space-y-1.5 pt-0.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-medium text-slate-600">
-                金額のみの追加項目（礼拝・月定の下に表示）
+                金額のみの追加項目
                 {extraAmounts.length > 0 ? `（${extraAmounts.length}件）` : ''}
               </span>
               <button
@@ -717,68 +754,99 @@ export function Page3Editor({
               </button>
             </div>
 
-            {extraAmounts.length > 0 && (
-              <div className="space-y-1.5">
-                {extraAmounts.map((item, idx) => (
-                  <div
-                    key={item.id}
-                    className="offering-amount-row grid grid-cols-[1fr_7.5rem_auto] items-center gap-1.5"
-                  >
-                    <PlainInput
-                      aria-label="金額項目名"
-                      value={item.label}
-                      onChange={(v) =>
-                        updateExtraAmountItem(item.id, { label: v })
-                      }
-                      placeholder="例: キャンドルサービス席上献金"
-                    />
-                    <PlainInput
-                      aria-label="金額"
-                      value={item.amount}
-                      onChange={(v) =>
-                        updateExtraAmountItem(item.id, { amount: v })
-                      }
-                      onBlur={() => {
-                        const formatted = formatOfferingAmount(item.amount)
-                        if (formatted !== item.amount) {
-                          updateExtraAmountItem(item.id, { amount: formatted })
+            {extraAmounts.length > 0 && (() => {
+              const positionOptions =
+                buildOfferingPositionOptions(specialOfferings)
+              return (
+                <div className="space-y-1.5">
+                  {extraAmounts.map((item, idx) => (
+                    <div
+                      key={item.id}
+                      className="offering-amount-row grid grid-cols-[1fr_7.5rem_auto] items-center gap-1.5 rounded-md border border-slate-200/80 bg-slate-50/50 p-1.5"
+                    >
+                      <PlainInput
+                        aria-label="金額項目名"
+                        value={item.label}
+                        onChange={(v) =>
+                          updateExtraAmountItem(item.id, { label: v })
                         }
-                      }}
-                      placeholder="例: 12,345円"
-                      className="text-right"
-                    />
-                    <div className="meeting-actions flex items-center">
-                      <button
-                        type="button"
-                        aria-label="上へ移動"
-                        disabled={idx === 0}
-                        onClick={() => moveExtraAmount(idx, -1)}
-                        className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-30"
-                      >
-                        <ArrowUp className="h-3 w-3" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="下へ移動"
-                        disabled={idx === extraAmounts.length - 1}
-                        onClick={() => moveExtraAmount(idx, 1)}
-                        className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-30"
-                      >
-                        <ArrowDown className="h-3 w-3" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="行を削除"
-                        onClick={() => removeExtraAmount(item.id)}
-                        className="cursor-pointer rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
+                        placeholder="例: キャンドルサービス席上献金"
+                      />
+                      <PlainInput
+                        aria-label="金額"
+                        value={item.amount}
+                        onChange={(v) =>
+                          updateExtraAmountItem(item.id, { amount: v })
+                        }
+                        onBlur={() => {
+                          const formatted = formatOfferingAmount(item.amount)
+                          if (formatted !== item.amount) {
+                            updateExtraAmountItem(item.id, {
+                              amount: formatted,
+                            })
+                          }
+                        }}
+                        placeholder="例: 12,345円"
+                        className="text-right"
+                      />
+                      <div className="meeting-actions flex items-center">
+                        <button
+                          type="button"
+                          aria-label="上へ移動"
+                          disabled={idx === 0}
+                          onClick={() => moveExtraAmount(idx, -1)}
+                          className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-30"
+                        >
+                          <ArrowUp className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="下へ移動"
+                          disabled={idx === extraAmounts.length - 1}
+                          onClick={() => moveExtraAmount(idx, 1)}
+                          className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-30"
+                        >
+                          <ArrowDown className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="行を削除"
+                          onClick={() => removeExtraAmount(item.id)}
+                          className="cursor-pointer rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                      <div className="col-span-full grid grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5">
+                        <span className="text-[11px] font-medium whitespace-nowrap text-slate-500">
+                          表示位置
+                        </span>
+                        <select
+                          aria-label="表示位置"
+                          value={resolveOfferingAmountPosition(
+                            item.position,
+                            specialOfferings,
+                          )}
+                          onChange={(e) =>
+                            updateExtraAmountItem(item.id, {
+                              position: e.target
+                                .value as OfferingAmountPosition,
+                            })
+                          }
+                          className="w-full max-w-[18rem] cursor-pointer rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-800 shadow-2xs transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none"
+                        >
+                          {positionOptions.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            )}
+                  ))}
+                </div>
+              )
+            })()}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2">

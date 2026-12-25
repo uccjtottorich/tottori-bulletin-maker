@@ -40,6 +40,7 @@ import {
   normalizeTestament,
   resolveStructuredPage,
 } from './scripturePage'
+import { normalizeOfferingAmountPosition } from './offeringPositions'
 import { parseIssueNumber } from './textSanitize'
 import { sanitizeYomiganaDict, type YomiganaDict } from './yomiganaDict'
 import {
@@ -614,6 +615,7 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
         )
           ? rawOff.extraAmounts.map((item, idx) => {
               const rec = (item ?? {}) as Partial<OfferingAmountItem>
+              const position = normalizeOfferingAmountPosition(rec.position)
               return {
                 id:
                   typeof rec.id === 'string' && rec.id
@@ -621,6 +623,7 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
                     : `amt-${idx}`,
                 label: typeof rec.label === 'string' ? rec.label : '',
                 amount: typeof rec.amount === 'string' ? rec.amount : '',
+                ...(position ? { position } : {}),
               }
             })
           : []

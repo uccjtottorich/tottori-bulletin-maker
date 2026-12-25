@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { resolveOfferingAmountPosition } from '../utils/offeringPositions'
 import { mergeWithPreset, parseBulletinJson } from '../utils/storage'
 
 describe('旧バージョンJSONデータの互換性・復元', () => {
@@ -197,6 +198,82 @@ describe('旧バージョンJSONデータの互換性・復元', () => {
       'labelStyle' in
         (withoutNewFields.page3.offerings.specialOfferings[0] ?? {}),
     ).toBe(false)
+
+    // extraAmounts.position の保存・読込・不正値正規化・削除済み特別献金フォールバック
+    const withPositions = mergeWithPreset({
+      page3: {
+        offerings: {
+          extraAmounts: [
+            {
+              id: 'amt-legacy',
+              label: '位置なし項目',
+              amount: '1,000円',
+            },
+            {
+              id: 'amt-sp',
+              label: 'キャンドルサービス席上献金',
+              amount: '12,345円',
+              position: 'afterSpecial:sp-xmas',
+            },
+            {
+              id: 'amt-std',
+              label: '名簿後項目',
+              amount: '2,000円',
+              position: 'afterStandard',
+            },
+            {
+              id: 'amt-invalid',
+              label: '不正位置項目',
+              amount: '3,000円',
+              position: 'afterSpecial:' as `afterSpecial:${string}`,
+            },
+          ],
+          specialOfferings: [
+            {
+              id: 'sp-xmas',
+              label: 'クリスマス',
+              names: '架空 太郎',
+              cumulative: '50,000円',
+            },
+          ],
+        },
+      },
+    })
+    const reparsedPos = parseBulletinJson(JSON.stringify(withPositions))
+    expect(reparsedPos.page3.offerings.extraAmounts).toEqual([
+      { id: 'amt-legacy', label: '位置なし項目', amount: '1,000円' },
+      {
+        id: 'amt-sp',
+        label: 'キャンドルサービス席上献金',
+        amount: '12,345円',
+        position: 'afterSpecial:sp-xmas',
+      },
+      {
+        id: 'amt-std',
+        label: '名簿後項目',
+        amount: '2,000円',
+        position: 'afterStandard',
+      },
+      { id: 'amt-invalid', label: '不正位置項目', amount: '3,000円' },
+    ])
+    expect(
+      resolveOfferingAmountPosition(
+        undefined,
+        reparsedPos.page3.offerings.specialOfferings,
+      ),
+    ).toBe('afterHeader')
+    expect(
+      resolveOfferingAmountPosition(
+        'afterSpecial:sp-xmas',
+        reparsedPos.page3.offerings.specialOfferings,
+      ),
+    ).toBe('afterSpecial:sp-xmas')
+    expect(
+      resolveOfferingAmountPosition(
+        'afterSpecial:sp-missing',
+        reparsedPos.page3.offerings.specialOfferings,
+      ),
+    ).toBe('bottom')
   })
 
   it('移行バックアップラッパー形式の JSON を parseBulletinJson で透過的に読み込める', () => {

@@ -3,6 +3,8 @@ import type {
   AnniversaryEntry,
   BulletinDocument,
   EditorSectionId,
+  OfferingAmountItem,
+  OfferingAmountPosition,
   OfferingLabelStyle,
   Page3Data,
   PageKey,
@@ -14,6 +16,10 @@ import {
   resolveOfferingLabelStyle,
   splitOfferingLabel,
 } from '../../utils/autoFit'
+import {
+  groupExtraAmountsByPosition,
+  makeSpecialOfferingPosition,
+} from '../../utils/offeringPositions'
 import {
   calcFullwidthCharUnits,
   formatAnniversaryDay,
@@ -533,6 +539,51 @@ export function AnniversariesSection({
   )
 }
 
+function OfferingExtraAmountsGroup({
+  items,
+  position,
+  className = '',
+}: {
+  items: ReadonlyArray<OfferingAmountItem>
+  position: OfferingAmountPosition
+  className?: string
+}) {
+  if (items.length === 0) return null
+  return (
+    <div
+      data-offering-extra-amounts="true"
+      data-offering-extra-position={position}
+      className={`flex w-full flex-col tabular-nums ${className}`.trim()}
+      style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.34)' }}
+    >
+      {items.map((item) => {
+        const trimmedLabel = item.label.trim()
+        const formattedAmount = formatOfferingAmount(item.amount).trim()
+        return (
+          <div
+            key={item.id}
+            data-offering-extra-amount={item.id}
+            className="flex w-full flex-wrap items-baseline"
+          >
+            {trimmedLabel && (
+              <span className="bulletin-bold font-bold text-neutral-900">
+                {formatCategoryLabel(trimmedLabel)}
+              </span>
+            )}
+            {formattedAmount && (
+              <span
+                className={trimmedLabel ? OFFERING_LABEL_VALUE_GAP_CLASS : ''}
+              >
+                {formattedAmount}
+              </span>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 export function OfferingsSection({
   doc,
   targetPage,
@@ -553,8 +604,10 @@ export function OfferingsSection({
     offerings.worshipAmount.trim().length > 0 ||
     offerings.monthlyAmount.trim().length > 0
 
-  const visibleExtraAmounts = (offerings.extraAmounts ?? []).filter(
-    (a) => a.label.trim().length > 0 || a.amount.trim().length > 0,
+  const specialOfferings = offerings.specialOfferings ?? []
+  const groupedExtras = groupExtraAmountsByPosition(
+    offerings.extraAmounts,
+    specialOfferings,
   )
 
   const hasOfferingCategories =
@@ -564,9 +617,15 @@ export function OfferingsSection({
     offerings.memorial.trim().length > 0 ||
     offerings.thanksgiving.trim().length > 0 ||
     offerings.designated.trim().length > 0 ||
-    (offerings.specialOfferings ?? []).some(
+    specialOfferings.some(
       (sp) => sp.names.trim().length > 0 || sp.cumulative.trim().length > 0,
     )
+
+  const hasContentBelowHeaderBlock =
+    hasOfferingCategories ||
+    groupedExtras.afterStandard.length > 0 ||
+    groupedExtras.afterSpecialById.size > 0 ||
+    groupedExtras.bottom.length > 0
 
   return (
     <div
@@ -602,7 +661,8 @@ export function OfferingsSection({
           <div
             data-offering-header-amounts="true"
             className={`flex w-full flex-wrap items-baseline gap-x-[1.5em] tabular-nums ${
-              hasOfferingCategories && visibleExtraAmounts.length === 0
+              hasContentBelowHeaderBlock &&
+              groupedExtras.afterHeader.length === 0
                 ? 'mb-[0.2em]'
                 : ''
             }`.trim()}
@@ -626,40 +686,11 @@ export function OfferingsSection({
           </div>
         )}
 
-        {visibleExtraAmounts.length > 0 && (
-          <div
-            data-offering-extra-amounts="true"
-            className={`flex w-full flex-col tabular-nums ${
-              hasOfferingCategories ? 'mb-[0.2em]' : ''
-            }`.trim()}
-            style={{ gap: 'calc(var(--page-p-gap, 2.5pt) * 0.34)' }}
-          >
-            {visibleExtraAmounts.map((item) => {
-              const trimmedLabel = item.label.trim()
-              const formattedAmount = formatOfferingAmount(item.amount).trim()
-              return (
-                <div
-                  key={item.id}
-                  data-offering-extra-amount={item.id}
-                  className="flex w-full flex-wrap items-baseline"
-                >
-                  {trimmedLabel && (
-                    <span className="bulletin-bold font-bold text-neutral-900">
-                      {formatCategoryLabel(trimmedLabel)}
-                    </span>
-                  )}
-                  {formattedAmount && (
-                    <span
-                      className={trimmedLabel ? OFFERING_LABEL_VALUE_GAP_CLASS : ''}
-                    >
-                      {formattedAmount}
-                    </span>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        )}
+        <OfferingExtraAmountsGroup
+          items={groupedExtras.afterHeader}
+          position="afterHeader"
+          className={hasContentBelowHeaderBlock ? 'mb-[0.2em]' : ''}
+        />
 
         <OfferingRow
           categoryKey="birth"
@@ -703,18 +734,31 @@ export function OfferingsSection({
           longScaleX={offeringLongScaleX}
           longLetterSpacingEm={offeringLongLetterSpacingEm}
         />
-        {(offerings.specialOfferings ?? []).map((sp) => (
-          <OfferingRow
-            key={sp.id}
-            categoryKey={sp.id}
-            label={sp.label.trim() || '特別'}
-            value={sp.names}
-            cumulative={sp.cumulative}
-            longScaleX={offeringLongScaleX}
-            longLetterSpacingEm={offeringLongLetterSpacingEm}
-            labelStyle={sp.labelStyle}
-          />
+        <OfferingExtraAmountsGroup
+          items={groupedExtras.afterStandard}
+          position="afterStandard"
+        />
+        {specialOfferings.map((sp) => (
+          <Fragment key={sp.id}>
+            <OfferingRow
+              categoryKey={sp.id}
+              label={sp.label.trim() || '特別'}
+              value={sp.names}
+              cumulative={sp.cumulative}
+              longScaleX={offeringLongScaleX}
+              longLetterSpacingEm={offeringLongLetterSpacingEm}
+              labelStyle={sp.labelStyle}
+            />
+            <OfferingExtraAmountsGroup
+              items={groupedExtras.afterSpecialById.get(sp.id) ?? []}
+              position={makeSpecialOfferingPosition(sp.id)}
+            />
+          </Fragment>
         ))}
+        <OfferingExtraAmountsGroup
+          items={groupedExtras.bottom}
+          position="bottom"
+        />
       </div>
     </div>
   )

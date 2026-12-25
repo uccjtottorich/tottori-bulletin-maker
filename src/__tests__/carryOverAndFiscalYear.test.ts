@@ -715,6 +715,7 @@ describe('次週へ繰越および会計年度切替ロジック', () => {
               id: 'amt-1',
               label: 'キャンドルサービス席上献金',
               amount: '12,345円',
+              position: 'afterSpecial:sp-4char',
             },
           ],
           specialOfferings: [
@@ -756,11 +757,13 @@ describe('次週へ繰越および会計年度切替ロジック', () => {
     fireEvent.click(appView.getByRole('button', { name: '金額項目を追加' }))
     const amtLabel = appView.getByLabelText('金額項目名') as HTMLInputElement
     const amtVal = appView.getByLabelText('金額') as HTMLInputElement
+    const amtPos = appView.getByLabelText('表示位置') as HTMLSelectElement
     fireEvent.change(amtLabel, {
       target: { value: 'キャンドルサービス席上献金' },
     })
     fireEvent.change(amtVal, { target: { value: '12345' } })
     fireEvent.blur(amtVal)
+    fireEvent.change(amtPos, { target: { value: 'afterStandard' } })
 
     fireEvent.click(
       appView.getByTitle('クリスマスのラベル表示を微調整'),
@@ -777,6 +780,7 @@ describe('次週へ繰越および会計年度切替ロジック', () => {
       expect(draftDoc.page3.offerings.extraAmounts?.[0]).toMatchObject({
         label: 'キャンドルサービス席上献金',
         amount: '12,345円',
+        position: 'afterStandard',
       })
       expect(draftDoc.page3.offerings.specialOfferings[0]?.labelStyle).toMatchObject({
         widthMode: 'fixed',
@@ -798,6 +802,9 @@ describe('次週へ繰越および会計年度切替ロジック', () => {
     ).toBe('キャンドルサービス席上献金')
     expect((appView.getByLabelText('金額') as HTMLInputElement).value).toBe(
       '12,345円',
+    )
+    expect((appView.getByLabelText('表示位置') as HTMLSelectElement).value).toBe(
+      'afterStandard',
     )
     expect(
       (appView.getByLabelText(/^長体（横幅）/) as HTMLInputElement).value,
