@@ -137,13 +137,13 @@ export function YomiganaDictModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--md-sys-color-scrim)]/45 p-4 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="yomigana-dict-title"
     >
-      <div className="flex max-h-[88vh] w-full max-w-2xl flex-col rounded-xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+      <div className="flex max-h-[88vh] w-full max-w-2xl flex-col rounded-[var(--md-sys-shape-corner-large)] border border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-lowest)] shadow-[var(--md-sys-elevation-level4)]">
+        <div className="flex items-center justify-between border-b border-[var(--md-sys-outline-hairline)] px-5 py-3.5">
           <div className="flex items-center gap-2">
             <BookOpen className="h-5 w-5 text-indigo-600" />
             <div>
@@ -170,7 +170,7 @@ export function YomiganaDictModal({
 
         <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-5 py-4 text-xs">
           {/* Backup controls */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-low)] px-3 py-2">
             <span className="text-[11px] font-medium text-slate-600">
               辞書単体バックアップ（.json）
             </span>
@@ -347,7 +347,7 @@ export function YomiganaDictModal({
           )}
         </div>
 
-        <div className="flex items-center justify-end border-t border-slate-200 px-5 py-3">
+        <div className="flex items-center justify-end border-t border-[var(--md-sys-outline-hairline)] px-5 py-3">
           <button
             type="button"
             onClick={onClose}

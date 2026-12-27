@@ -121,7 +121,7 @@ export function DataArchiveDrawer({
       {/* Backdrop */}
       <div
         onClick={onClose}
-        className="absolute inset-0 bg-slate-900/35 backdrop-blur-[1px]"
+        className="absolute inset-0 bg-[var(--md-sys-color-scrim)]/35 backdrop-blur-[1px]"
       />
 
       {/* Slide-over Drawer */}
@@ -129,20 +129,20 @@ export function DataArchiveDrawer({
         role="dialog"
         aria-modal={open}
         aria-label="データ・保管庫"
-        className={`absolute top-0 right-0 flex h-full w-full max-w-[420px] flex-col border-l border-[var(--theme-border)] bg-[var(--theme-bg-canvas)] shadow-2xl transition-transform duration-200 ease-out ${
+        className={`absolute top-0 right-0 flex h-full w-full max-w-[420px] flex-col border-l border-[var(--md-sys-outline-soft)] bg-[var(--md-sys-color-surface-container-low)] shadow-[var(--md-sys-elevation-level4)] transition-transform duration-200 ease-out ${
           open ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
-        <div className="flex items-center justify-between border-b border-[var(--theme-border)] bg-[var(--theme-bg-surface)] px-4 py-3">
+        <div className="flex items-center justify-between border-b border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-lowest)] px-4 py-3">
           <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[var(--theme-primary-soft)] text-[var(--theme-primary)]">
+            <span className="flex h-7 w-7 items-center justify-center rounded-[var(--md-sys-shape-corner-small)] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]">
               <FolderOpen className="h-4 w-4" />
             </span>
             <div>
-              <h2 className="text-sm font-bold text-[var(--theme-text-main)]">
+              <h2 className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
                 データ・保管庫
               </h2>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                 フォルダ連動・年度別アーカイブ・Excel連携・全体設定
               </p>
             </div>
@@ -151,7 +151,7 @@ export function DataArchiveDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer rounded-md p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+            className="cursor-pointer rounded-[var(--md-sys-shape-corner-small)] p-1.5 text-[var(--md-sys-color-on-surface-variant)] transition hover:bg-[var(--md-sys-state-hover-on-surface)] hover:text-[var(--md-sys-color-on-surface)]"
             aria-label="管理ドロワーを閉じる"
           >
             <X className="h-4 w-4" />
@@ -160,31 +160,50 @@ export function DataArchiveDrawer({
 
         <div className="flex-1 space-y-3.5 overflow-y-auto p-4">
           {/* Compact Theme Switcher */}
-          <section className="flex items-center justify-between gap-2 rounded-lg border border-[var(--theme-border)] bg-[var(--theme-bg-surface)] px-3.5 py-2.5 shadow-2xs">
-            <span className="flex items-center gap-1.5 text-xs font-bold text-[var(--theme-text-main)]">
-              <Palette className="h-4 w-4 text-[var(--theme-primary)]" />
+          <section className="flex items-center justify-between gap-2 rounded-[var(--md-sys-shape-corner-medium)] border border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 py-2.5 shadow-[var(--md-sys-elevation-level1)]">
+            <span className="flex shrink-0 items-center gap-1.5 text-xs font-bold text-[var(--md-sys-color-on-surface)]">
+              <Palette className="h-4 w-4 text-[var(--md-sys-color-primary)]" />
               テーマ
             </span>
             <div
               role="group"
               aria-label="テーマ切替"
-              className="inline-flex rounded-md border border-[var(--theme-border)] bg-[var(--theme-bg-subtle)] p-0.5"
+              className="inline-flex rounded-[var(--md-sys-shape-corner-small)] bg-[var(--md-sys-color-surface-container-high)] p-0.5"
             >
               <button
                 type="button"
-                aria-pressed={editorTheme === 'sumire'}
-                onClick={() => onThemeChange('sumire')}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-semibold transition ${
-                  editorTheme === 'sumire'
-                    ? 'bg-[var(--theme-primary)] text-[var(--theme-primary-text)] shadow-2xs'
-                    : 'text-[var(--theme-text-main)] hover:bg-[var(--theme-bg-surface)]'
+                aria-pressed={editorTheme === 'default'}
+                onClick={() => onThemeChange('default')}
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-[6px] px-2 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
+                  editorTheme === 'default'
+                    ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-2xs'
+                    : 'text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-state-hover-on-surface)]'
                 }`}
               >
                 <span
                   aria-hidden="true"
                   className="inline-flex h-2.5 w-2.5 shrink-0 overflow-hidden rounded-full ring-1 ring-black/15"
                 >
-                  <span className="h-full w-1/2 bg-[#6B4C9A]" />
+                  <span className="h-full w-1/2 bg-[#3B5BA9]" />
+                  <span className="h-full w-1/2 bg-[#DCE4FA]" />
+                </span>
+                <span>基本</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={editorTheme === 'sumire'}
+                onClick={() => onThemeChange('sumire')}
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-[6px] px-2 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
+                  editorTheme === 'sumire'
+                    ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-2xs'
+                    : 'text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-state-hover-on-surface)]'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className="inline-flex h-2.5 w-2.5 shrink-0 overflow-hidden rounded-full ring-1 ring-black/15"
+                >
+                  <span className="h-full w-1/2 bg-[#674B8E]" />
                   <span className="h-full w-1/2 bg-[#C5A25D]" />
                 </span>
                 <span>すみれ（標準）</span>
@@ -193,18 +212,18 @@ export function DataArchiveDrawer({
                 type="button"
                 aria-pressed={editorTheme === 'tigers'}
                 onClick={() => onThemeChange('tigers')}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-semibold transition ${
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-[6px] px-2 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
                   editorTheme === 'tigers'
-                    ? 'bg-[var(--theme-primary)] text-[var(--theme-primary-text)] shadow-2xs'
-                    : 'text-[var(--theme-text-main)] hover:bg-[var(--theme-bg-surface)]'
+                    ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-2xs'
+                    : 'text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-state-hover-on-surface)]'
                 }`}
               >
                 <span
                   aria-hidden="true"
                   className="inline-flex h-2.5 w-2.5 shrink-0 overflow-hidden rounded-full ring-1 ring-black/15"
                 >
-                  <span className="h-full w-1/2 bg-[#1C1C1E]" />
-                  <span className="h-full w-1/2 bg-[#F5C400]" />
+                  <span className="h-full w-1/2 bg-[#2B2A27]" />
+                  <span className="h-full w-1/2 bg-[#D4A600]" />
                 </span>
                 <span>タイガース</span>
               </button>
@@ -225,7 +244,7 @@ export function DataArchiveDrawer({
             onApplied={onClose}
           />
 
-          <section className="rounded-lg border border-slate-200 bg-white p-3.5">
+          <section className="rounded-[var(--md-sys-shape-corner-medium)] border border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-lowest)] p-3.5 shadow-[var(--md-sys-elevation-level1)]">
             <button type="button" onClick={saveWord} disabled={wordBusy}
               className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-slate-300 px-3 py-2 text-sm font-semibold hover:bg-slate-50">
               <Download aria-hidden="true" className="h-4 w-4" />
@@ -236,7 +255,7 @@ export function DataArchiveDrawer({
           </section>
 
           {/* 3. Manual JSON Backup / Fallback */}
-          <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
+          <section className="rounded-[var(--md-sys-shape-corner-medium)] border border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-lowest)] p-3.5 shadow-[var(--md-sys-elevation-level1)]">
             <h3 className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
               <FileJson className="h-4 w-4 text-slate-600" />
               JSONファイル手動保存・読込
@@ -285,7 +304,7 @@ export function DataArchiveDrawer({
           </section>
 
           {/* 4. Global Font & Sample Reset */}
-          <section className="space-y-3 rounded-lg border border-[var(--theme-border)] bg-[var(--theme-bg-surface)] p-3.5 shadow-2xs">
+          <section className="space-y-3 rounded-[var(--md-sys-shape-corner-medium)] border border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-lowest)] p-3.5 shadow-[var(--md-sys-elevation-level1)]">
             <div>
               <label className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-[var(--theme-text-main)]">
                 <Type className="h-4 w-4 text-slate-600" />
@@ -348,7 +367,7 @@ export function DataArchiveDrawer({
           </section>
 
           {/* 5. Shared PC Mode & Privacy notice */}
-          <section className="space-y-2.5 rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
+          <section className="space-y-2.5 rounded-[var(--md-sys-shape-corner-medium)] border border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-lowest)] p-3.5 shadow-[var(--md-sys-elevation-level1)]">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="flex items-center gap-1.5 text-xs font-bold text-[var(--theme-text-main)]">

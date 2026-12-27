@@ -1,0 +1,321 @@
+/* Material Design 3 (M3) Design Tokens — Screen editor shell only.
+ * Strictly scoped to .editor-theme-root inside @media screen so the A5 preview
+ * sheets (.a5-page) and print output (.print-only) are never affected.
+ *
+ * Dark-mode extension note:
+ * Future dark schemes can be added as additional attribute selectors such as
+ *   .editor-theme-root[data-theme="default"][data-color-scheme="dark"]
+ *   .editor-theme-root[data-theme="sumire"][data-color-scheme="dark"]
+ *   .editor-theme-root[data-theme="tigers"][data-color-scheme="dark"]
+ * or [data-theme="...-dark"] overriding only the --md-sys-color-* tokens.
+ */
+@media screen {
+  /* ==========================================================================
+   * 1. Non-Color System Tokens (Shape, Elevation, State Layers, Motion)
+   * ========================================================================== */
+  .editor-theme-root {
+    /* Shape Tokens */
+    --md-sys-shape-corner-none: 0px;
+    --md-sys-shape-corner-extra-small: 4px;
+    --md-sys-shape-corner-small: 8px;
+    --md-sys-shape-corner-medium: 12px;
+    --md-sys-shape-corner-large: 16px;
+    --md-sys-shape-corner-extra-large: 28px;
+    --md-sys-shape-corner-full: 9999px;
+
+    /* Elevation Tokens (paired with --md-sys-color-shadow) */
+    --md-sys-elevation-level0: none;
+    --md-sys-elevation-level1:
+      0 1px 2px 0 color-mix(in srgb, var(--md-sys-color-shadow) 14%, transparent),
+      0 1px 3px 1px color-mix(in srgb, var(--md-sys-color-shadow) 7%, transparent);
+    --md-sys-elevation-level2:
+      0 1px 2px 0 color-mix(in srgb, var(--md-sys-color-shadow) 16%, transparent),
+      0 2px 6px 2px color-mix(in srgb, var(--md-sys-color-shadow) 9%, transparent);
+    --md-sys-elevation-level3:
+      0 4px 8px 3px color-mix(in srgb, var(--md-sys-color-shadow) 11%, transparent),
+      0 1px 3px 0 color-mix(in srgb, var(--md-sys-color-shadow) 16%, transparent);
+    --md-sys-elevation-level4:
+      0 6px 10px 4px color-mix(in srgb, var(--md-sys-color-shadow) 13%, transparent),
+      0 2px 3px 0 color-mix(in srgb, var(--md-sys-color-shadow) 18%, transparent);
+    --md-sys-elevation-level5:
+      0 8px 12px 6px color-mix(in srgb, var(--md-sys-color-shadow) 15%, transparent),
+      0 4px 4px 0 color-mix(in srgb, var(--md-sys-color-shadow) 20%, transparent);
+
+    /* State Layer Tokens (hover 8%, focus/press 12%, dragged 16%) */
+    --md-sys-state-hover-opacity: 0.08;
+    --md-sys-state-focus-opacity: 0.12;
+    --md-sys-state-pressed-opacity: 0.12;
+    --md-sys-state-dragged-opacity: 0.16;
+    --md-sys-state-hover-on-surface: color-mix(
+      in srgb,
+      var(--md-sys-color-on-surface) 8%,
+      transparent
+    );
+    --md-sys-state-focus-on-surface: color-mix(
+      in srgb,
+      var(--md-sys-color-on-surface) 12%,
+      transparent
+    );
+    --md-sys-state-pressed-on-surface: color-mix(
+      in srgb,
+      var(--md-sys-color-on-surface) 12%,
+      transparent
+    );
+    --md-sys-state-hover-primary: color-mix(
+      in srgb,
+      var(--md-sys-color-primary) 8%,
+      transparent
+    );
+    --md-sys-state-focus-primary: color-mix(
+      in srgb,
+      var(--md-sys-color-primary) 12%,
+      transparent
+    );
+    --md-sys-state-pressed-primary: color-mix(
+      in srgb,
+      var(--md-sys-color-primary) 12%,
+      transparent
+    );
+
+    /* Subtle hairline border helper for tonal surface separation */
+    --md-sys-outline-hairline: color-mix(
+      in srgb,
+      var(--md-sys-color-outline-variant) 55%,
+      transparent
+    );
+    --md-sys-outline-soft: color-mix(
+      in srgb,
+      var(--md-sys-color-outline-variant) 70%,
+      transparent
+    );
+
+    /* Motion Tokens */
+    --md-sys-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+    --md-sys-motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
+    --md-sys-motion-easing-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+    --md-sys-motion-easing-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+    --md-sys-motion-duration-short1: 50ms;
+    --md-sys-motion-duration-short2: 100ms;
+    --md-sys-motion-duration-short3: 150ms;
+    --md-sys-motion-duration-short4: 200ms;
+    --md-sys-motion-duration-medium1: 250ms;
+    --md-sys-motion-duration-medium2: 300ms;
+    --md-sys-motion-transition-fast: var(--md-sys-motion-duration-short3)
+      var(--md-sys-motion-easing-standard);
+    --md-sys-motion-transition-standard: var(--md-sys-motion-duration-short4)
+      var(--md-sys-motion-easing-standard);
+  }
+
+  /* ==========================================================================
+   * 2. Theme 1 — Default (Calm neutral/slate surface + clear slate-blue primary)
+   * ========================================================================== */
+  .editor-theme-root,
+  .editor-theme-root[data-theme="default"] {
+    --md-sys-color-primary: #3B5BA9;
+    --md-sys-color-on-primary: #FFFFFF;
+    --md-sys-color-primary-container: #DCE4FA;
+    --md-sys-color-on-primary-container: #142754;
+    --md-sys-color-secondary: #566074;
+    --md-sys-color-on-secondary: #FFFFFF;
+    --md-sys-color-secondary-container: #DDE3F0;
+    --md-sys-color-on-secondary-container: #192233;
+    --md-sys-color-tertiary: #6B5878;
+    --md-sys-color-on-tertiary: #FFFFFF;
+    --md-sys-color-tertiary-container: #F1E2FA;
+    --md-sys-color-on-tertiary-container: #261830;
+
+    --md-sys-color-surface: #F7F9FC;
+    --md-sys-color-surface-dim: #D9DEE8;
+    --md-sys-color-surface-bright: #FBFDFE;
+    --md-sys-color-surface-container-lowest: #FFFFFF;
+    --md-sys-color-surface-container-low: #F1F4F9;
+    --md-sys-color-surface-container: #EBF0F7;
+    --md-sys-color-surface-container-high: #E3E9F2;
+    --md-sys-color-surface-container-highest: #DAE1EC;
+
+    --md-sys-color-on-surface: #191C22;
+    --md-sys-color-on-surface-variant: #444A57;
+    --md-sys-color-outline: #747B8A;
+    --md-sys-color-outline-variant: #CBD2DF;
+
+    --md-sys-color-error: #BA1A1A;
+    --md-sys-color-on-error: #FFFFFF;
+    --md-sys-color-error-container: #FFDAD6;
+    --md-sys-color-on-error-container: #410002;
+
+    --md-sys-color-inverse-surface: #2E3138;
+    --md-sys-color-inverse-on-surface: #EFF1F6;
+    --md-sys-color-shadow: #0F172A;
+    --md-sys-color-scrim: #0F172A;
+
+    /* Per-theme accent & hover tuning for legacy bridge */
+    --theme-primary-hover: #2F4B8E;
+    --theme-accent: #4E6FC2;
+    --theme-accent-text: #142754;
+
+    /* Tailwind palette bridge harmonized to Default M3 tonal ramp */
+    --color-indigo-50: #DCE4FA;
+    --color-indigo-100: #C8D5F5;
+    --color-indigo-200: #A9BCEE;
+    --color-indigo-300: #859FE4;
+    --color-indigo-400: var(--theme-accent);
+    --color-indigo-500: var(--md-sys-color-primary);
+    --color-indigo-600: var(--md-sys-color-primary);
+    --color-indigo-700: var(--theme-primary-hover);
+    --color-indigo-800: #223A73;
+    --color-indigo-900: #142754;
+    --color-slate-50: var(--md-sys-color-surface-container-low);
+    --color-slate-100: var(--md-sys-color-surface-container);
+    --color-slate-200: var(--md-sys-color-outline-variant);
+    --color-slate-300: #B5BECD;
+    --color-slate-900: var(--md-sys-color-on-surface);
+    --color-red-600: var(--md-sys-color-error);
+  }
+
+  /* ==========================================================================
+   * 3. Theme 2 — Sumire (Subtle lavender-tinted surfaces + refined sumire)
+   * ========================================================================== */
+  .editor-theme-root[data-theme="sumire"] {
+    --md-sys-color-primary: #674B8E;
+    --md-sys-color-on-primary: #FFFFFF;
+    --md-sys-color-primary-container: #EDE4F8;
+    --md-sys-color-on-primary-container: #271346;
+    --md-sys-color-secondary: #645A71;
+    --md-sys-color-on-secondary: #FFFFFF;
+    --md-sys-color-secondary-container: #EAE1F4;
+    --md-sys-color-on-secondary-container: #20182B;
+    --md-sys-color-tertiary: #8E6F36;
+    --md-sys-color-on-tertiary: #FFFFFF;
+    --md-sys-color-tertiary-container: #F7EBD2;
+    --md-sys-color-on-tertiary-container: #33250B;
+
+    --md-sys-color-surface: #FAF8FC;
+    --md-sys-color-surface-dim: #DFD9E6;
+    --md-sys-color-surface-bright: #FDFBFF;
+    --md-sys-color-surface-container-lowest: #FFFFFF;
+    --md-sys-color-surface-container-low: #F5F1F9;
+    --md-sys-color-surface-container: #EFE9F5;
+    --md-sys-color-surface-container-high: #E8E0F0;
+    --md-sys-color-surface-container-highest: #E0D6EA;
+
+    --md-sys-color-on-surface: #221D29;
+    --md-sys-color-on-surface-variant: #4D4559;
+    --md-sys-color-outline: #7D7489;
+    --md-sys-color-outline-variant: #D5CBE0;
+
+    --md-sys-color-error: #C02A34;
+    --md-sys-color-on-error: #FFFFFF;
+    --md-sys-color-error-container: #FFDAD8;
+    --md-sys-color-on-error-container: #410006;
+
+    --md-sys-color-inverse-surface: #342E3D;
+    --md-sys-color-inverse-on-surface: #F6EFFB;
+    --md-sys-color-shadow: #241438;
+    --md-sys-color-scrim: #1A1026;
+
+    /* Refined champagne-gold accent preserved for Sumire heritage */
+    --theme-primary-hover: #533A76;
+    --theme-accent: #C5A25D;
+    --theme-accent-text: #4F3C17;
+
+    --color-indigo-50: #EDE4F8;
+    --color-indigo-100: #E2D5F2;
+    --color-indigo-200: #CEBBE6;
+    --color-indigo-300: #B498DA;
+    --color-indigo-400: var(--theme-accent);
+    --color-indigo-500: var(--md-sys-color-primary);
+    --color-indigo-600: var(--md-sys-color-primary);
+    --color-indigo-700: var(--theme-primary-hover);
+    --color-indigo-800: #422D61;
+    --color-indigo-900: #271346;
+    --color-slate-50: var(--md-sys-color-surface-container-low);
+    --color-slate-100: var(--md-sys-color-surface-container);
+    --color-slate-200: var(--md-sys-color-outline-variant);
+    --color-slate-300: #C6BBD3;
+    --color-slate-900: var(--md-sys-color-on-surface);
+    --color-red-600: var(--md-sys-color-error);
+  }
+
+  /* ==========================================================================
+   * 4. Theme 3 — Tigers (Warm neutral/charcoal surfaces + refined gold/amber)
+   * ========================================================================== */
+  .editor-theme-root[data-theme="tigers"] {
+    --md-sys-color-primary: #2B2A27;
+    --md-sys-color-on-primary: #FFE066;
+    --md-sys-color-primary-container: #FBF0C4;
+    --md-sys-color-on-primary-container: #261E04;
+    --md-sys-color-secondary: #7A5E14;
+    --md-sys-color-on-secondary: #FFFFFF;
+    --md-sys-color-secondary-container: #F6E6AD;
+    --md-sys-color-on-secondary-container: #2A1F02;
+    --md-sys-color-tertiary: #D4A600;
+    --md-sys-color-on-tertiary: #1F1B08;
+    --md-sys-color-tertiary-container: #FFF3BE;
+    --md-sys-color-on-tertiary-container: #292000;
+
+    --md-sys-color-surface: #F8F7F3;
+    --md-sys-color-surface-dim: #DCDAD1;
+    --md-sys-color-surface-bright: #FDFCF9;
+    --md-sys-color-surface-container-lowest: #FFFFFF;
+    --md-sys-color-surface-container-low: #F3F1EA;
+    --md-sys-color-surface-container: #ECEAE1;
+    --md-sys-color-surface-container-high: #E4E1D6;
+    --md-sys-color-surface-container-highest: #DBD8CB;
+
+    --md-sys-color-on-surface: #1D1C19;
+    --md-sys-color-on-surface-variant: #4B4942;
+    --md-sys-color-outline: #7A776D;
+    --md-sys-color-outline-variant: #D3CFC2;
+
+    --md-sys-color-error: #BA1A1A;
+    --md-sys-color-on-error: #FFFFFF;
+    --md-sys-color-error-container: #FFDAD6;
+    --md-sys-color-on-error-container: #410002;
+
+    --md-sys-color-inverse-surface: #302F2B;
+    --md-sys-color-inverse-on-surface: #F4F2EA;
+    --md-sys-color-shadow: #171612;
+    --md-sys-color-scrim: #141310;
+
+    --theme-primary-hover: #3D3B37;
+    --theme-accent: #D4A600;
+    --theme-accent-text: #292000;
+
+    --color-indigo-50: #FBF0C4;
+    --color-indigo-100: #F6E6AD;
+    --color-indigo-200: #E8CC64;
+    --color-indigo-300: #D9B630;
+    --color-indigo-400: var(--theme-accent);
+    --color-indigo-500: var(--md-sys-color-primary);
+    --color-indigo-600: var(--md-sys-color-primary);
+    --color-indigo-700: var(--theme-primary-hover);
+    --color-indigo-800: var(--md-sys-color-on-primary-container);
+    --color-indigo-900: var(--md-sys-color-on-surface);
+    --color-slate-50: var(--md-sys-color-surface-container-low);
+    --color-slate-100: var(--md-sys-color-surface-container);
+    --color-slate-200: var(--md-sys-color-outline-variant);
+    --color-slate-300: #C2BEB0;
+    --color-slate-900: var(--md-sys-color-on-surface);
+    --color-red-600: var(--md-sys-color-error);
+  }
+
+  /* ==========================================================================
+   * 5. Legacy --theme-* Compatibility Bridge (shared across all 3 themes)
+   * ========================================================================== */
+  .editor-theme-root {
+    --theme-bg-canvas: var(--md-sys-color-surface);
+    --theme-bg-surface: var(--md-sys-color-surface-container-lowest);
+    --theme-bg-subtle: var(--md-sys-color-surface-container);
+    --theme-primary: var(--md-sys-color-primary);
+    --theme-primary-text: var(--md-sys-color-on-primary);
+    --theme-primary-soft: var(--md-sys-color-primary-container);
+    --theme-border: var(--md-sys-color-outline-variant);
+    --theme-text-main: var(--md-sys-color-on-surface);
+    --theme-danger: var(--md-sys-color-error);
+  }
+
+  .editor-theme-root[data-theme="tigers"]
+    :is(.bg-indigo-600, .bg-indigo-700).text-white {
+    color: var(--md-sys-color-on-primary);
+  }
+}

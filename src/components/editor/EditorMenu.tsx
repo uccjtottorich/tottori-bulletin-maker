@@ -240,7 +240,7 @@ export function EditorMenu({
           }
         }}
       >
-        <div className="section-bar flex items-center justify-between gap-1.5 border-b border-[var(--theme-border)] bg-[var(--theme-bg-subtle)] px-2 py-1">
+        <div className="section-bar flex items-center justify-between gap-1.5 border-b border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-low)] px-2 py-1">
           <button
             ref={toggle}
             type="button"
@@ -250,24 +250,24 @@ export function EditorMenu({
             title={activeTooltip}
             onClick={() => setMenuOpen((open) => !open)}
             onKeyDown={handleTriggerKeyDown}
-            className="section-picker flex h-7 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--theme-border)] bg-[var(--theme-bg-surface)] px-2 text-xs transition hover:border-[var(--theme-accent)] hover:bg-[var(--theme-primary-soft)]/50"
+            className="section-picker flex h-7 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-outline-soft)] bg-[var(--md-sys-color-surface-container-lowest)] px-2 text-xs transition hover:border-[var(--theme-accent)] hover:bg-[var(--md-sys-state-hover-primary)]"
           >
             <span className="sr-only">セクション切替：</span>
             <List
               className="h-3.5 w-3.5 shrink-0 text-[var(--theme-primary)]"
               aria-hidden="true"
             />
-            <span className="min-w-0 truncate font-bold text-[var(--theme-text-main)]">
+            <span className="min-w-0 truncate font-bold text-[var(--md-sys-color-on-surface)]">
               {activeItem?.title}
             </span>
             {activeSummaryText && (
-              <span className="picker-summary max-w-[44%] shrink truncate rounded-full bg-[var(--theme-bg-subtle)] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[var(--desk-muted,var(--theme-text-main))]">
+              <span className="picker-summary max-w-[44%] shrink truncate rounded-[var(--md-sys-shape-corner-full)] bg-[var(--md-sys-color-surface-container-high)] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
                 {activeSummaryText}
               </span>
             )}
             <ChevronDown
-              className={`ml-auto h-3.5 w-3.5 shrink-0 text-[var(--desk-muted,var(--theme-text-main))] transition-transform duration-150 ${
-                menuOpen ? 'rotate-180 text-[var(--theme-primary)]' : ''
+              className={`ml-auto h-3.5 w-3.5 shrink-0 text-[var(--md-sys-color-on-surface-variant)] transition-transform duration-150 ${
+                menuOpen ? 'rotate-180 text-[var(--md-sys-color-primary)]' : ''
               }`}
               aria-hidden="true"
             />
@@ -277,16 +277,16 @@ export function EditorMenu({
             id={`${menuId}-mode`}
             role="group"
             aria-label="表示モード切替"
-            className="inline-flex shrink-0 rounded-md border border-[var(--theme-border)] bg-[var(--theme-bg-surface)] p-px text-[11px]"
+            className="inline-flex shrink-0 rounded-[var(--md-sys-shape-corner-small)] bg-[var(--md-sys-color-surface-container-high)] p-0.5 text-[11px]"
           >
             <button
               type="button"
               aria-pressed={viewMode === 'focus'}
               onClick={() => changeViewMode('focus')}
-              className={`min-h-6 cursor-pointer rounded px-2 font-medium whitespace-nowrap transition ${
+              className={`min-h-6 cursor-pointer rounded-[6px] px-2 font-medium whitespace-nowrap transition ${
                 viewMode === 'focus'
-                  ? 'bg-[var(--theme-primary)] text-[var(--theme-primary-text)]'
-                  : 'text-[var(--desk-muted,var(--theme-text-main))] hover:bg-[var(--theme-bg-subtle)]'
+                  ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                  : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-state-hover-on-surface)]'
               }`}
             >
               1項目ずつ
@@ -295,10 +295,10 @@ export function EditorMenu({
               type="button"
               aria-pressed={viewMode === 'all'}
               onClick={() => changeViewMode('all')}
-              className={`min-h-6 cursor-pointer rounded px-2 font-medium whitespace-nowrap transition ${
+              className={`min-h-6 cursor-pointer rounded-[6px] px-2 font-medium whitespace-nowrap transition ${
                 viewMode === 'all'
-                  ? 'bg-[var(--theme-primary)] text-[var(--theme-primary-text)]'
-                  : 'text-[var(--desk-muted,var(--theme-text-main))] hover:bg-[var(--theme-bg-subtle)]'
+                  ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                  : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-state-hover-on-surface)]'
               }`}
             >
               すべて表示
@@ -311,7 +311,7 @@ export function EditorMenu({
           id={menuId}
           aria-label="編集メニュー"
           onKeyDown={handleNavKeyDown}
-          className="section-popover absolute top-full right-2 left-2 z-40 mt-1 grid max-h-[min(60vh,360px)] grid-cols-2 gap-1.5 overflow-y-auto overscroll-contain rounded-lg border border-[var(--theme-border)] bg-[var(--theme-bg-canvas)] p-2 shadow-xl"
+          className="section-popover absolute top-full right-2 left-2 z-40 mt-1 grid max-h-[min(60vh,360px)] grid-cols-2 gap-1.5 overflow-y-auto overscroll-contain rounded-[var(--md-sys-shape-corner-medium)] border border-[var(--md-sys-outline-soft)] bg-[var(--md-sys-color-surface-container-low)] p-2 shadow-[var(--md-sys-elevation-level3)]"
         >
           {items.map(({ id, title, help, summary }) => {
             const isActive = active === id
@@ -334,10 +334,10 @@ export function EditorMenu({
                   select(id)
                   toggle.current?.focus({ preventScroll: true })
                 }}
-                className={`flex min-h-9 min-w-0 cursor-pointer items-center justify-between gap-1.5 rounded-md border px-2.5 py-1.5 text-left text-[11.5px] transition ${
+                className={`flex min-h-9 min-w-0 cursor-pointer items-center justify-between gap-1.5 rounded-[var(--md-sys-shape-corner-small)] border px-2.5 py-1.5 text-left text-[11.5px] transition ${
                   isActive
-                    ? 'border-[var(--theme-primary)] bg-[var(--theme-primary-soft)] text-[var(--theme-primary)]'
-                    : 'border-[var(--theme-border)] bg-[var(--theme-bg-surface)] text-[var(--theme-text-main)] hover:border-[var(--theme-accent)] hover:bg-[var(--theme-primary-soft)]'
+                    ? 'border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]'
+                    : 'border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] hover:border-[var(--theme-accent)] hover:bg-[var(--md-sys-state-hover-primary)]'
                 }`}
               >
                 <span className="min-w-0 flex-1 truncate font-semibold">

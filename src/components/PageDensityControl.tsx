@@ -181,7 +181,7 @@ export function PageDensityControl({
 
   return (
     <div
-      className="page-density relative rounded-lg border border-[var(--theme-border)] bg-[var(--theme-bg-surface)]/95 px-2.5 py-1.5 shadow-2xs"
+      className="page-density relative rounded-[var(--md-sys-shape-corner-medium)] border border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-lowest)] px-2.5 py-1.5 shadow-[var(--md-sys-elevation-level1)]"
       data-open={open}
     >
       <div className="density-bar flex min-h-[26px] items-center justify-between gap-1.5">
@@ -349,7 +349,7 @@ export function PageDensityControl({
       </div>
 
       {/* Slim occupancy meter bar */}
-      <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-[var(--theme-border)]">
+      <div className="mt-1 h-1 w-full overflow-hidden rounded-[var(--md-sys-shape-corner-full)] bg-[var(--md-sys-color-surface-container-highest)]">
         <div
           className={`h-full transition-all duration-150 ${
             isOverflow
@@ -363,7 +363,7 @@ export function PageDensityControl({
       </div>
 
       <CollapsibleTuningDrawer open={open}>
-        <div className="rounded-md border border-[var(--theme-border)] bg-[var(--theme-bg-subtle)]/80 p-2.5">
+        <div className="rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-low)] p-2.5">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1.5">
               <span className="text-[11px] font-bold text-[var(--theme-text-main)]">

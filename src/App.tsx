@@ -1,3 +1,4 @@
+import './styles/m3-tokens.css'
 import './editorFinish.css'
 import './mobileEditor.css'
 import { useMobileFocus } from './hooks/useMobileFocus'
@@ -930,7 +931,7 @@ export function App() {
         data-theme={editorTheme}
         data-typing={focusedSection !== null && !mobilePreview}
         data-view={mobilePreview ? 'preview' : 'edit'}
-        className="editor-theme-root no-print flex h-screen flex-col overflow-hidden bg-[var(--theme-bg-canvas)] text-[var(--theme-text-main)]"
+        className="editor-theme-root no-print flex h-screen flex-col overflow-hidden bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)]"
       >
         {/* Simplified Global Top Header */}
         <header onKeyDown={e => {
@@ -938,7 +939,7 @@ export function App() {
             setMobileMenu(false)
             e.currentTarget.querySelector<HTMLButtonElement>('[aria-controls="file-actions"]')?.focus()
           }
-        }} className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--theme-border)] bg-[var(--theme-bg-surface)] px-4 py-2 shadow-2xs">
+        }} className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-lowest)] px-4 py-2 shadow-2xs">
           <div className="header-info flex flex-wrap items-center gap-3">
             <div className="desktop-title flex items-center gap-2.5">
               <TottoriChurchLogo className="church-logo h-9 w-9 shrink-0" />
@@ -1158,12 +1159,12 @@ export function App() {
           onClick={mobileMenu ? () => setMobileMenu(false) : undefined}
         >
           {/* Left Pane: Section-Based Editor */}
-          <div className="desk-panel flex w-[47%] min-w-[420px] max-w-[650px] flex-col border-r border-[var(--theme-border)] bg-[var(--theme-bg-canvas)]">
+          <div className="desk-panel flex w-[47%] min-w-[420px] max-w-[650px] flex-col border-r border-[var(--md-sys-outline-soft)] bg-[var(--md-sys-color-surface-container-low)]">
             {/* Refined 1-4 Page Tabs */}
             <nav
               aria-label="編集ページ切替"
               data-all-overflow={overflowPages.length === PAGE_TABS.length}
-              className="grid grid-cols-4 gap-1 border-b border-[var(--theme-border)] bg-[var(--theme-bg-subtle)] px-2 pt-2 pb-1.5"
+              className="grid grid-cols-4 gap-1 border-b border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container)] px-2 pt-2 pb-1.5"
             >
               {PAGE_TABS.map((tab, idx) => {
                 const isActive = activePage === tab.key
@@ -1508,10 +1509,10 @@ export function App() {
             role="status"
             onClick={() => setToast(null)}
             title="クリックして閉じる"
-            className={`fixed right-5 bottom-5 z-50 flex max-w-md cursor-pointer items-start gap-2 rounded-lg px-4 py-2.5 text-xs font-medium shadow-lg transition hover:opacity-95 ${
+            className={`fixed right-5 bottom-5 z-50 flex max-w-md cursor-pointer items-start gap-2 rounded-[var(--md-sys-shape-corner-small)] px-4 py-2.5 text-xs font-medium shadow-[var(--md-sys-elevation-level3)] transition hover:opacity-95 ${
               toast.tone === 'error'
-                ? 'bg-red-700 text-white'
-                : 'bg-slate-900/95 text-white'
+                ? 'bg-[var(--md-sys-color-error)] text-[var(--md-sys-color-on-error)]'
+                : 'bg-[var(--md-sys-color-inverse-surface)] text-[var(--md-sys-color-inverse-on-surface)]'
             }`}
           >
             <span className="leading-relaxed">{toast.message}</span>

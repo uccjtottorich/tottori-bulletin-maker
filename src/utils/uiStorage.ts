@@ -15,7 +15,7 @@ export const LEGACY_CUSTOM_DEFAULTS_KEY = 'tottori_bulletin_custom_defaults'
 export const LEGACY_PREVIEW_MODE_KEY = 'church-bulletin-maker:previewMode:v1'
 
 export type EditorViewMode = 'focus' | 'all'
-export type EditorTheme = 'sumire' | 'tigers'
+export type EditorTheme = 'default' | 'sumire' | 'tigers'
 
 const ALLOWED_PREVIEW_MODES = new Set<PreviewMode>([
   'single',
@@ -138,9 +138,10 @@ export function saveEditorViewMode(mode: EditorViewMode): void {
 export function loadEditorTheme(): EditorTheme {
   if (typeof localStorage === 'undefined') return 'sumire'
   try {
-    return localStorage.getItem(UI_EDITOR_THEME_KEY) === 'tigers'
-      ? 'tigers'
-      : 'sumire'
+    const raw = localStorage.getItem(UI_EDITOR_THEME_KEY)
+    if (raw === 'default') return 'default'
+    if (raw === 'tigers') return 'tigers'
+    return 'sumire'
   } catch {
     return 'sumire'
   }

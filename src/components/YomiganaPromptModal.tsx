@@ -45,13 +45,13 @@ export function YomiganaPromptModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--md-sys-color-scrim)]/45 p-4 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="yomigana-prompt-title"
     >
-      <div className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+      <div className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-[var(--md-sys-shape-corner-large)] border border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-lowest)] shadow-[var(--md-sys-elevation-level4)]">
+        <div className="flex items-center justify-between border-b border-[var(--md-sys-outline-hairline)] px-5 py-3.5">
           <div className="flex items-center gap-2">
             <BookOpen className="h-5 w-5 text-indigo-600" />
             <h2
@@ -87,7 +87,7 @@ export function YomiganaPromptModal({
               {missingNames.map((item) => (
                 <div
                   key={item.key}
-                  className="grid grid-cols-[minmax(6rem,42%)_1fr] items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"
+                  className="grid grid-cols-[minmax(6rem,42%)_1fr] items-center gap-2.5 rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-low)] px-3 py-2"
                 >
                   <span className="truncate font-bold text-slate-800">
                     {item.displayName}
@@ -108,7 +108,7 @@ export function YomiganaPromptModal({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 px-5 py-3">
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--md-sys-outline-hairline)] px-5 py-3">
             <button
               type="button"
               onClick={onCancel}

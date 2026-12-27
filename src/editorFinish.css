@@ -1,23 +1,26 @@
 /* Screen chrome only. The preview paper and print tree retain their own styles. */
 @media screen {
-  .editor-theme-root {
-    --desk-ink: #392d4a;
-    --desk-muted: #665e73;
-    --desk-edge: 9px;
-    --desk-shadow: 0 2px 5px #3c24450a, 0 6px 18px #3c244506;
-    --desk-mast: linear-gradient(110deg,#392853,#604184 64%,#50356f);
-    --desk-mark: linear-gradient(90deg,#bf9650,#f5dfac,#c5a25d);
-    --desk-paper: linear-gradient(150deg,#ebe6f0,#f4f1ed);
+  .editor-theme-root,
+  .editor-theme-root[data-theme="default"] {
+    --desk-ink: var(--md-sys-color-on-surface);
+    --desk-muted: var(--md-sys-color-on-surface-variant);
+    --desk-edge: var(--md-sys-shape-corner-small);
+    --desk-shadow: var(--md-sys-elevation-level1);
+    --desk-mast: linear-gradient(110deg, #253a6e, #3b5ba9 64%, #304c91);
+    --desk-mark: linear-gradient(90deg, #3b5ba9, #7c9ae6, #5a7ad0);
+    --desk-paper: var(--md-sys-color-surface-container);
+  }
+  .editor-theme-root[data-theme="sumire"] {
+    --desk-mast: linear-gradient(110deg, #3c2b57, #674b8e 64%, #523a74);
+    --desk-mark: linear-gradient(90deg, #b5924e, #ebd5a3, #c5a25d);
+    --desk-paper: var(--md-sys-color-surface-container);
   }
   .editor-theme-root[data-theme="tigers"] {
-    --desk-ink: #222225;
-    --desk-muted: #56575b;
-    --desk-edge: 5px;
-    --desk-shadow: 0 2px 4px #1111110b;
-    --desk-mast: linear-gradient(110deg,#151517,#29292b 65%,#18181a);
-    --desk-mark: repeating-linear-gradient(115deg,#f5c400 0 9px,#212123 9px 12px);
-    --desk-paper: linear-gradient(150deg,#dededb,#efefeb);
+    --desk-mast: linear-gradient(110deg, #1a1917, #2e2c28 65%, #1e1d1a);
+    --desk-mark: repeating-linear-gradient(115deg, #d4a600 0 9px, #2b2a27 9px 12px);
+    --desk-paper: var(--md-sys-color-surface-container);
   }
+
   .editor-theme-root > header {
     background: var(--desk-mast);
     border-color: var(--theme-accent);
@@ -26,66 +29,112 @@
   .editor-theme-root > header h1 { color: white; letter-spacing: .045em; }
   .editor-theme-root > header h1 + p { color: #ffffffd9; font-variant-numeric: tabular-nums; }
   .editor-theme-root > header .church-logo {
-    color: #f3d999;
+    color: #e6eefc;
     filter: drop-shadow(0 1px 2px #0004);
+  }
+  .editor-theme-root[data-theme="sumire"] > header .church-logo {
+    color: #f3d999;
   }
   .editor-theme-root > header .desktop-title > .church-logo {
     width: 34px;
     height: 34px;
   }
   .editor-theme-root[data-theme="tigers"] > header .church-logo {
-    color: var(--theme-primary-text);
+    color: var(--md-sys-color-on-primary);
   }
   .editor-theme-root > header button {
     border-radius: var(--desk-edge);
     box-shadow: 0 1px 3px #0002;
+    transition:
+      background-color var(--md-sys-motion-transition-fast),
+      filter var(--md-sys-motion-transition-fast);
   }
   .editor-theme-root > header button:has(.lucide-printer) {
-    background: #fff9ec;
+    background: #ffffff;
     color: var(--desk-ink);
     box-shadow: inset 0 0 0 1px var(--theme-accent);
   }
-  .editor-theme-root[data-theme="tigers"] > header button:has(.lucide-printer) { background: var(--theme-accent); }
+  .editor-theme-root[data-theme="sumire"] > header button:has(.lucide-printer) {
+    background: #fff9ec;
+  }
+  .editor-theme-root[data-theme="tigers"] > header button:has(.lucide-printer) {
+    background: var(--theme-accent);
+    color: var(--md-sys-color-on-tertiary);
+  }
   .editor-theme-root > header button:hover { filter: brightness(.94); }
   .editor-theme-root > header button:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+
   .editor-theme-root > main > div:last-child > div:first-child { background: var(--desk-paper); }
   .editor-theme-root .desk-panel {
+    background-color: var(--md-sys-color-surface-container-low);
     --color-slate-500: var(--desk-muted);
     --color-slate-600: var(--desk-muted);
     --color-slate-700: var(--desk-ink);
     --color-slate-800: var(--desk-ink);
   }
-  .desk-panel > nav { background: var(--theme-bg-surface); }
+  .desk-panel > nav {
+    background: var(--md-sys-color-surface-container);
+    border-bottom-color: var(--md-sys-outline-hairline);
+  }
   .desk-panel > nav > button {
     border-radius: var(--desk-edge);
     color: var(--desk-muted);
     background: transparent;
     box-shadow: none;
+    transition:
+      background-color var(--md-sys-motion-transition-fast),
+      color var(--md-sys-motion-transition-fast);
   }
-  .desk-panel > nav > button:hover { background: var(--theme-bg-subtle); }
+  .desk-panel > nav > button:hover {
+    background: var(--md-sys-state-hover-on-surface);
+    color: var(--md-sys-color-on-surface);
+  }
   .desk-panel > nav > button[aria-current] {
-    color: var(--theme-primary-text);
-    background: var(--theme-primary);
+    color: var(--md-sys-color-on-primary);
+    background: var(--md-sys-color-primary);
     box-shadow: inset 0 -2px var(--theme-accent);
   }
   .desk-panel > nav > button[aria-current] > span:first-child {
-    background: var(--theme-primary-text);
-    color: var(--theme-primary);
+    background: var(--md-sys-color-on-primary);
+    color: var(--md-sys-color-primary);
   }
   .desk-panel .tab-overflow { box-shadow: 0 0 0 1px white; }
-  .desk-panel nav[aria-label="編集メニュー"] { background: var(--theme-bg-canvas); }
-  .desk-panel nav[aria-label="編集メニュー"] button { border-radius: var(--desk-edge); }
+
+  .desk-panel nav[aria-label="編集メニュー"] {
+    background: var(--md-sys-color-surface-container-low);
+    border-color: var(--md-sys-outline-soft);
+    border-radius: var(--md-sys-shape-corner-medium);
+    box-shadow: var(--md-sys-elevation-level3);
+  }
+  .desk-panel nav[aria-label="編集メニュー"] button {
+    border-radius: var(--desk-edge);
+    transition:
+      background-color var(--md-sys-motion-transition-fast),
+      border-color var(--md-sys-motion-transition-fast);
+  }
   .desk-panel nav[aria-label="編集メニュー"] button:not([aria-current]):hover {
-    background: var(--theme-primary-soft); border-color: var(--theme-accent);
+    background: var(--md-sys-state-hover-primary);
+    border-color: var(--theme-accent);
   }
   .editor-theme-root[data-theme] .desk-panel nav[aria-label="編集メニュー"] button[aria-current] {
-    color: var(--theme-primary); background: var(--theme-primary-soft); border-color: var(--theme-primary);
+    color: var(--md-sys-color-on-primary-container);
+    background: var(--md-sys-color-primary-container);
+    border-color: var(--md-sys-color-primary);
   }
   .desk-panel nav[aria-label="編集メニュー"] button[aria-current] > span[id] {
-    background: var(--theme-primary); color: var(--theme-primary-text);
+    background: var(--md-sys-color-primary);
+    color: var(--md-sys-color-on-primary);
   }
-  .desk-panel :is(.page-density,section.rounded-lg) {
-    border-radius: var(--desk-edge); box-shadow: var(--desk-shadow);
+
+  /* M3 Surface Container Hierarchy: card sits cleanly on surface-container-low */
+  .desk-panel :is(.page-density, section.rounded-lg) {
+    background-color: var(--md-sys-color-surface-container-lowest);
+    border-color: var(--md-sys-outline-hairline);
+    border-radius: var(--md-sys-shape-corner-medium);
+    box-shadow: var(--md-sys-elevation-level1);
+  }
+  .desk-panel :is(.page-density, section.rounded-lg) div.rounded-md {
+    border-radius: var(--md-sys-shape-corner-small);
   }
   .desk-panel h3 {
     display: flex; align-items: center; gap: 7px;
@@ -97,10 +146,11 @@
   }
   [data-theme="tigers"] .desk-panel h3::before { width: 12px; background: var(--desk-mark); border-radius: 0; }
   .desk-panel button:has(> [data-testid="order-item-number"]):hover {
-    background: var(--theme-primary-soft); box-shadow: inset 3px 0 var(--theme-accent);
+    background: var(--md-sys-state-hover-primary);
+    box-shadow: inset 3px 0 var(--theme-accent);
   }
   .desk-panel :is(button,input,textarea,select):focus-visible {
-    outline: 2px solid var(--theme-primary); outline-offset: -2px;
+    outline: 2px solid var(--md-sys-color-primary); outline-offset: -2px;
   }
 }
 
@@ -108,8 +158,8 @@
 @media screen {
   .preview-canvas[data-art] {
     --art-veil: 56%;
-    --veil: color-mix(in srgb, var(--theme-bg-canvas) var(--art-veil), transparent);
-    background-image: linear-gradient(var(--veil),var(--veil)), var(--preview-illustration,none);
+    --veil: color-mix(in srgb, var(--md-sys-color-surface-container) var(--art-veil), transparent);
+    background-image: linear-gradient(var(--veil), var(--veil)), var(--preview-illustration, none);
     background-position: center;
     background-repeat: no-repeat;
     background-size: 100% 100%;

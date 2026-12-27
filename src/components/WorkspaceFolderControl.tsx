@@ -77,7 +77,7 @@ export function WorkspaceFolderControl({
 
   if (!supported) {
     return (
-      <section className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+      <section className="rounded-[var(--md-sys-shape-corner-medium)] border border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-low)] p-3.5">
         <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
           <FolderOpen className="h-4 w-4 text-slate-500" />
           <span>作業フォルダ連携（非対応ブラウザ）</span>
@@ -206,7 +206,7 @@ export function WorkspaceFolderControl({
   }
 
   return (
-    <section className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xs">
+    <section className="overflow-hidden rounded-[var(--md-sys-shape-corner-medium)] border border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-lowest)] shadow-[var(--md-sys-elevation-level1)]">
       {/* Connected folder header */}
       <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-teal-50/60 px-3.5 py-2.5">
         <div className="min-w-0">

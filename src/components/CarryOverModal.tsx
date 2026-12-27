@@ -17,13 +17,13 @@ export function CarryOverModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--md-sys-color-scrim)]/45 p-4 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="carry-over-title"
     >
-      <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+      <div className="w-full max-w-lg rounded-[var(--md-sys-shape-corner-large)] border border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-lowest)] shadow-[var(--md-sys-elevation-level4)]">
+        <div className="flex items-center justify-between border-b border-[var(--md-sys-outline-hairline)] px-5 py-3.5">
           <div className="flex items-center gap-2">
             <CalendarPlus className="h-5 w-5 text-indigo-600" />
             <h2
@@ -54,7 +54,7 @@ export function CarryOverModal({
             </span>
           </div>
 
-          <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+          <div className="space-y-2 rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-low)] p-3">
             <p className="font-bold text-slate-800">更新・昇格される項目</p>
             <ul className="list-disc space-y-1 pl-4">
               <li>
@@ -103,7 +103,7 @@ export function CarryOverModal({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-slate-200 px-5 py-3">
+        <div className="flex items-center justify-end gap-2 border-t border-[var(--md-sys-outline-hairline)] px-5 py-3">
           <button
             type="button"
             onClick={onCancel}

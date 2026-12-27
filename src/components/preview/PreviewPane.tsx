@@ -286,23 +286,23 @@ export function PreviewPane({
   }
 
   return (
-    <div className="flex h-full flex-col bg-[var(--theme-bg-subtle)]">
+    <div className="flex h-full flex-col bg-[var(--md-sys-color-surface-container)]">
       {/* Preview Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--theme-border)] bg-[var(--theme-bg-surface)] px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-low)] px-3 py-2">
         <div
           role="tablist"
           aria-label="プレビュー表示モード"
-          className="flex items-center gap-1 rounded-lg bg-[var(--theme-bg-subtle)] p-0.5"
+          className="flex items-center gap-1 rounded-[var(--md-sys-shape-corner-small)] bg-[var(--md-sys-color-surface-container-high)] p-0.5"
         >
           <button
             type="button"
             role="tab"
             aria-selected={previewMode === 'single'}
             onClick={() => onPreviewModeChange('single')}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] px-2.5 py-1 text-xs font-semibold transition ${
               previewMode === 'single'
-                ? 'bg-[var(--theme-bg-surface)] text-[var(--theme-primary)] shadow-2xs ring-1 ring-[var(--theme-accent)]/60'
-                : 'text-slate-600 hover:text-[var(--theme-text-main)]'
+                ? 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-primary)] shadow-2xs ring-1 ring-[var(--theme-accent)]/60'
+                : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-state-hover-on-surface)] hover:text-[var(--md-sys-color-on-surface)]'
             }`}
           >
             <FileText className="h-3.5 w-3.5" />
@@ -313,10 +313,10 @@ export function PreviewPane({
             role="tab"
             aria-selected={previewMode === 'sequential'}
             onClick={() => onPreviewModeChange('sequential')}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] px-2.5 py-1 text-xs font-semibold transition ${
               previewMode === 'sequential'
-                ? 'bg-[var(--theme-bg-surface)] text-[var(--theme-primary)] shadow-2xs ring-1 ring-[var(--theme-accent)]/60'
-                : 'text-slate-600 hover:text-[var(--theme-text-main)]'
+                ? 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-primary)] shadow-2xs ring-1 ring-[var(--theme-accent)]/60'
+                : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-state-hover-on-surface)] hover:text-[var(--md-sys-color-on-surface)]'
             }`}
           >
             <ListOrdered className="h-3.5 w-3.5" />
@@ -327,10 +327,10 @@ export function PreviewPane({
             role="tab"
             aria-selected={previewMode === 'imposition'}
             onClick={() => onPreviewModeChange('imposition')}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] px-2.5 py-1 text-xs font-semibold transition ${
               previewMode === 'imposition'
-                ? 'bg-[var(--theme-bg-surface)] text-[var(--theme-primary)] shadow-2xs ring-1 ring-[var(--theme-accent)]/60'
-                : 'text-slate-600 hover:text-[var(--theme-text-main)]'
+                ? 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-primary)] shadow-2xs ring-1 ring-[var(--theme-accent)]/60'
+                : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-state-hover-on-surface)] hover:text-[var(--md-sys-color-on-surface)]'
             }`}
           >
             <Columns2 className="h-3.5 w-3.5" />
