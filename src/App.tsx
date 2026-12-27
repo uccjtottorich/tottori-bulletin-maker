@@ -1034,7 +1034,7 @@ export function App() {
               <button
                 type="button"
                 onClick={handleUndoSnapshot}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--md-sys-shape-corner-full)] border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100"
                 title={`${undoSnapshot.label} に戻します`}
               >
                 <Undo2 className="h-3.5 w-3.5" />
@@ -1045,7 +1045,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setCarryOverOpen(true)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--md-sys-shape-corner-full)] border border-transparent bg-[var(--md-sys-color-primary-container)] px-3 py-1.5 text-xs font-semibold text-[var(--md-sys-color-on-primary-container)] transition hover:brightness-95"
               title="今週の内容を元に次週の週報ドラフトを一括生成します"
             >
               <CalendarPlus className="h-3.5 w-3.5" />
@@ -1069,7 +1069,7 @@ export function App() {
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[var(--theme-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--theme-primary-text)] shadow-2xs transition hover:bg-[var(--theme-primary-hover)]"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--md-sys-shape-corner-full)] bg-[var(--md-sys-cta-bg)] px-3.5 py-1.5 text-xs font-bold text-[var(--md-sys-cta-text)] shadow-[var(--md-sys-elevation-level2)] transition"
               title="A4横・両面面付け（[4|1]・[2|3]）で印刷またはPDF保存します"
             >
               <Printer className="h-3.5 w-3.5" />
@@ -1079,10 +1079,10 @@ export function App() {
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[var(--theme-border)] bg-[var(--theme-bg-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--theme-text-main)] transition hover:bg-[var(--theme-bg-subtle)]"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--md-sys-shape-corner-full)] border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20"
               title="作業フォルダ連動・Excelマスター・年度別JSON保管庫・全体設定を開く"
             >
-              <FolderOpen className="h-3.5 w-3.5 text-[var(--theme-primary)]" />
+              <FolderOpen className="h-3.5 w-3.5 opacity-90" />
               データ・保管庫
               {workspace.dirHandle && !workspace.needsReconnect && (
                 <span className="h-2 w-2 rounded-full bg-teal-500" />
@@ -1202,21 +1202,19 @@ export function App() {
                         : tab.label
                     }
                     onClick={() => handleLeftTabClick(tab.key)}
-                    className={`group relative flex min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 py-2 text-xs font-bold transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--theme-primary)] ${
-                      isActive && isOver
-                        ? 'bg-[var(--theme-bg-surface)] text-[var(--theme-primary)] shadow-2xs ring-1 ring-[var(--theme-accent)]'
-                        : isActive
-                          ? 'bg-[var(--theme-bg-surface)] text-[var(--theme-primary)] shadow-2xs ring-1 ring-[var(--theme-accent)]'
-                          : isOver
-                            ? 'bg-red-50/70 text-[var(--theme-text-main)] ring-1 ring-red-200 hover:bg-red-50'
-                            : 'text-slate-600 hover:bg-[var(--theme-bg-surface)]/75 hover:text-[var(--theme-text-main)]'
+                    className={`group relative flex min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-[var(--md-sys-shape-corner-full)] px-2 py-2 text-xs font-bold transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--md-sys-color-primary)] ${
+                      isActive
+                        ? 'bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]'
+                        : isOver
+                          ? 'bg-red-50/70 text-[var(--md-sys-color-on-surface)] ring-1 ring-red-200 hover:bg-red-50'
+                          : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-state-hover-on-surface)] hover:text-[var(--md-sys-color-on-surface)]'
                     }`}
                   >
                     <span
                       className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
                         isActive
-                          ? 'bg-[var(--theme-primary)] text-[var(--theme-primary-text)]'
-                          : 'bg-[var(--theme-border)] text-[var(--theme-text-main)]'
+                          ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                          : 'bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface-variant)]'
                       }`}
                     >
                       {tab.num}

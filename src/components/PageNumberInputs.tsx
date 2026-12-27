@@ -62,7 +62,7 @@ export function PageNumberInput({
         if (draft !== null) commit(draft)
         onBlur?.(e)
       }}
-      className={`rounded-md border border-slate-300 bg-white px-1.5 py-1 text-sm text-slate-900 tabular-nums shadow-2xs transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none ${className}`}
+      className={`rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-1.5 py-1 text-sm text-[var(--md-sys-color-on-surface)] tabular-nums transition-[border-color,box-shadow,background-color] duration-150 hover:border-[var(--md-sys-color-outline)] focus:border-[var(--md-sys-color-primary)] focus:ring-2 focus:ring-[var(--md-sys-focus-ring)] focus:outline-none ${className}`}
       {...rest}
     />
   )
@@ -95,7 +95,7 @@ export function ScripturePageField({
         aria-label={`${ariaLabelBase}の旧約/新約`}
         value={normalizeTestament(testament)}
         onChange={(e) => onChangeTestament(normalizeTestament(e.target.value))}
-        className="cursor-pointer rounded-md border border-slate-300 bg-white px-1 py-1 text-xs font-medium text-slate-800 shadow-2xs focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none"
+        className="cursor-pointer rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-1.5 py-1 text-xs font-medium text-[var(--md-sys-color-on-surface)] transition-[border-color,box-shadow,background-color] duration-150 hover:border-[var(--md-sys-color-outline)] focus:border-[var(--md-sys-color-primary)] focus:ring-2 focus:ring-[var(--md-sys-focus-ring)] focus:outline-none"
       >
         {BIBLE_TESTAMENTS.map((t) => (
           <option key={t} value={t}>

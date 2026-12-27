@@ -121,12 +121,12 @@ export function CardTuningToggleButton({
       }}
       aria-expanded={open}
       title={label}
-      className={`relative inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border whitespace-nowrap transition ${
-        compact ? 'px-1.5 py-1 text-[11px]' : 'px-2 py-1 text-[11px]'
+      className={`relative inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-[var(--md-sys-shape-corner-full)] border whitespace-nowrap transition ${
+        compact ? 'px-2 py-1 text-[11px]' : 'px-2.5 py-1 text-[11px]'
       } font-medium ${
         open
-          ? 'border-[var(--theme-accent)] bg-[var(--theme-primary-soft)] text-[var(--theme-primary)]'
-          : 'border-[var(--theme-border)] bg-[var(--theme-bg-subtle)] text-slate-600 hover:border-[var(--theme-accent)] hover:text-[var(--theme-text-main)]'
+          ? 'border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]'
+          : 'border-[var(--md-sys-color-outline-variant)] bg-transparent text-[var(--md-sys-color-on-surface-variant)] hover:border-[var(--md-sys-color-outline)] hover:bg-[var(--md-sys-state-hover-primary)] hover:text-[var(--md-sys-color-on-surface)]'
       }`}
     >
       <Settings

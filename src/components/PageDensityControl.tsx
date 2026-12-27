@@ -222,10 +222,10 @@ export function PageDensityControl({
             type="button"
             onClick={onAutoFit}
             title={`${pageLabel}を自動調整`}
-            className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-[var(--md-sys-shape-corner-full)] px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
               isOverflow
-                ? 'bg-[var(--theme-primary)] text-[var(--theme-primary-text)] shadow-2xs hover:bg-[var(--theme-primary-hover)]'
-                : 'border border-[var(--theme-border)] bg-[var(--theme-primary-soft)] text-[var(--theme-primary)] hover:border-[var(--theme-accent)]'
+                ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-[var(--md-sys-elevation-level1)] hover:brightness-95'
+                : 'border border-transparent bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] hover:brightness-95'
             }`}
           >
             <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -286,14 +286,14 @@ export function PageDensityControl({
                   setHelpPinned(true)
                 }
               }}
-              className={`inline-flex h-[26px] w-[26px] shrink-0 cursor-pointer items-center justify-center rounded-md border transition ${
+              className={`inline-flex h-[26px] w-[26px] shrink-0 cursor-pointer items-center justify-center rounded-[var(--md-sys-shape-corner-full)] border transition ${
                 isOverflow
                   ? helpOpen
                     ? 'border-red-400 bg-red-100 text-red-700'
                     : 'border-red-200 bg-red-50 text-red-600 hover:border-red-300 hover:bg-red-100'
                   : helpOpen
-                    ? 'border-[var(--theme-accent)] bg-[var(--theme-primary-soft)] text-[var(--theme-primary)]'
-                    : 'border-[var(--theme-border)] bg-[var(--theme-bg-subtle)] text-slate-600 hover:border-[var(--theme-accent)] hover:text-[var(--theme-text-main)]'
+                    ? 'border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]'
+                    : 'border-[var(--md-sys-color-outline-variant)] bg-transparent text-[var(--md-sys-color-on-surface-variant)] hover:border-[var(--md-sys-color-outline)] hover:bg-[var(--md-sys-state-hover-primary)] hover:text-[var(--md-sys-color-on-surface)]'
               }`}
             >
               <Info className="h-3.5 w-3.5" aria-hidden="true" />

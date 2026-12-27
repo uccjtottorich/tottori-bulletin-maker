@@ -168,16 +168,16 @@ export function DataArchiveDrawer({
             <div
               role="group"
               aria-label="テーマ切替"
-              className="inline-flex rounded-[var(--md-sys-shape-corner-small)] bg-[var(--md-sys-color-surface-container-high)] p-0.5"
+              className="inline-flex rounded-[var(--md-sys-shape-corner-full)] bg-[var(--md-sys-color-surface-container-high)] p-0.5"
             >
               <button
                 type="button"
                 aria-pressed={editorTheme === 'default'}
                 onClick={() => onThemeChange('default')}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded-[6px] px-2 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-[var(--md-sys-shape-corner-full)] px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
                   editorTheme === 'default'
-                    ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-2xs'
-                    : 'text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-state-hover-on-surface)]'
+                    ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-[var(--md-sys-elevation-level1)]'
+                    : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-state-hover-on-surface)] hover:text-[var(--md-sys-color-on-surface)]'
                 }`}
               >
                 <span
@@ -193,10 +193,10 @@ export function DataArchiveDrawer({
                 type="button"
                 aria-pressed={editorTheme === 'sumire'}
                 onClick={() => onThemeChange('sumire')}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded-[6px] px-2 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-[var(--md-sys-shape-corner-full)] px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
                   editorTheme === 'sumire'
-                    ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-2xs'
-                    : 'text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-state-hover-on-surface)]'
+                    ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-[var(--md-sys-elevation-level1)]'
+                    : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-state-hover-on-surface)] hover:text-[var(--md-sys-color-on-surface)]'
                 }`}
               >
                 <span
@@ -212,10 +212,10 @@ export function DataArchiveDrawer({
                 type="button"
                 aria-pressed={editorTheme === 'tigers'}
                 onClick={() => onThemeChange('tigers')}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded-[6px] px-2 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-[var(--md-sys-shape-corner-full)] px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
                   editorTheme === 'tigers'
-                    ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-2xs'
-                    : 'text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-state-hover-on-surface)]'
+                    ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-[var(--md-sys-elevation-level1)]'
+                    : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-state-hover-on-surface)] hover:text-[var(--md-sys-color-on-surface)]'
                 }`}
               >
                 <span

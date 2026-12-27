@@ -200,7 +200,7 @@ function OrderDisplayOptions({
         aria-expanded={open}
         aria-controls={menuId}
         onClick={() => setOpen(!open)}
-        className="flex h-7 w-8 cursor-pointer items-center justify-center rounded-md border border-slate-200 text-slate-600 hover:bg-indigo-50 focus-visible:outline-indigo-600 aria-expanded:border-indigo-300 aria-expanded:bg-indigo-50 aria-expanded:text-indigo-700"
+        className="flex h-7 w-8 cursor-pointer items-center justify-center rounded-[var(--md-sys-shape-corner-full)] border border-[var(--md-sys-color-outline-variant)] bg-transparent text-[var(--md-sys-color-on-surface-variant)] transition hover:border-[var(--md-sys-color-outline)] hover:bg-[var(--md-sys-state-hover-primary)] hover:text-[var(--md-sys-color-on-surface)] focus-visible:outline-[var(--md-sys-color-primary)] aria-expanded:border-[var(--md-sys-color-primary)] aria-expanded:bg-[var(--md-sys-color-primary-container)] aria-expanded:text-[var(--md-sys-color-on-primary-container)]"
       >
         <Ellipsis aria-hidden="true" className="size-4" />
       </button>
@@ -210,7 +210,7 @@ function OrderDisplayOptions({
         hidden={!open}
         role="group"
         aria-label="式順の表示オプション"
-        className="absolute top-full right-0 z-10 mt-1 w-36 scroll-mb-3 rounded-lg border border-slate-200 bg-white p-1 text-xs text-slate-700 shadow-lg"
+        className="absolute top-full right-0 z-10 mt-1 w-36 scroll-mb-3 rounded-[var(--md-sys-shape-corner-medium)] border border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-low)] p-1 text-xs text-[var(--md-sys-color-on-surface)] shadow-[var(--md-sys-elevation-level2)]"
       >
         {[
           { label: 'すべて開く', run: onOpenAll },
@@ -219,7 +219,7 @@ function OrderDisplayOptions({
           <button
             key={label}
             type="button"
-            className="block w-full cursor-pointer rounded px-3 py-2 text-left hover:bg-indigo-50 focus-visible:bg-indigo-50 focus-visible:outline-indigo-600"
+            className="block w-full cursor-pointer rounded-[var(--md-sys-shape-corner-small)] px-3 py-2 text-left transition hover:bg-[var(--md-sys-state-hover-primary)] focus-visible:bg-[var(--md-sys-state-focus-primary)] focus-visible:outline-[var(--md-sys-color-primary)]"
             onClick={() => {
               run()
               dismiss()
@@ -258,18 +258,18 @@ function OrderRow({
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={onToggle}
-        className={`${orderColumns} w-full cursor-pointer py-2 text-left text-xs hover:bg-indigo-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-600 ${open ? 'bg-indigo-50 text-indigo-900' : 'text-slate-700'}`}
+        className={`${orderColumns} w-full cursor-pointer py-2 text-left text-xs transition-[background-color,color] duration-150 hover:bg-[var(--md-sys-state-hover-primary)] active:bg-[var(--md-sys-state-pressed-primary)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--md-sys-color-primary)] ${open ? 'bg-[var(--md-sys-color-primary-container)]/60 text-[var(--md-sys-color-on-primary-container)]' : 'text-[var(--md-sys-color-on-surface)]'}`}
       >
-        <span data-testid="order-item-number" className="w-6 text-center text-slate-500 tabular-nums">
+        <span data-testid="order-item-number" className="w-6 text-center text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
           {number}
         </span>
-        <span className="font-bold text-indigo-600">{item.stand && '◎'}</span>
+        <span className="font-bold text-[var(--md-sys-color-primary)]">{item.stand && '◎'}</span>
         <span className="truncate font-semibold" title={item.label}>{item.label || '式順名未入力'}</span>
         <span className="truncate" title={content}>{content}</span>
-        <span className="truncate text-center text-slate-500" title={item.leader}>{item.leader}</span>
-        <ChevronRight className={`size-3.5 ${open ? 'rotate-90 text-indigo-600' : 'text-slate-400'}`} />
+        <span className="truncate text-center text-[var(--md-sys-color-on-surface-variant)]" title={item.leader}>{item.leader}</span>
+        <ChevronRight className={`size-3.5 transition-transform duration-150 ${open ? 'rotate-90 text-[var(--md-sys-color-primary)]' : 'text-[var(--md-sys-color-on-surface-variant)]/70'}`} />
       </button>
-      <div id={bodyId} hidden={!open} className="space-y-2 bg-indigo-50/50 p-2">
+      <div id={bodyId} hidden={!open} className="space-y-2 bg-[var(--md-sys-color-surface-container-low)] p-2.5">
         {open && children}
       </div>
     </div>
@@ -823,10 +823,10 @@ export function Page1Editor({
           <button
             type="button"
             onClick={handleToggleAddForm}
-            className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition ${
+            className={`inline-flex cursor-pointer items-center gap-1 rounded-[var(--md-sys-shape-corner-full)] border border-transparent px-2.5 py-1 text-[11px] font-semibold transition ${
               addFormOpen
-                ? 'border-indigo-500 bg-indigo-600 text-white'
-                : 'border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
+                ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-[var(--md-sys-elevation-level1)]'
+                : 'bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] hover:brightness-95'
             }`}
           >
             <Plus className="h-3.5 w-3.5" />
@@ -870,14 +870,14 @@ export function Page1Editor({
               })
             }}
             title="数字・英字を全角に整形し、ページ表記を半角小文字（p.XX / pp.XX）に統一"
-            className="cursor-pointer rounded-md border border-slate-300 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100"
+            className="cursor-pointer rounded-[var(--md-sys-shape-corner-full)] border border-[var(--md-sys-color-outline-variant)] bg-transparent px-2.5 py-1 text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)] transition hover:border-[var(--md-sys-color-outline)] hover:bg-[var(--md-sys-state-hover-primary)] hover:text-[var(--md-sys-color-on-surface)]"
           >
             数字表記を整える
           </button>
-          <div className="ml-auto flex items-center gap-1 text-[11px] font-semibold text-indigo-700">
+          <div className="ml-auto flex items-center gap-1 text-[11px] font-semibold text-[var(--md-sys-color-primary)]">
             <button
               type="button"
-              className="cursor-pointer rounded px-1.5 py-1 hover:bg-indigo-50"
+              className="cursor-pointer rounded-[var(--md-sys-shape-corner-full)] px-2 py-1 transition hover:bg-[var(--md-sys-state-hover-primary)] active:bg-[var(--md-sys-state-pressed-primary)]"
               onClick={() => {
                 const variableIds = orderItems
                   .filter(
@@ -1076,8 +1076,8 @@ export function Page1Editor({
           </div>
         </CollapsibleTuningDrawer>
 
-        <div className="@container divide-y divide-slate-200 overflow-hidden rounded-md border border-slate-200">
-          <div aria-hidden="true" className={`${orderColumns} bg-slate-50 py-1.5 text-[11px] font-medium text-slate-500`}>
+        <div className="@container divide-y divide-[var(--md-sys-outline-hairline)] overflow-hidden rounded-[var(--md-sys-shape-corner-medium)] border border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-lowest)]">
+          <div aria-hidden="true" className={`${orderColumns} bg-[var(--md-sys-color-surface-container-low)] py-1.5 text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]`}>
             <span className="text-center">No.</span>
             <span>◎</span>
             <span>式順名</span>

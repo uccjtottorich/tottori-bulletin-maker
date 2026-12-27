@@ -195,7 +195,7 @@ export function Page4Editor({
                 }))
               }}
               title="数字・英字を全角に整形し、ページ表記を半角小文字（p.XX / pp.XX）に統一"
-              className="cursor-pointer rounded-md border border-slate-300 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100"
+              className="cursor-pointer rounded-[var(--md-sys-shape-corner-full)] border border-[var(--md-sys-color-outline-variant)] bg-transparent px-2.5 py-1 text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)] transition hover:border-[var(--md-sys-color-outline)] hover:bg-[var(--md-sys-state-hover-primary)] hover:text-[var(--md-sys-color-on-surface)]"
             >
               数字表記を整える
             </button>

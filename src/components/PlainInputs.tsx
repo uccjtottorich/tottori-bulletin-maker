@@ -69,11 +69,11 @@ export function PlainInput({
 
   const resolvedClassName = [
     hasWidthClass ? '' : 'w-full',
-    'rounded-md border border-slate-300 bg-white',
+    'rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)]',
     hasPxClass ? '' : 'px-2.5',
     hasPyClass ? '' : 'py-1.5',
     hasFontSizeClass ? '' : 'text-sm',
-    'text-slate-900 shadow-2xs transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none',
+    'text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/65 transition-[border-color,box-shadow,background-color] duration-150 hover:border-[var(--md-sys-color-outline)] focus:border-[var(--md-sys-color-primary)] focus:ring-2 focus:ring-[var(--md-sys-focus-ring)] focus:outline-none',
     className,
   ]
     .filter(Boolean)
@@ -146,7 +146,7 @@ export function PlainTextarea({
       value={value}
       onChange={(e) => onChange(sanitizePlainText(e.target.value, true))}
       onPaste={handlePaste}
-      className={`w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm leading-relaxed text-slate-900 shadow-2xs transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none ${className}`}
+      className={`w-full rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-2.5 py-1.5 text-sm leading-relaxed text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/65 transition-[border-color,box-shadow,background-color] duration-150 hover:border-[var(--md-sys-color-outline)] focus:border-[var(--md-sys-color-primary)] focus:ring-2 focus:ring-[var(--md-sys-focus-ring)] focus:outline-none ${className}`}
       {...rest}
     />
   )

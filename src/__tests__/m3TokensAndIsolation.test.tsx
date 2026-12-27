@@ -84,8 +84,40 @@ describe('M3 디자인 토큰・3종 테마 매핑・인쇄/미리보기 격리'
     expect(uncommented).toContain('--md-sys-state-hover-opacity: 0.08;')
     expect(uncommented).toContain('--md-sys-state-focus-opacity: 0.12;')
     expect(uncommented).toContain('--md-sys-state-pressed-opacity: 0.12;')
+    expect(uncommented).toContain('--md-sys-focus-ring:')
     expect(uncommented).toContain('--md-sys-motion-transition-fast:')
     expect(uncommented).toContain('--md-sys-motion-transition-standard:')
+
+    // Step 2 high-emphasis header CTA tokens defined across all 3 themes
+    expect(uncommented.match(/--md-sys-cta-bg:/g)?.length).toBe(3)
+    expect(uncommented.match(/--md-sys-cta-text:/g)?.length).toBe(3)
+  })
+
+  it('상단 헤더 버튼 위계가 M3 토큰 기반으로 적용되고 次週へ繰越에 하드코딩 emerald 클래스가 제거되었다', () => {
+    const view = render(<App />)
+    const root = view.container.querySelector('.editor-theme-root') as HTMLElement
+
+    const printBtn = view.getByRole('button', { name: /印刷 \/ PDF保存/ })
+    const carryOverBtn = view.getByRole('button', { name: /次週へ繰越/ })
+    const drawerBtn = view.getByRole('button', { name: /データ・保管庫/ })
+
+    expect(printBtn.className).toContain('--md-sys-cta-bg')
+    expect(printBtn.className).toContain('--md-sys-cta-text')
+    expect(printBtn.className).toContain('--md-sys-shape-corner-full')
+
+    expect(carryOverBtn.className).toContain('--md-sys-color-primary-container')
+    expect(carryOverBtn.className).not.toContain('emerald')
+    expect(carryOverBtn.className).not.toContain('teal')
+
+    expect(drawerBtn.className).toContain('--md-sys-shape-corner-full')
+
+    for (const theme of ['default', 'sumire', 'tigers'] as const) {
+      root.setAttribute('data-theme', theme)
+      expect(root.getAttribute('data-theme')).toBe(theme)
+      expect(view.getByRole('button', { name: /印刷 \/ PDF保存/ })).toBeTruthy()
+      expect(view.getByRole('button', { name: /次週へ繰越/ })).toBeTruthy()
+      expect(view.getByRole('button', { name: /データ・保管庫/ })).toBeTruthy()
+    }
   })
 
   it('データ・保管庫에서 기본(default)・すみれ(sumire)・タイガース(tigers) 3종 테마를 전환하고 유지하며 JSON에는 누출되지 않는다', () => {

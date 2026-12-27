@@ -200,7 +200,7 @@ export function PreviewPane({
               onSelectPage(pageKey)
               onAutoFit(pageKey)
             }}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-[var(--theme-bg-surface)] px-2 py-1 text-[11px] font-semibold text-[var(--theme-primary)] ring-1 ring-[var(--theme-border)] transition hover:border-[var(--theme-accent)] hover:bg-[var(--theme-primary-soft)]"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--md-sys-shape-corner-full)] border border-transparent bg-[var(--md-sys-color-primary-container)] px-2.5 py-1 text-[11px] font-semibold text-[var(--md-sys-color-on-primary-container)] transition hover:brightness-95"
             title={`${PAGE_LABELS[pageKey]}の行間・文字サイズを自動調整`}
           >
             <Sparkles className="h-3 w-3" />
@@ -292,16 +292,16 @@ export function PreviewPane({
         <div
           role="tablist"
           aria-label="プレビュー表示モード"
-          className="flex items-center gap-1 rounded-[var(--md-sys-shape-corner-small)] bg-[var(--md-sys-color-surface-container-high)] p-0.5"
+          className="flex items-center gap-1 rounded-[var(--md-sys-shape-corner-full)] bg-[var(--md-sys-color-surface-container-high)] p-0.5"
         >
           <button
             type="button"
             role="tab"
             aria-selected={previewMode === 'single'}
             onClick={() => onPreviewModeChange('single')}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] px-2.5 py-1 text-xs font-semibold transition ${
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--md-sys-shape-corner-full)] px-2.5 py-1 text-xs font-semibold transition ${
               previewMode === 'single'
-                ? 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-primary)] shadow-2xs ring-1 ring-[var(--theme-accent)]/60'
+                ? 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-primary)] shadow-[var(--md-sys-elevation-level1)]'
                 : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-state-hover-on-surface)] hover:text-[var(--md-sys-color-on-surface)]'
             }`}
           >
@@ -313,9 +313,9 @@ export function PreviewPane({
             role="tab"
             aria-selected={previewMode === 'sequential'}
             onClick={() => onPreviewModeChange('sequential')}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] px-2.5 py-1 text-xs font-semibold transition ${
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--md-sys-shape-corner-full)] px-2.5 py-1 text-xs font-semibold transition ${
               previewMode === 'sequential'
-                ? 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-primary)] shadow-2xs ring-1 ring-[var(--theme-accent)]/60'
+                ? 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-primary)] shadow-[var(--md-sys-elevation-level1)]'
                 : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-state-hover-on-surface)] hover:text-[var(--md-sys-color-on-surface)]'
             }`}
           >
@@ -327,9 +327,9 @@ export function PreviewPane({
             role="tab"
             aria-selected={previewMode === 'imposition'}
             onClick={() => onPreviewModeChange('imposition')}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] px-2.5 py-1 text-xs font-semibold transition ${
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--md-sys-shape-corner-full)] px-2.5 py-1 text-xs font-semibold transition ${
               previewMode === 'imposition'
-                ? 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-primary)] shadow-2xs ring-1 ring-[var(--theme-accent)]/60'
+                ? 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-primary)] shadow-[var(--md-sys-elevation-level1)]'
                 : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-state-hover-on-surface)] hover:text-[var(--md-sys-color-on-surface)]'
             }`}
           >
@@ -351,11 +351,11 @@ export function PreviewPane({
               try { localStorage.setItem(artKey, showArt ? 'off' : 'on') }
               catch { /* Still usable when browser storage is disabled. */ }
             }}
-            className="shrink-0 cursor-pointer rounded border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-600 aria-pressed:border-indigo-400 aria-pressed:bg-indigo-50 aria-pressed:text-indigo-800"
+            className="shrink-0 cursor-pointer rounded-[var(--md-sys-shape-corner-full)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-2.5 py-1 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] transition hover:bg-[var(--md-sys-state-hover-primary)] aria-pressed:border-[var(--md-sys-color-primary)] aria-pressed:bg-[var(--md-sys-color-primary-container)] aria-pressed:text-[var(--md-sys-color-on-primary-container)]"
           >
             背景 {showArt ? 'ON' : 'OFF'}
           </button>
-          <div className="flex items-center gap-1 text-xs text-slate-600">
+          <div className="flex items-center gap-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
             <ZoomIn className="h-3.5 w-3.5" />
             <select
               aria-label="プレビュー拡大率"
@@ -366,7 +366,7 @@ export function PreviewPane({
                 setZoomSetting(next)
                 savePreviewZoom(next)
               }}
-              className="cursor-pointer rounded border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none"
+              className="cursor-pointer rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-2 py-1 text-xs font-medium text-[var(--md-sys-color-on-surface)] transition hover:border-[var(--md-sys-color-outline)] focus:border-[var(--md-sys-color-primary)] focus:ring-2 focus:ring-[var(--md-sys-focus-ring)] focus:outline-none"
             >
               <option value="auto">
                 自動 ({Math.round(autoScale * 100)}%)

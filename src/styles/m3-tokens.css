@@ -46,6 +46,13 @@
     --md-sys-state-focus-opacity: 0.12;
     --md-sys-state-pressed-opacity: 0.12;
     --md-sys-state-dragged-opacity: 0.16;
+    --md-sys-focus-ring: color-mix(
+      in srgb,
+      var(--md-sys-color-primary) 24%,
+      transparent
+    );
+    --md-sys-state-hover-on-dark: color-mix(in srgb, #ffffff 12%, transparent);
+    --md-sys-state-pressed-on-dark: color-mix(in srgb, #ffffff 18%, transparent);
     --md-sys-state-hover-on-surface: color-mix(
       in srgb,
       var(--md-sys-color-on-surface) 8%,
@@ -153,6 +160,12 @@
     --theme-accent: #4E6FC2;
     --theme-accent-text: #142754;
 
+    /* High-emphasis header CTA tokens (印刷 / PDF保存) */
+    --md-sys-cta-bg: #FFFFFF;
+    --md-sys-cta-hover-bg: #EEF3FE;
+    --md-sys-cta-text: #1B3475;
+    --md-sys-cta-ring: color-mix(in srgb, #93B4F8 75%, transparent);
+
     /* Tailwind palette bridge harmonized to Default M3 tonal ramp */
     --color-indigo-50: #DCE4FA;
     --color-indigo-100: #C8D5F5;
@@ -218,6 +231,12 @@
     --theme-accent: #C5A25D;
     --theme-accent-text: #4F3C17;
 
+    /* High-emphasis header CTA tokens (印刷 / PDF保存) */
+    --md-sys-cta-bg: #F3D999;
+    --md-sys-cta-hover-bg: #E9C978;
+    --md-sys-cta-text: #2A1940;
+    --md-sys-cta-ring: #C5A25D;
+
     --color-indigo-50: #EDE4F8;
     --color-indigo-100: #E2D5F2;
     --color-indigo-200: #CEBBE6;
@@ -280,6 +299,12 @@
     --theme-primary-hover: #3D3B37;
     --theme-accent: #D4A600;
     --theme-accent-text: #292000;
+
+    /* High-emphasis header CTA tokens (印刷 / PDF保存) */
+    --md-sys-cta-bg: #F0C419;
+    --md-sys-cta-hover-bg: #DFB308;
+    --md-sys-cta-text: #1A1809;
+    --md-sys-cta-ring: #D4A600;
 
     --color-indigo-50: #FBF0C4;
     --color-indigo-100: #F6E6AD;

@@ -277,16 +277,16 @@ export function EditorMenu({
             id={`${menuId}-mode`}
             role="group"
             aria-label="表示モード切替"
-            className="inline-flex shrink-0 rounded-[var(--md-sys-shape-corner-small)] bg-[var(--md-sys-color-surface-container-high)] p-0.5 text-[11px]"
+            className="inline-flex shrink-0 rounded-[var(--md-sys-shape-corner-full)] bg-[var(--md-sys-color-surface-container-high)] p-0.5 text-[11px]"
           >
             <button
               type="button"
               aria-pressed={viewMode === 'focus'}
               onClick={() => changeViewMode('focus')}
-              className={`min-h-6 cursor-pointer rounded-[6px] px-2 font-medium whitespace-nowrap transition ${
+              className={`min-h-6 cursor-pointer rounded-[var(--md-sys-shape-corner-full)] px-2.5 font-semibold whitespace-nowrap transition ${
                 viewMode === 'focus'
-                  ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
-                  : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-state-hover-on-surface)]'
+                  ? 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-primary)] shadow-[var(--md-sys-elevation-level1)]'
+                  : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-state-hover-on-surface)] hover:text-[var(--md-sys-color-on-surface)]'
               }`}
             >
               1項目ずつ
@@ -295,10 +295,10 @@ export function EditorMenu({
               type="button"
               aria-pressed={viewMode === 'all'}
               onClick={() => changeViewMode('all')}
-              className={`min-h-6 cursor-pointer rounded-[6px] px-2 font-medium whitespace-nowrap transition ${
+              className={`min-h-6 cursor-pointer rounded-[var(--md-sys-shape-corner-full)] px-2.5 font-semibold whitespace-nowrap transition ${
                 viewMode === 'all'
-                  ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
-                  : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-state-hover-on-surface)]'
+                  ? 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-primary)] shadow-[var(--md-sys-elevation-level1)]'
+                  : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-state-hover-on-surface)] hover:text-[var(--md-sys-color-on-surface)]'
               }`}
             >
               すべて表示
