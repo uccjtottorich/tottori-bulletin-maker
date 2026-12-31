@@ -4,6 +4,7 @@ import type {
   CustomDefaultsStore,
   CustomLayoutDefault,
   LongLabelStyle,
+  NextWeekHymnsPsalmStyle,
   OfferingLabelStyle,
   OfferingLabelWidthMode,
   PageDensitySettings,
@@ -212,6 +213,122 @@ export function getServiceTitleInlineStyle(
       ? { width: `${(100 / scaleRatio).toFixed(2)}%` }
       : {}),
     ...textStyles,
+  }
+}
+
+export const DEFAULT_NEXT_WEEK_HYMNS_PSALM_STYLE: NextWeekHymnsPsalmStyle = {
+  scaleX: 100,
+  letterSpacingEm: 0,
+  itemGapEm: 1.0,
+}
+
+export const NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS = {
+  scaleX: { min: 70, max: 100, step: 1 },
+  letterSpacingEm: { min: -0.1, max: 0.1, step: 0.01 },
+  itemGapEm: { min: 0.4, max: 2.5, step: 0.1 },
+} as const
+
+export function cloneDefaultNextWeekHymnsPsalmStyle(): NextWeekHymnsPsalmStyle {
+  return { ...DEFAULT_NEXT_WEEK_HYMNS_PSALM_STYLE }
+}
+
+export function normalizeNextWeekHymnsPsalmStyle(
+  raw: unknown,
+  fallback: NextWeekHymnsPsalmStyle = DEFAULT_NEXT_WEEK_HYMNS_PSALM_STYLE,
+): NextWeekHymnsPsalmStyle {
+  const safeFallback: NextWeekHymnsPsalmStyle = {
+    scaleX: roundTo(
+      clamp(
+        fallback.scaleX,
+        NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.scaleX.min,
+        NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.scaleX.max,
+      ),
+      0,
+    ),
+    letterSpacingEm: roundTo(
+      clamp(
+        fallback.letterSpacingEm,
+        NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.letterSpacingEm.min,
+        NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.letterSpacingEm.max,
+      ),
+      2,
+    ),
+    itemGapEm: roundTo(
+      clamp(
+        fallback.itemGapEm,
+        NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.itemGapEm.min,
+        NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.itemGapEm.max,
+      ),
+      1,
+    ),
+  }
+
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return safeFallback
+  }
+  const rec = raw as Partial<NextWeekHymnsPsalmStyle>
+  return {
+    scaleX:
+      typeof rec.scaleX === 'number' && Number.isFinite(rec.scaleX)
+        ? roundTo(
+            clamp(
+              rec.scaleX,
+              NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.scaleX.min,
+              NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.scaleX.max,
+            ),
+            0,
+          )
+        : safeFallback.scaleX,
+    letterSpacingEm:
+      typeof rec.letterSpacingEm === 'number' &&
+      Number.isFinite(rec.letterSpacingEm)
+        ? roundTo(
+            clamp(
+              rec.letterSpacingEm,
+              NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.letterSpacingEm.min,
+              NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.letterSpacingEm.max,
+            ),
+            2,
+          )
+        : safeFallback.letterSpacingEm,
+    itemGapEm:
+      typeof rec.itemGapEm === 'number' && Number.isFinite(rec.itemGapEm)
+        ? roundTo(
+            clamp(
+              rec.itemGapEm,
+              NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.itemGapEm.min,
+              NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.itemGapEm.max,
+            ),
+            1,
+          )
+        : safeFallback.itemGapEm,
+  }
+}
+
+export function isNextWeekHymnsPsalmStyleModified(
+  style: NextWeekHymnsPsalmStyle,
+  baseline: NextWeekHymnsPsalmStyle = DEFAULT_NEXT_WEEK_HYMNS_PSALM_STYLE,
+): boolean {
+  return (
+    style.scaleX !== baseline.scaleX ||
+    Math.abs(style.letterSpacingEm - baseline.letterSpacingEm) > 1e-6 ||
+    Math.abs(style.itemGapEm - baseline.itemGapEm) > 1e-6
+  )
+}
+
+export function getNextWeekHymnsPsalmInlineStyle(
+  style: NextWeekHymnsPsalmStyle,
+): CSSProperties {
+  const scaleRatio = style.scaleX / 100
+  const isScaled = Math.abs(scaleRatio - 1) > 1e-6
+  return {
+    whiteSpace: 'nowrap',
+    columnGap: `${style.itemGapEm.toFixed(2)}em`,
+    transformOrigin: 'left center',
+    ...(isScaled ? { transform: `scaleX(${scaleRatio.toFixed(4)})` } : {}),
+    ...(Math.abs(style.letterSpacingEm) > 1e-6
+      ? { letterSpacing: `${style.letterSpacingEm.toFixed(3)}em` }
+      : {}),
   }
 }
 

@@ -12,11 +12,13 @@ import {
 import {
   cloneBlockOverrides,
   normalizeBottomNoteOffsetY,
+  normalizeNextWeekHymnsPsalmStyle,
   PAGE_BLOCK_SPECS,
 } from './autoFit'
 import {
   buildBaselineDensityForPage,
   getEffectiveLeaderLineDefault,
+  getEffectiveNextWeekHymnsPsalmDefault,
   getEffectiveOfferingLongLabelDefault,
   getEffectiveServiceTitleDefault,
   hasCustomBlockDefault,
@@ -602,6 +604,9 @@ export function carryOverToNextWeek(
   ]
     ? getEffectiveServiceTitleDefault('page4.serviceTitleStyle', store)
     : { ...doc.page4.serviceTitleStyle }
+  const nextP4HymnsPsalmStyle = store.nextWeekHymnsPsalmStyle
+    ? getEffectiveNextWeekHymnsPsalmDefault(store)
+    : normalizeNextWeekHymnsPsalmStyle(doc.page4.nextWeekHymnsPsalmStyle)
 
   const nextPage1Base: Page1Data = {
     ...doc.page1,
@@ -755,6 +760,7 @@ export function carryOverToNextWeek(
     page4: {
       ...doc.page4,
       serviceTitleStyle: nextP4ServiceTitleStyle,
+      nextWeekHymnsPsalmStyle: nextP4HymnsPsalmStyle,
       nextWeek: {
         dateLabel: formatMonthDay(followingDate),
         serviceTitle: '',

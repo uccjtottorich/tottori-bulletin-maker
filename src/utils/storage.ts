@@ -26,6 +26,7 @@ import {
   getDefaultLongLabelStyle,
   LONG_LABEL_BOUNDS,
   normalizeBottomNoteOffsetY,
+  normalizeNextWeekHymnsPsalmStyle,
   normalizeOfferingLabelStyle,
   ZERO_BLOCK_OFFSETS,
 } from './autoFit'
@@ -715,6 +716,10 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
       serviceTitleStyle: mergeServiceTitleStyle(
         raw.page4?.serviceTitleStyle,
         base.page4.serviceTitleStyle,
+      ),
+      nextWeekHymnsPsalmStyle: normalizeNextWeekHymnsPsalmStyle(
+        raw.page4?.nextWeekHymnsPsalmStyle,
+        base.page4.nextWeekHymnsPsalmStyle,
       ),
       nextWeek: ((): NextWeekPreviewData => {
         const rawNextWeek = (raw.page4?.nextWeek ?? {}) as Record<

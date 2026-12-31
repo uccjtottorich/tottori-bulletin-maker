@@ -6,6 +6,7 @@ import {
 } from '../types/bulletin'
 import {
   cloneDefaultDensity,
+  cloneDefaultNextWeekHymnsPsalmStyle,
   cloneDefaultServiceTitleStyle,
   DEFAULT_BOTTOM_NOTE_OFFSET_Y,
   DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM,
@@ -18,6 +19,7 @@ import {
 import {
   buildBaselineDensityForPage,
   getEffectiveLeaderLineDefault,
+  getEffectiveNextWeekHymnsPsalmDefault,
   getEffectiveOfferingLongLabelDefault,
   getEffectiveServiceTitleDefault,
   loadCustomDefaults,
@@ -506,6 +508,7 @@ export function createFactorySamplePreset(): BulletinDocument {
       regularMeetingsPosition: 'bottom',
       regularMeetingsLabelStyle: 'stacked',
       serviceTitleStyle: cloneDefaultServiceTitleStyle(),
+      nextWeekHymnsPsalmStyle: cloneDefaultNextWeekHymnsPsalmStyle(),
     },
   }
 }
@@ -560,6 +563,7 @@ export function createSamplePreset(
         'page4.serviceTitleStyle',
         store,
       ),
+      nextWeekHymnsPsalmStyle: getEffectiveNextWeekHymnsPsalmDefault(store),
     },
   }
 }

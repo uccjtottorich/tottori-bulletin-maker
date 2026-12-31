@@ -6,6 +6,7 @@ import type {
   CustomLayoutDefault,
   LeaderLineStyle,
   LongLabelStyle,
+  NextWeekHymnsPsalmStyle,
   OfferingLabelStyle,
   PageDensitySettings,
   PageKey,
@@ -13,11 +14,13 @@ import type {
 } from '../../types/bulletin'
 import {
   BLOCK_OVERRIDE_BOUNDS,
+  DEFAULT_NEXT_WEEK_HYMNS_PSALM_STYLE,
   DEFAULT_SERVICE_TITLE_STYLE,
   EFFECTIVE_BLOCK_LIMITS,
   getDefaultOfferingLabelStyle,
   getEffectiveBlockLayout,
   isOfferingLabelStyleModified,
+  NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS,
   OFFERING_ITEM_LABEL_BOUNDS,
   resolveOfferingLabelStyle,
   SERVICE_TITLE_STYLE_BOUNDS,
@@ -26,6 +29,7 @@ import {
   getBlockEditorBaseline,
   hasCustomBlockDefault,
   isBlockLayoutModified,
+  isNextWeekHymnsPsalmStyleModifiedAgainstDefault,
   isServiceTitleModifiedAgainstDefault,
 } from '../../utils/customDefaults'
 
@@ -486,6 +490,93 @@ export function ServiceTitleStyleEditor({
           max={SERVICE_TITLE_STYLE_BOUNDS.fontSizeOffsetPt.max}
           step={SERVICE_TITLE_STYLE_BOUNDS.fontSizeOffsetPt.step}
           onChange={(v) => onChange({ ...style, fontSizeOffsetPt: v })}
+        />
+      </div>
+    </div>
+  )
+}
+
+export function NextWeekHymnsPsalmStyleEditor({
+  title,
+  style,
+  defaultStyle,
+  hasCustomDefault = false,
+  onChange,
+  onSaveDefault,
+}: {
+  title: string
+  style: NextWeekHymnsPsalmStyle
+  defaultStyle?: NextWeekHymnsPsalmStyle
+  hasCustomDefault?: boolean
+  onChange: (next: NextWeekHymnsPsalmStyle) => void
+  onSaveDefault?: (style: NextWeekHymnsPsalmStyle) => void
+}) {
+  const base = defaultStyle ?? DEFAULT_NEXT_WEEK_HYMNS_PSALM_STYLE
+  const modified = isNextWeekHymnsPsalmStyleModifiedAgainstDefault(style, base)
+  const deltaScaleX = roundTo(style.scaleX - base.scaleX, 0)
+  const deltaLetter = roundTo(style.letterSpacingEm - base.letterSpacingEm, 2)
+  const deltaGap = roundTo(style.itemGapEm - base.itemGapEm, 1)
+
+  const letterBaseText =
+    Math.abs(style.letterSpacingEm) < 1e-6
+      ? '0.00 em'
+      : `${style.letterSpacingEm > 0 ? '+' : ''}${style.letterSpacingEm.toFixed(2)} em`
+  const letterDisplay = `${letterBaseText} (${formatSigned(deltaLetter, 2, '')})`
+  const gapDisplay = `${style.itemGapEm.toFixed(1)} em (${formatSigned(deltaGap, 1, '')})`
+
+  return (
+    <div className="rounded-md border border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-low)] p-2.5">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="text-[11px] font-semibold text-slate-700">{title}</span>
+          {hasCustomDefault && (
+            <span className="shrink-0 rounded bg-indigo-100 px-1.5 py-0.5 text-[9.5px] font-semibold text-indigo-700">
+              基準設定済
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5">
+          {onSaveDefault && (
+            <SaveDefaultButton onSave={() => onSaveDefault({ ...style })} />
+          )}
+          <button
+            type="button"
+            disabled={!modified}
+            onClick={() => onChange({ ...base })}
+            className="inline-flex cursor-pointer items-center gap-0.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100 disabled:cursor-default disabled:opacity-35"
+          >
+            <RotateCcw className="h-2.5 w-2.5" />
+            リセット
+          </button>
+        </div>
+      </div>
+      <div className="grid grid-cols-3 gap-x-3 gap-y-2">
+        <SliderRow
+          label="横幅（水平倍率）"
+          value={style.scaleX}
+          display={`${style.scaleX}% (${formatSigned(deltaScaleX, 0, '')})`}
+          min={NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.scaleX.min}
+          max={NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.scaleX.max}
+          step={NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.scaleX.step}
+          onChange={(v) => onChange({ ...style, scaleX: v })}
+        />
+        <SliderRow
+          label="字間"
+          value={style.letterSpacingEm}
+          display={letterDisplay}
+          min={NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.letterSpacingEm.min}
+          max={NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.letterSpacingEm.max}
+          step={NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.letterSpacingEm.step}
+          onChange={(v) => onChange({ ...style, letterSpacingEm: v })}
+        />
+        <SliderRow
+          label="項目間の間隔"
+          value={style.itemGapEm}
+          display={gapDisplay}
+          min={NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.itemGapEm.min}
+          max={NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.itemGapEm.max}
+          step={NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.itemGapEm.step}
+          onChange={(v) => onChange({ ...style, itemGapEm: v })}
         />
       </div>
     </div>

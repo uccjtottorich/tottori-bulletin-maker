@@ -45,6 +45,7 @@ import type {
   FontFamilyKey,
   LeaderLineStyle,
   LongLabelStyle,
+  NextWeekHymnsPsalmStyle,
   PageDensitySettings,
   PageKey,
   PageMeasurement,
@@ -63,6 +64,7 @@ import {
   clearCustomDefaults,
   getBlockDefaultId,
   getEffectiveLeaderLineDefault,
+  getEffectiveNextWeekHymnsPsalmDefault,
   getEffectiveServiceTitleDefault,
   hasAnyCustomDefaults,
   loadCustomDefaults,
@@ -387,6 +389,16 @@ export function App() {
           ...(prev.serviceTitleStyles ?? {}),
           [key]: { ...style },
         },
+      }))
+    },
+    [updateCustomDefaults],
+  )
+
+  const handleSaveNextWeekHymnsPsalmStyleDefault = useCallback(
+    (style: NextWeekHymnsPsalmStyle) => {
+      updateCustomDefaults((prev) => ({
+        ...prev,
+        nextWeekHymnsPsalmStyle: { ...style },
       }))
     },
     [updateCustomDefaults],
@@ -1416,6 +1428,9 @@ export function App() {
                   onSaveServiceTitleStyleDefault={
                     handleSaveServiceTitleStyleDefault
                   }
+                  onSaveNextWeekHymnsPsalmStyleDefault={
+                    handleSaveNextWeekHymnsPsalmStyleDefault
+                  }
                   onBeforeBulkChange={handleBeforeBulkChange}
                   highlightedSection={highlightedSection}
                   expandRequest={expandRequest}
@@ -1440,6 +1455,18 @@ export function App() {
                             'page4.serviceTitleStyle',
                             customDefaults,
                           ),
+                        },
+                      }))
+                    }
+                    onNextWeekHymnsPsalmStyleReset={() =>
+                      setDoc((prev) => ({
+                        ...prev,
+                        page4: {
+                          ...prev.page4,
+                          nextWeekHymnsPsalmStyle:
+                            getEffectiveNextWeekHymnsPsalmDefault(
+                              customDefaults,
+                            ),
                         },
                       }))
                     }

@@ -149,6 +149,12 @@ export interface ServiceTitleStyle {
   fontSizeOffsetPt: number
 }
 
+export interface NextWeekHymnsPsalmStyle {
+  scaleX: number
+  letterSpacingEm: number
+  itemGapEm: number
+}
+
 export interface LongLabelStyle {
   scaleX: number
   letterSpacingEm: number
@@ -367,6 +373,7 @@ export interface RegularMeeting {
 export interface Page4Data {
   nextWeek: NextWeekPreviewData
   serviceTitleStyle: ServiceTitleStyle
+  nextWeekHymnsPsalmStyle: NextWeekHymnsPsalmStyle
   showSermonMemo: boolean
   sermonMemoHeading: string
   sermonMemoBody: string
@@ -394,6 +401,7 @@ export interface CustomDefaultsStore {
   pages?: Partial<Record<PageKey, CustomLayoutDefault>>
   blocks?: Record<string, CustomLayoutDefault>
   serviceTitleStyles?: Partial<Record<ServiceTitleStyleKey, ServiceTitleStyle>>
+  nextWeekHymnsPsalmStyle?: NextWeekHymnsPsalmStyle
   leaderLineStyle?: LeaderLineStyle
   longLabelOverrides?: Record<string, LongLabelStyle>
   offeringLongLabel?: LongLabelStyle

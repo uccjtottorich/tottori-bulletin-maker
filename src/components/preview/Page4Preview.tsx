@@ -4,8 +4,10 @@ import type {
   PageKey,
 } from '../../types/bulletin'
 import {
+  DEFAULT_NEXT_WEEK_HYMNS_PSALM_STYLE,
   DEFAULT_SERVICE_TITLE_STYLE,
   getBlockContainerStyle,
+  getNextWeekHymnsPsalmInlineStyle,
   getServiceTitleInlineStyle,
 } from '../../utils/autoFit'
 import {
@@ -190,17 +192,28 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
           </div>
           <div className="flex items-baseline gap-[1em]">
             <JustifiedLabel text="讃美歌" className="w-[3.4em] shrink-0" />
-            <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-[2em] gap-y-0.5">
-              <span>{formatWorshipNumerals(nextWeek.hymns)}</span>
-              <span className="inline-flex items-baseline gap-[1em]">
-                <span>交読詩編</span>
-                <span>
-                  {appendPageLabel(
-                    formatWorshipNumerals(nextWeek.responsivePsalm),
-                    formatPsalmPageLabel(nextWeek.responsivePsalmPage),
-                  )}
+            <div className="min-w-0 flex-1">
+              <div
+                data-testid="next-week-hymns-psalm-line"
+                className="inline-flex flex-nowrap items-baseline whitespace-nowrap"
+                style={getNextWeekHymnsPsalmInlineStyle(
+                  page4.nextWeekHymnsPsalmStyle ??
+                    DEFAULT_NEXT_WEEK_HYMNS_PSALM_STYLE,
+                )}
+              >
+                <span className="shrink-0 whitespace-nowrap">
+                  {formatWorshipNumerals(nextWeek.hymns)}
                 </span>
-              </span>
+                <span className="inline-flex shrink-0 flex-nowrap items-baseline gap-[1em] whitespace-nowrap">
+                  <span className="shrink-0 whitespace-nowrap">交読詩編</span>
+                  <span className="shrink-0 whitespace-nowrap">
+                    {appendPageLabel(
+                      formatWorshipNumerals(nextWeek.responsivePsalm),
+                      formatPsalmPageLabel(nextWeek.responsivePsalmPage),
+                    )}
+                  </span>
+                </span>
+              </div>
             </div>
           </div>
           <div className="flex items-baseline gap-[1em]">

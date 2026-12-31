@@ -3,6 +3,7 @@ import type {
   CustomLayoutDefault,
   LeaderLineStyle,
   LongLabelStyle,
+  NextWeekHymnsPsalmStyle,
   PageDensitySettings,
   PageKey,
   ServiceTitleStyle,
@@ -10,6 +11,7 @@ import type {
 } from '../types/bulletin'
 import {
   DEFAULT_DENSITY_BY_PAGE,
+  DEFAULT_NEXT_WEEK_HYMNS_PSALM_STYLE,
   DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM,
   DEFAULT_OFFERING_LONG_LABEL_SCALE_X,
   DEFAULT_SERVICE_TITLE_STYLE,
@@ -18,6 +20,7 @@ import {
   getDefaultLongLabelStyle,
   getEffectiveBlockLayout,
   LONG_LABEL_BOUNDS,
+  NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS,
   OFFERING_LONG_LABEL_BOUNDS,
   PAGE_BLOCK_SPECS,
   SERVICE_TITLE_STYLE_BOUNDS,
@@ -118,6 +121,49 @@ function sanitizeServiceTitleStyle(raw: unknown): ServiceTitleStyle | null {
         r.fontSizeOffsetPt,
         SERVICE_TITLE_STYLE_BOUNDS.fontSizeOffsetPt.min,
         SERVICE_TITLE_STYLE_BOUNDS.fontSizeOffsetPt.max,
+      ),
+      1,
+    ),
+  }
+}
+
+function sanitizeNextWeekHymnsPsalmStyle(
+  raw: unknown,
+): NextWeekHymnsPsalmStyle | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const r = raw as Partial<NextWeekHymnsPsalmStyle>
+  if (
+    typeof r.scaleX !== 'number' ||
+    !Number.isFinite(r.scaleX) ||
+    typeof r.letterSpacingEm !== 'number' ||
+    !Number.isFinite(r.letterSpacingEm) ||
+    typeof r.itemGapEm !== 'number' ||
+    !Number.isFinite(r.itemGapEm)
+  ) {
+    return null
+  }
+  return {
+    scaleX: roundTo(
+      clamp(
+        r.scaleX,
+        NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.scaleX.min,
+        NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.scaleX.max,
+      ),
+      0,
+    ),
+    letterSpacingEm: roundTo(
+      clamp(
+        r.letterSpacingEm,
+        NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.letterSpacingEm.min,
+        NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.letterSpacingEm.max,
+      ),
+      2,
+    ),
+    itemGapEm: roundTo(
+      clamp(
+        r.itemGapEm,
+        NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.itemGapEm.min,
+        NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.itemGapEm.max,
       ),
       1,
     ),
@@ -229,6 +275,13 @@ export function loadCustomDefaults(): CustomDefaultsStore {
       if (Object.keys(sts).length > 0) store.serviceTitleStyles = sts
     }
 
+    const sanitizedNextWeekHymnsPsalm = sanitizeNextWeekHymnsPsalmStyle(
+      raw.nextWeekHymnsPsalmStyle,
+    )
+    if (sanitizedNextWeekHymnsPsalm) {
+      store.nextWeekHymnsPsalmStyle = sanitizedNextWeekHymnsPsalm
+    }
+
     if (
       raw.leaderLineStyle === 'none' ||
       raw.leaderLineStyle === 'dotted' ||
@@ -303,6 +356,7 @@ export function hasAnyCustomDefaults(store?: CustomDefaultsStore): boolean {
       (store.blocks && Object.keys(store.blocks).length > 0) ||
       (store.serviceTitleStyles &&
         Object.keys(store.serviceTitleStyles).length > 0) ||
+      store.nextWeekHymnsPsalmStyle !== undefined ||
       store.leaderLineStyle !== undefined ||
       (store.longLabelOverrides &&
         Object.keys(store.longLabelOverrides).length > 0) ||
@@ -426,6 +480,25 @@ export function isServiceTitleModifiedAgainstDefault(
     style.scaleX !== def.scaleX ||
     Math.abs(style.letterSpacingEm - def.letterSpacingEm) > 1e-6 ||
     Math.abs(style.fontSizeOffsetPt - def.fontSizeOffsetPt) > 1e-6
+  )
+}
+
+export function getEffectiveNextWeekHymnsPsalmDefault(
+  store?: CustomDefaultsStore,
+): NextWeekHymnsPsalmStyle {
+  return store?.nextWeekHymnsPsalmStyle
+    ? { ...store.nextWeekHymnsPsalmStyle }
+    : { ...DEFAULT_NEXT_WEEK_HYMNS_PSALM_STYLE }
+}
+
+export function isNextWeekHymnsPsalmStyleModifiedAgainstDefault(
+  style: NextWeekHymnsPsalmStyle,
+  def: NextWeekHymnsPsalmStyle,
+): boolean {
+  return (
+    style.scaleX !== def.scaleX ||
+    Math.abs(style.letterSpacingEm - def.letterSpacingEm) > 1e-6 ||
+    Math.abs(style.itemGapEm - def.itemGapEm) > 1e-6
   )
 }
 

@@ -44,6 +44,7 @@ interface PageDensityControlProps {
     offeringLongLabelLetterSpacingEm?: number
   }) => void
   onServiceTitleStyleReset?: () => void
+  onNextWeekHymnsPsalmStyleReset?: () => void
   onScriptureStyleReset?: () => void
 }
 
@@ -91,6 +92,7 @@ export function PageDensityControl({
   onLeaderLineStyleReset,
   onOfferingLongLabelChange,
   onServiceTitleStyleReset,
+  onNextWeekHymnsPsalmStyleReset,
   onScriptureStyleReset,
 }: PageDensityControlProps) {
   const [open, setOpen] = useState(false)
@@ -173,6 +175,9 @@ export function PageDensityControl({
     }
     if ((pageKey === 'page1' || pageKey === 'page4') && onServiceTitleStyleReset) {
       onServiceTitleStyleReset()
+    }
+    if (pageKey === 'page4' && onNextWeekHymnsPsalmStyleReset) {
+      onNextWeekHymnsPsalmStyleReset()
     }
     if (pageKey === 'page1' && onScriptureStyleReset) {
       onScriptureStyleReset()

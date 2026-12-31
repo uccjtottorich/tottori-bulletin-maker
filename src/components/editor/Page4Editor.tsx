@@ -5,6 +5,7 @@ import type {
   CustomDefaultsStore,
   CustomLayoutDefault,
   EditorSectionId,
+  NextWeekHymnsPsalmStyle,
   NextWeekPreviewData,
   PageDensitySettings,
   PageKey,
@@ -12,10 +13,15 @@ import type {
   ServiceTitleStyle,
   ServiceTitleStyleKey,
 } from '../../types/bulletin'
-import { DEFAULT_SERVICE_TITLE_STYLE } from '../../utils/autoFit'
 import {
+  DEFAULT_NEXT_WEEK_HYMNS_PSALM_STYLE,
+  DEFAULT_SERVICE_TITLE_STYLE,
+} from '../../utils/autoFit'
+import {
+  getEffectiveNextWeekHymnsPsalmDefault,
   getEffectiveServiceTitleDefault,
   isBlockLayoutModified,
+  isNextWeekHymnsPsalmStyleModifiedAgainstDefault,
   isServiceTitleModifiedAgainstDefault,
 } from '../../utils/customDefaults'
 import { formatWorshipNumerals } from '../../utils/textSanitize'
@@ -25,6 +31,7 @@ import {
   BlockOffsetsEditor,
   CardTuningToggleButton,
   CollapsibleTuningDrawer,
+  NextWeekHymnsPsalmStyleEditor,
   ServiceTitleStyleEditor,
 } from './CardTuningPanel'
 import { EditorMenu, EditorSection } from './EditorMenu'
@@ -44,6 +51,9 @@ interface Page4EditorProps {
     key: ServiceTitleStyleKey,
     style: ServiceTitleStyle,
   ) => void
+  onSaveNextWeekHymnsPsalmStyleDefault?: (
+    style: NextWeekHymnsPsalmStyle,
+  ) => void
   onBeforeBulkChange?: (undoLabel: string, toastMessage?: string) => void
   highlightedSection?: EditorSectionId | null
   expandRequest?: { sectionId: EditorSectionId; seq: number } | null
@@ -57,6 +67,7 @@ export function Page4Editor({
   onChangeDensity,
   onSaveBlockDefault,
   onSaveServiceTitleStyleDefault,
+  onSaveNextWeekHymnsPsalmStyleDefault,
   onBeforeBulkChange,
   highlightedSection,
   expandRequest,
@@ -103,11 +114,19 @@ export function Page4Editor({
     'page4.serviceTitleStyle',
     customDefaults,
   )
+  const nextWeekHymnsPsalmStyle =
+    page4.nextWeekHymnsPsalmStyle ?? DEFAULT_NEXT_WEEK_HYMNS_PSALM_STYLE
+  const nextWeekHymnsPsalmDefault =
+    getEffectiveNextWeekHymnsPsalmDefault(customDefaults)
   const isNextWeekModified =
     isBlockLayoutModified('page4', 'nextWeek', density, customDefaults) ||
     isServiceTitleModifiedAgainstDefault(
       nextWeekTitleStyle,
       nextWeekTitleDefault,
+    ) ||
+    isNextWeekHymnsPsalmStyleModifiedAgainstDefault(
+      nextWeekHymnsPsalmStyle,
+      nextWeekHymnsPsalmDefault,
     )
 
   const highlightClass = (id: EditorSectionId) =>
@@ -245,6 +264,21 @@ export function Page4Editor({
                       )
                   : undefined
               }
+            />
+            <NextWeekHymnsPsalmStyleEditor
+              title="讃美歌・交読詩編の調整"
+              style={nextWeekHymnsPsalmStyle}
+              defaultStyle={nextWeekHymnsPsalmDefault}
+              hasCustomDefault={Boolean(
+                customDefaults?.nextWeekHymnsPsalmStyle,
+              )}
+              onChange={(next) =>
+                onUpdateDoc((prev) => ({
+                  ...prev,
+                  page4: { ...prev.page4, nextWeekHymnsPsalmStyle: next },
+                }))
+              }
+              onSaveDefault={onSaveNextWeekHymnsPsalmStyleDefault}
             />
           </div>
         </CollapsibleTuningDrawer>
