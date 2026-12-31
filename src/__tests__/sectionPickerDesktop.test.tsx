@@ -42,8 +42,8 @@ describe('デスクトップ UI 2次改善（1行セクション選択器・2列
     const picker = within(visiblePage).getByRole('button', { name: /セクション切替：/ })
     const nav = within(visiblePage).getByRole('navigation', { name: '編集メニュー' })
 
-    // 2面の6セクションが揃い、非表示・未入力の項目も選択できる
-    expect(within(nav).getAllByRole('button')).toHaveLength(6)
+    // 2面の7セクションが揃い、非表示・未入力の項目も選択できる
+    expect(within(nav).getAllByRole('button')).toHaveLength(7)
     expect(picker.getAttribute('aria-expanded')).toBe('false')
     expect(editorRoot.getAttribute('data-open')).toBe('false')
 
@@ -71,7 +71,7 @@ describe('デスクトップ UI 2次改善（1行セクション選択器・2列
     fireEvent.keyDown(nav, { key: 'ArrowUp' })
     expect(document.activeElement).toBe(cards[1])
     fireEvent.keyDown(nav, { key: 'End' })
-    expect(document.activeElement).toBe(cards[5])
+    expect(document.activeElement).toBe(cards[6])
 
     // 「お知らせ」カードを選ぶと閉じて編集カードに切り替わる
     fireEvent.click(within(nav).getByRole('button', { name: 'お知らせ' }))

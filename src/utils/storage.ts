@@ -42,6 +42,7 @@ import {
   resolveStructuredPage,
 } from './scripturePage'
 import { normalizeOfferingAmountPosition } from './offeringPositions'
+import { normalizePageImages } from './pageImages'
 import { parseIssueNumber } from './textSanitize'
 import { sanitizeYomiganaDict, type YomiganaDict } from './yomiganaDict'
 import {
@@ -565,6 +566,7 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
           items: [],
         }
       })(),
+      pageImages: normalizePageImages(raw.page2?.pageImages),
     },
     notices: Array.isArray(raw.notices)
       ? raw.notices.map((n) => ({
@@ -705,6 +707,7 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
       meetingReports: Array.isArray(raw.page3?.meetingReports)
         ? raw.page3.meetingReports
         : base.page3.meetingReports,
+      pageImages: normalizePageImages(raw.page3?.pageImages),
     },
     page4: {
       ...base.page4,

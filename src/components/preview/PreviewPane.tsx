@@ -46,6 +46,15 @@ interface PreviewPaneProps {
   onRegisterRefs: (pageKey: PageKey, refs: PageDOMRefs | null) => void
   onMeasure: (pageKey: PageKey, measurement: PageMeasurement) => void
   onAutoFit: (pageKey: PageKey) => void
+  selectedPageImage?: { page: 'page2' | 'page3'; id: string } | null
+  onSelectPageImage?: (
+    selection: { page: 'page2' | 'page3'; id: string } | null,
+  ) => void
+  onMovePageImage?: (
+    page: 'page2' | 'page3',
+    id: string,
+    pos: { x: number; y: number },
+  ) => void
 }
 
 export function PreviewPane({
@@ -60,6 +69,9 @@ export function PreviewPane({
   onRegisterRefs,
   onMeasure,
   onAutoFit,
+  selectedPageImage = null,
+  onSelectPageImage,
+  onMovePageImage,
 }: PreviewPaneProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const pageAnchorRefs = useRef<Partial<Record<PageKey, HTMLDivElement | null>>>({})
@@ -126,40 +138,62 @@ export function PreviewPane({
     }
   }
 
-  const renderSingleA5 = (pageKey: PageKey, highlightRing = false) => (
-    <div
-      style={{
-        width: `${A5_W_PX * scale}px`,
-        height: `${A5_H_PX * scale}px`,
-      }}
-      className={`relative shrink-0 overflow-hidden bg-white shadow-md transition-shadow ${
-        highlightRing
-          ? 'ring-2 ring-[var(--theme-accent)]'
-          : 'ring-1 ring-[var(--theme-border)]'
-      }`}
-    >
+  const renderSingleA5 = (pageKey: PageKey, highlightRing = false) => {
+    const isImagePage = pageKey === 'page2' || pageKey === 'page3'
+    const pageImages = isImagePage ? doc[pageKey].pageImages : undefined
+    const selectedImageId =
+      isImagePage && selectedPageImage?.page === pageKey
+        ? selectedPageImage.id
+        : null
+
+    return (
       <div
         style={{
-          width: `${A5_W_PX}px`,
-          height: `${A5_H_PX}px`,
-          transform: `scale(${scale})`,
-          transformOrigin: 'top left',
+          width: `${A5_W_PX * scale}px`,
+          height: `${A5_H_PX * scale}px`,
         }}
+        className={`relative shrink-0 overflow-hidden bg-white shadow-md transition-shadow ${
+          highlightRing
+            ? 'ring-2 ring-[var(--theme-accent)]'
+            : 'ring-1 ring-[var(--theme-border)]'
+        }`}
       >
-        <A5PageFrame
-          key={pageKey}
-          pageKey={pageKey}
-          density={doc.density[pageKey]}
-          fontOption={fontOption}
-          measurement={measurements[pageKey]}
-          onRegisterRefs={onRegisterRefs}
-          onMeasure={onMeasure}
+        <div
+          style={{
+            width: `${A5_W_PX}px`,
+            height: `${A5_H_PX}px`,
+            transform: `scale(${scale})`,
+            transformOrigin: 'top left',
+          }}
         >
-          {renderPageContent(pageKey)}
-        </A5PageFrame>
+          <A5PageFrame
+            key={pageKey}
+            pageKey={pageKey}
+            density={doc.density[pageKey]}
+            fontOption={fontOption}
+            measurement={measurements[pageKey]}
+            onRegisterRefs={onRegisterRefs}
+            onMeasure={onMeasure}
+            pageImages={pageImages}
+            selectedImageId={selectedImageId}
+            onSelectImage={
+              isImagePage && onSelectPageImage
+                ? (id) =>
+                    onSelectPageImage(id ? { page: pageKey, id } : null)
+                : undefined
+            }
+            onMoveImage={
+              isImagePage && onMovePageImage
+                ? (id, pos) => onMovePageImage(pageKey, id, pos)
+                : undefined
+            }
+          >
+            {renderPageContent(pageKey)}
+          </A5PageFrame>
+        </div>
       </div>
-    </div>
-  )
+    )
+  }
 
   const renderPageToolbar = (pageKey: PageKey) => {
     const m = measurements[pageKey]

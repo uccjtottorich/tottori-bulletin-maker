@@ -66,6 +66,7 @@ import {
   OfferingItemLabelTuningPanel,
 } from './CardTuningPanel'
 import { EditorMenu, EditorSection } from './EditorMenu'
+import { PageImagesSection } from './PageImagesSection'
 
 interface Page3EditorProps {
   children?: React.ReactNode
@@ -87,6 +88,8 @@ interface Page3EditorProps {
   onToast?: (message: string, tone?: 'info' | 'error') => void
   highlightedSection?: EditorSectionId | null
   expandRequest?: { sectionId: EditorSectionId; seq: number } | null
+  selectedImageId?: string | null
+  onSelectImage?: (imageId: string | null) => void
 }
 
 export function Page3Editor({
@@ -105,6 +108,8 @@ export function Page3Editor({
   onToast,
   highlightedSection,
   expandRequest,
+  selectedImageId,
+  onSelectImage,
 }: Page3EditorProps) {
   const [noticesTuningOpen, setNoticesTuningOpen] = useState(false)
   const [anniversariesTuningOpen, setAnniversariesTuningOpen] = useState(false)
@@ -186,6 +191,7 @@ export function Page3Editor({
   }
 
   const { page3, notices } = doc
+  const page3Images = page3.pageImages ?? []
   const density = doc.density.page3
   const page3Notices = notices.filter((n) => n.page === 3)
 
@@ -387,6 +393,12 @@ export function Page3Editor({
           title: 'お知らせ（後半）',
           help: '案内の本文・2面への移動',
           summary: `${page3Notices.length}件`,
+        },
+        {
+          id: 'p3-images',
+          title: '挿入画像（フリー配置）',
+          help: '余白のイラスト・写真・QR',
+          summary: page3Images.length > 0 ? `${page3Images.length}枚` : 'なし',
         },
       ]}
     >
@@ -1310,6 +1322,23 @@ export function Page3Editor({
           })}
         </div>
       </EditorSection>
+
+      {/* 挿入画像（フリー配置） */}
+      <PageImagesSection
+        pageKey="page3"
+        sectionId="p3-images"
+        images={page3Images}
+        selectedImageId={selectedImageId}
+        onSelectImage={onSelectImage}
+        onChangeImages={(next) =>
+          onUpdateDoc((prev) => ({
+            ...prev,
+            page3: { ...prev.page3, pageImages: next },
+          }))
+        }
+        highlighted={highlightedSection === 'p3-images'}
+        onToast={onToast}
+      />
 
       {pendingSort && (
         <YomiganaPromptModal

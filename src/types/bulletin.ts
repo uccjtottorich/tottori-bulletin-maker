@@ -20,10 +20,12 @@ export type EditorSectionId =
   | 'p2-personal-news'
   | 'p2-reports'
   | 'p2-notices'
+  | 'p2-images'
   | 'p3-notices'
   | 'p3-anniversaries'
   | 'p3-offerings'
   | 'p3-meeting-reports'
+  | 'p3-images'
   | 'p4-next-week'
   | 'p4-sermon-memo'
   | 'p4-worship-guide'
@@ -264,12 +266,29 @@ export interface SeasonalNoticeSection {
   items: SeasonalNoticeItem[]
 }
 
+export interface PageImageItem {
+  id: string
+  dataUrl: string
+  name?: string
+  /** Page-relative left position (%, 0–100) */
+  x: number
+  /** Page-relative top position (%, 0–100) */
+  y: number
+  /** Page-relative width (%, 10–100; height auto-preserves aspect ratio) */
+  width: number
+  /** Opacity (%, 10–100) */
+  opacity: number
+  /** Place behind text when true (default false = front overlay) */
+  behindText: boolean
+}
+
 export interface Page2Data {
   thisWeekMeetings: MeetingItem[]
   nextWeekMeetings: MeetingItem[]
   personalNews: PersonalNewsSection
   seasonalNotice?: SeasonalNoticeSection
   reports: string
+  pageImages: PageImageItem[]
 }
 
 export interface AnniversaryEntry {
@@ -341,6 +360,7 @@ export interface Page3Data {
   }
   offerings: OfferingData
   meetingReports: MeetingReportItem[]
+  pageImages: PageImageItem[]
 }
 
 export const DEFAULT_NEXT_WEEK_HYMNS = '83-  -  -91'

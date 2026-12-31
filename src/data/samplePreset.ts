@@ -282,6 +282,7 @@ export function createFactorySamplePreset(): BulletinDocument {
         items: [],
       },
       reports: '',
+      pageImages: [],
     },
     notices: [
       {
@@ -465,6 +466,7 @@ export function createFactorySamplePreset(): BulletinDocument {
           count: '7名',
         },
       ],
+      pageImages: [],
     },
     page4: {
       nextWeek: {

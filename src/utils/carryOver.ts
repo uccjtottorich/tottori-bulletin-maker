@@ -285,6 +285,7 @@ export interface CarryOverSummary {
   removedNoticesCount: number
   seasonalNoticeStatus: 'none' | 'keep' | 'disable'
   seasonalNoticeTitle: string
+  clearedPageImagesCount: number
 }
 
 export function getCarryOverSummary(doc: BulletinDocument): CarryOverSummary {
@@ -320,6 +321,8 @@ export function getCarryOverSummary(doc: BulletinDocument): CarryOverSummary {
     removedNoticesCount: doc.notices.length - continued,
     seasonalNoticeStatus,
     seasonalNoticeTitle,
+    clearedPageImagesCount:
+      (doc.page2.pageImages?.length ?? 0) + (doc.page3.pageImages?.length ?? 0),
   }
 }
 
@@ -722,6 +725,7 @@ export function carryOverToNextWeek(
         }
       })(),
       reports: '',
+      pageImages: [],
     },
     notices: continuedNotices,
     page3: {
@@ -756,6 +760,7 @@ export function carryOverToNextWeek(
           })),
       },
       meetingReports: generatedReports,
+      pageImages: [],
     },
     page4: {
       ...doc.page4,

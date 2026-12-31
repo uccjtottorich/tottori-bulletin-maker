@@ -26,6 +26,7 @@
   line-height: var(--page-line-height, 1.32);
   position: relative;
   overflow: hidden;
+  isolation: isolate;
   font-feature-settings: "palt" 0, "tnum" 1;
   font-variant-numeric: tabular-nums;
   text-align: left;
@@ -189,6 +190,17 @@
   .preview-block-badge {
     display: none !important;
   }
+
+  .page-image-interactive,
+  .page-image-selected {
+    outline: none !important;
+    box-shadow: none !important;
+    cursor: default !important;
+  }
+
+  .page-image-selection-handle {
+    display: none !important;
+  }
 }
 
 @media screen {
@@ -228,6 +240,29 @@
 
   .preview-interactive-block:hover > .preview-block-badge {
     opacity: 1;
+  }
+
+  .page-image-interactive {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    transition: outline-color 120ms ease;
+  }
+
+  .page-image-interactive:active {
+    cursor: grabbing;
+  }
+
+  .page-image-interactive:hover {
+    outline: 1px dashed color-mix(in srgb, var(--md-sys-color-primary, var(--theme-primary, #674B8E)) 55%, transparent);
+    outline-offset: 1px;
+  }
+
+  .page-image-selected,
+  .page-image-selection-handle {
+    outline: 1.5px solid color-mix(in srgb, var(--md-sys-color-primary, var(--theme-primary, #674B8E)) 75%, transparent);
+    outline-offset: 1px;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.75);
   }
 
   @keyframes editorSectionFlash {

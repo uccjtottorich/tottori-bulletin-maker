@@ -114,7 +114,7 @@ describe('2・3・4面 セクション別出力ページ移動・表示切替・
     for (const [index, page] of pages.entries()) {
       fireEvent.click(page)
       const buttons = menu().getAllByRole('button')
-      expect(buttons).toHaveLength([5, 6, 4, 4][index])
+      expect(buttons).toHaveLength([5, 7, 5, 4][index])
       for (const button of buttons) {
         fireEvent.click(button)
         const panel = document.getElementById(button.getAttribute('aria-controls')!)!
@@ -161,7 +161,7 @@ describe('2・3・4面 セクション別出力ページ移動・表示切替・
       fireEvent.click(page)
       const menu = within(view.getByRole('navigation', { name: '編集メニュー' }))
       const buttons = menu.getAllByRole('button', { expanded: true })
-      expect(buttons).toHaveLength([5, 6, 4, 4][index])
+      expect(buttons).toHaveLength([5, 7, 5, 4][index])
       for (const button of buttons) {
         expect(document.getElementById(button.getAttribute('aria-controls')!)!.hidden).toBe(false)
       }

@@ -29,6 +29,7 @@ import {
   CollapsibleTuningDrawer,
 } from './CardTuningPanel'
 import { EditorMenu, EditorSection } from './EditorMenu'
+import { PageImagesSection } from './PageImagesSection'
 
 interface Page2EditorProps {
   children?: React.ReactNode
@@ -44,6 +45,9 @@ interface Page2EditorProps {
   onBeforeBulkChange?: (undoLabel: string, toastMessage?: string) => void
   highlightedSection?: EditorSectionId | null
   expandRequest?: { sectionId: EditorSectionId; seq: number } | null
+  selectedImageId?: string | null
+  onSelectImage?: (imageId: string | null) => void
+  onToast?: (message: string, tone?: 'info' | 'error') => void
 }
 
 const SEASONAL_TITLE_PRESETS = [
@@ -78,6 +82,9 @@ export function Page2Editor({
   onBeforeBulkChange,
   highlightedSection,
   expandRequest,
+  selectedImageId,
+  onSelectImage,
+  onToast,
 }: Page2EditorProps) {
   const [reflectOpen, setReflectOpen] = useState(false)
   const [clearNextAfterReflect, setClearNextAfterReflect] = useState(true)
@@ -94,6 +101,7 @@ export function Page2Editor({
   const noticeTitleRefs = useRef<Map<string, HTMLInputElement>>(new Map())
 
   const { page2, notices } = doc
+  const page2Images = page2.pageImages ?? []
   const density = doc.density.page2
   const seasonalNotice: SeasonalNoticeSection = page2.seasonalNotice ?? {
     enabled: false,
@@ -317,6 +325,12 @@ export function Page2Editor({
           title: 'お知らせ',
           help: '行事案内・教会からの連絡',
           summary: `全${notices.length}件`,
+        },
+        {
+          id: 'p2-images',
+          title: '挿入画像（フリー配置）',
+          help: '余白のイラスト・写真・QR',
+          summary: page2Images.length > 0 ? `${page2Images.length}枚` : 'なし',
         },
       ]}
     >
@@ -1117,6 +1131,23 @@ export function Page2Editor({
           ))}
         </div>
       </EditorSection>
+
+      {/* 挿入画像（フリー配置） */}
+      <PageImagesSection
+        pageKey="page2"
+        sectionId="p2-images"
+        images={page2Images}
+        selectedImageId={selectedImageId}
+        onSelectImage={onSelectImage}
+        onChangeImages={(next) =>
+          onUpdateDoc((prev) => ({
+            ...prev,
+            page2: { ...prev.page2, pageImages: next },
+          }))
+        }
+        highlighted={highlightedSection === 'p2-images'}
+        onToast={onToast}
+      />
     </EditorMenu>
   )
 }

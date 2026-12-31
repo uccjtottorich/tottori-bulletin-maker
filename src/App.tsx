@@ -216,6 +216,12 @@ export function App() {
     sectionId: EditorSectionId
     seq: number
   } | null>(null)
+  const [selectedPageImage, setSelectedPageImage] = useState<{
+    page: 'page2' | 'page3'
+    id: string
+  } | null>(null)
+  const selectedPageImageRef = useRef(selectedPageImage)
+  selectedPageImageRef.current = selectedPageImage
 
   const pageRefs = useRef<Partial<Record<PageKey, PageDOMRefs>>>({})
   const highlightTimerRef = useRef<number | null>(null)
@@ -536,6 +542,7 @@ export function App() {
         label: `JSON読込前の状態（No.${doc.issueNumber}）`,
       })
       setSessionSaveBlockedByUnsupportedSchema(false)
+      setSelectedPageImage(null)
       setDoc(parsed)
       setMeasurements({})
       showToast(`${file.name} を読み込みました${dictMsg}`)
@@ -556,6 +563,7 @@ export function App() {
         label: `読込前の状態（No.${doc.issueNumber}）`,
       })
       setSessionSaveBlockedByUnsupportedSchema(false)
+      setSelectedPageImage(null)
       setDoc(loaded)
       setMeasurements({})
       showToast(`${filename} を作業フォルダから読み込みました`)
@@ -611,6 +619,7 @@ export function App() {
     setSessionSaveBlockedByUnsupportedSchema(false)
     clearDraftFromSessionStorage()
     setMasterData(createEmptyMasterData())
+    setSelectedPageImage(null)
     setDoc(createSamplePreset(customDefaults))
     setUndoSnapshot(null)
     setMeasurements({})
@@ -753,6 +762,7 @@ export function App() {
       )
     ) {
       setSessionSaveBlockedByUnsupportedSchema(false)
+      setSelectedPageImage(null)
       setDoc(createSamplePreset(customDefaults))
       setMeasurements({})
       setUndoSnapshot(null)
@@ -770,6 +780,7 @@ export function App() {
     const hasNextWeekSchedule = Boolean(
       masterData.schedule?.weeks[addDaysIso(nextDoc.date, 7)],
     )
+    setSelectedPageImage(null)
     setDoc(nextDoc)
     setMeasurements({})
     setCarryOverOpen(false)
@@ -803,6 +814,7 @@ export function App() {
 
   const handleSelectPreviewSection = useCallback(
     (page: PageKey, sectionId: EditorSectionId) => {
+      setSelectedPageImage(null)
       setActivePage(page)
       setMobilePreview(false)
       setExpandRequest({ sectionId, seq: Date.now() })
@@ -825,6 +837,41 @@ export function App() {
           })
         })
       })
+    },
+    [],
+  )
+
+  const handleSelectPageImage = useCallback(
+    (selection: { page: 'page2' | 'page3'; id: string } | null) => {
+      const prev = selectedPageImageRef.current
+      if (!selection) {
+        if (prev !== null) setSelectedPageImage(null)
+        return
+      }
+      if (prev?.page === selection.page && prev.id === selection.id) {
+        return
+      }
+      selectedPageImageRef.current = selection
+      setSelectedPageImage(selection)
+      const targetSection: EditorSectionId =
+        selection.page === 'page2' ? 'p2-images' : 'p3-images'
+      setActivePage(selection.page)
+      setExpandRequest({ sectionId: targetSection, seq: Date.now() })
+    },
+    [],
+  )
+
+  const handleMovePageImage = useCallback(
+    (page: 'page2' | 'page3', id: string, pos: { x: number; y: number }) => {
+      setDoc((prev) => ({
+        ...prev,
+        [page]: {
+          ...prev[page],
+          pageImages: (prev[page].pageImages ?? []).map((img) =>
+            img.id === id ? { ...img, x: pos.x, y: pos.y } : img,
+          ),
+        },
+      }))
     },
     [],
   )
@@ -1357,6 +1404,15 @@ export function App() {
                   onBeforeBulkChange={handleBeforeBulkChange}
                   highlightedSection={highlightedSection}
                   expandRequest={expandRequest}
+                  selectedImageId={
+                    selectedPageImage?.page === 'page2'
+                      ? selectedPageImage.id
+                      : null
+                  }
+                  onSelectImage={(id) =>
+                    setSelectedPageImage(id ? { page: 'page2', id } : null)
+                  }
+                  onToast={showToast}
                 >
                   <PageDensityControl
                     pageKey="page2"
@@ -1395,6 +1451,14 @@ export function App() {
                   onToast={showToast}
                   expandRequest={expandRequest}
                   highlightedSection={highlightedSection}
+                  selectedImageId={
+                    selectedPageImage?.page === 'page3'
+                      ? selectedPageImage.id
+                      : null
+                  }
+                  onSelectImage={(id) =>
+                    setSelectedPageImage(id ? { page: 'page3', id } : null)
+                  }
                 >
                   <PageDensityControl
                     pageKey="page3"
@@ -1490,6 +1554,9 @@ export function App() {
               onRegisterRefs={handleRegisterRefs}
               onMeasure={handleMeasure}
               onAutoFit={handleAutoFit}
+              selectedPageImage={selectedPageImage}
+              onSelectPageImage={handleSelectPageImage}
+              onMovePageImage={handleMovePageImage}
             />
           </div>
         </main>

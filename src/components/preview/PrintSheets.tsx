@@ -56,6 +56,7 @@ export function PrintSheets({ doc }: PrintSheetsProps) {
           pageKey="page2"
           density={doc.density.page2}
           fontOption={fontOption}
+          pageImages={doc.page2.pageImages}
           isPrint
         >
           <Page2Preview doc={doc} />
@@ -64,6 +65,7 @@ export function PrintSheets({ doc }: PrintSheetsProps) {
           pageKey="page3"
           density={doc.density.page3}
           fontOption={fontOption}
+          pageImages={doc.page3.pageImages}
           isPrint
         >
           <Page3Preview doc={doc} />

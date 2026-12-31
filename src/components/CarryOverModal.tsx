@@ -94,8 +94,12 @@ export function CarryOverModal({
             <p className="mt-1">
               「個人消息」「報告」「今週の記念日」「献金報告」「次週礼拝予告」「説教メモ」「次週以降の主な集会」
               {summary.seasonalNoticeStatus === 'disable' &&
-                `、および「季節・特別案内（${summary.seasonalNoticeTitle || '無題'}）」`}
-              をクリアします。
+                `、「季節・特別案内（${summary.seasonalNoticeTitle || '無題'}）」`}
+              、および「挿入画像（フリー配置）
+              {summary.clearedPageImagesCount > 0
+                ? `：${summary.clearedPageImagesCount}枚`
+                : ''}
+              」をクリアします。
               <span className="block pt-1 text-[11px] text-amber-800">
                 ※ 実行後でも上部ツールバーの「元に戻す (Undo)」ボタンで直前の状態に復元できます。
               </span>
