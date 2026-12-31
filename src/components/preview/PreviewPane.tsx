@@ -103,15 +103,27 @@ export function PreviewPane({
   // Sync scroll position when left page tabs are clicked in sequential or imposition mode
   useEffect(() => {
     if (tabScrollSeq === 0) return
-    if (previewMode === 'sequential') {
-      const target = pageAnchorRefs.current[activePage]
-      target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    } else if (previewMode === 'imposition') {
-      const sheetTarget =
-        activePage === 'page1' || activePage === 'page4'
-          ? sheet1Ref.current
-          : sheet2Ref.current
-      sheetTarget?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    const container = containerRef.current
+    if (!container) return
+    const target =
+      previewMode === 'sequential'
+        ? pageAnchorRefs.current[activePage]
+        : previewMode === 'imposition'
+          ? activePage === 'page1' || activePage === 'page4'
+            ? sheet1Ref.current
+            : sheet2Ref.current
+          : null
+    if (!target) return
+    const containerRect = container.getBoundingClientRect()
+    const targetRect = target.getBoundingClientRect()
+    const targetTop = Math.max(
+      0,
+      container.scrollTop + (targetRect.top - containerRect.top) - 16,
+    )
+    if (typeof container.scrollTo === 'function') {
+      container.scrollTo({ top: targetTop, behavior: 'smooth' })
+    } else {
+      container.scrollTop = targetTop
     }
   }, [activePage, previewMode, tabScrollSeq])
 
@@ -152,7 +164,7 @@ export function PreviewPane({
           width: `${A5_W_PX * scale}px`,
           height: `${A5_H_PX * scale}px`,
         }}
-        className={`relative shrink-0 overflow-hidden bg-white shadow-md transition-shadow ${
+        className={`relative shrink-0 overflow-hidden overflow-clip bg-white shadow-md transition-shadow ${
           highlightRing
             ? 'ring-2 ring-[var(--theme-accent)]'
             : 'ring-1 ring-[var(--theme-border)]'

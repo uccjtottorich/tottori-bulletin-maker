@@ -26,6 +26,7 @@
   line-height: var(--page-line-height, 1.32);
   position: relative;
   overflow: hidden;
+  overflow: clip;
   isolation: isolate;
   font-feature-settings: "palt" 0, "tnum" 1;
   font-variant-numeric: tabular-nums;
@@ -101,6 +102,14 @@
   margin-top: var(--page-p-gap, 2.5pt);
 }
 
+.page-image-layer-bounds {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  overflow: clip;
+  pointer-events: none;
+}
+
 .print-only {
   display: none;
 }
@@ -112,7 +121,8 @@
   }
 
   html,
-  body {
+  body,
+  #root {
     margin: 0 !important;
     padding: 0 !important;
     background: #ffffff !important;
@@ -204,6 +214,21 @@
 }
 
 @media screen {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    overflow: clip;
+  }
+
+  .editor-theme-root,
+  .editor-theme-root > main {
+    overflow: hidden;
+    overflow: clip;
+  }
+
   .preview-interactive-block {
     position: relative;
     cursor: pointer;

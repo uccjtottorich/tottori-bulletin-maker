@@ -826,17 +826,6 @@ export function App() {
       highlightTimerRef.current = window.setTimeout(() => {
         setHighlightedSection(null)
       }, 1650)
-
-      // Wait two animation frames so CSS hidden->block toggle & collapsible expansion settle
-      window.requestAnimationFrame(() => {
-        window.requestAnimationFrame(() => {
-          const target = document.getElementById(`editor-section-${sectionId}`)
-          target?.scrollIntoView({
-            behavior: 'smooth',
-            block: sectionId === 'p1-order' ? 'start' : 'center',
-          })
-        })
-      })
     },
     [],
   )
@@ -990,7 +979,7 @@ export function App() {
         data-theme={editorTheme}
         data-typing={focusedSection !== null && !mobilePreview}
         data-view={mobilePreview ? 'preview' : 'edit'}
-        className="editor-theme-root no-print flex h-screen flex-col overflow-hidden bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)]"
+        className="editor-theme-root no-print relative flex h-screen flex-col overflow-hidden bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)]"
       >
         {/* Simplified Global Top Header */}
         <header onKeyDown={e => {
@@ -1300,7 +1289,7 @@ export function App() {
             </nav>
 
             {/* Editor Body: keep all 4 pages mounted and toggle visibility via CSS */}
-            <div className="editor-pages min-h-0 flex-1">
+            <div className="editor-pages min-h-0 flex-1 overflow-hidden">
               {/* Page 1 */}
               <div hidden={activePage !== 'page1'} className="h-full">
                 <Page1Editor

@@ -15,6 +15,7 @@ import { Page2Preview } from '../components/preview/Page2Preview'
 import { PreviewPane } from '../components/preview/PreviewPane'
 import { PrintSheets } from '../components/preview/PrintSheets'
 import { CarryOverModal } from '../components/CarryOverModal'
+import { App } from '../App'
 import { createFactorySamplePreset } from '../data/samplePreset'
 import type { BulletinDocument, PageImageItem } from '../types/bulletin'
 import { carryOverToNextWeek, getCarryOverSummary } from '../utils/carryOver'
@@ -694,5 +695,103 @@ describe('2面・3面 余白用フリー配置画像機能', () => {
     expect(carried.page3.pageImages).toEqual([])
     expect(doc.page2.pageImages).toEqual([sampleImg])
     expect(doc.page3.pageImages).toHaveLength(1)
+  })
+
+  it('外側スクロールロック・file input非逸脱・画像レイヤー境界クリッピング・scrollIntoView非呼出を維持する', async () => {
+    const fsPromises = (await import(/* @vite-ignore */ `node:${'fs/promises'}`)) as {
+      readFile: (path: string, encoding: 'utf8') => Promise<string>
+    }
+    const indexCss = await fsPromises.readFile('src/index.css', 'utf8')
+
+    // @media screen で html/body/#root をロックし、@media print で visible/auto に戻す
+    const screenIdx = indexCss.indexOf('@media screen {')
+    const printIdx = indexCss.indexOf('@media print {')
+    expect(printIdx).toBeGreaterThan(-1)
+    expect(screenIdx).toBeGreaterThan(printIdx)
+    const printBlock = indexCss.slice(printIdx, screenIdx)
+    const screenBlock = indexCss.slice(screenIdx)
+
+    expect(printBlock).toMatch(/html,\s*body,\s*#root\s*\{[^}]*height:\s*auto\s*!important/s)
+    expect(printBlock).toMatch(/html,\s*body,\s*#root\s*\{[^}]*overflow:\s*visible\s*!important/s)
+    expect(screenBlock).toMatch(/html,\s*body,\s*#root\s*\{[^}]*overflow:\s*hidden;\s*overflow:\s*clip;/s)
+    expect(indexCss).toMatch(/\.page-image-layer-bounds\s*\{[^}]*inset:\s*0;[^}]*overflow:\s*hidden;\s*overflow:\s*clip;/s)
+
+    // 画像付きで A5PageFrame / PrintSheets に .page-image-layer-bounds 境界ラッパーがある
+    const doc = createFactorySamplePreset()
+    const img: PageImageItem = {
+      id: 'bounds-1',
+      dataUrl: SAMPLE_PNG_DATA_URL,
+      name: 'clip.png',
+      x: 85,
+      y: 85,
+      width: 40,
+      opacity: 90,
+      behindText: false,
+    }
+    doc.page2.pageImages = [img]
+    doc.page3.pageImages = [{ ...img, id: 'bounds-2', behindText: true }]
+
+    const fontOption = getFontOption(doc.fontFamily)
+    const frameView = render(
+      <A5PageFrame
+        pageKey="page2"
+        density={doc.density.page2}
+        fontOption={fontOption}
+        pageImages={doc.page2.pageImages}
+      >
+        <Page2Preview doc={doc} />
+      </A5PageFrame>,
+    )
+    const screenBounds = frameView.container.querySelector('.page-image-layer-bounds')
+    expect(screenBounds).not.toBeNull()
+    expect(screenBounds!.querySelector('[data-page-image-id="bounds-1"]')).not.toBeNull()
+
+    const printView = render(<PrintSheets doc={doc} />)
+    const printPage2Bounds = printView.container.querySelector(
+      '.print-only .a5-page[data-page="page2"] .page-image-layer-bounds',
+    )
+    const printPage3Bounds = printView.container.querySelector(
+      '.print-only .a5-page[data-page="page3"] .page-image-layer-bounds',
+    )
+    expect(printPage2Bounds?.querySelector('[data-page-image-id="bounds-1"]')).not.toBeNull()
+    expect(printPage3Bounds?.querySelector('[data-page-image-id="bounds-2"]')).not.toBeNull()
+
+    cleanup()
+
+    // App のシェル構造と2・3面のファイル入力クラス、scrollIntoView 非呼出を検証
+    const scrollIntoViewSpy = vi.spyOn(Element.prototype, 'scrollIntoView')
+    const appView = render(<App />)
+    const themeRoot = appView.container.querySelector('.editor-theme-root') as HTMLElement
+    const editorPages = appView.container.querySelector('.editor-pages') as HTMLElement
+    expect(themeRoot.classList.contains('relative')).toBe(true)
+    expect(themeRoot.classList.contains('overflow-hidden')).toBe(true)
+    expect(editorPages.classList.contains('overflow-hidden')).toBe(true)
+
+    const p2Input = appView.getByLabelText('2面の挿入画像ファイルを選択')
+    const p3Input = appView.getByLabelText('3面の挿入画像ファイルを選択')
+    expect(p2Input.classList.contains('hidden')).toBe(true)
+    expect(p2Input.classList.contains('sr-only')).toBe(false)
+    expect(p3Input.classList.contains('hidden')).toBe(true)
+    expect(p3Input.classList.contains('sr-only')).toBe(false)
+
+    // 2面へ切替 -> 「すべて表示」 -> メニューからセクション選択しても外側 scrollIntoView は呼ばれない
+    const pageTabs = within(
+      appView.getByRole('navigation', { name: '編集ページ切替' }),
+    ).getAllByRole('button')
+    fireEvent.click(pageTabs[1])
+
+    const visiblePage = Array.from(
+      appView.container.querySelectorAll('.desk-panel > div > div'),
+    ).find((el) => !(el as HTMLElement).hidden) as HTMLElement
+    fireEvent.click(within(visiblePage).getByRole('button', { name: 'すべて表示' }))
+    fireEvent.click(
+      within(visiblePage).getByRole('button', { name: /セクション切替：/ }),
+    )
+    fireEvent.click(
+      within(visiblePage).getByRole('button', { name: '挿入画像（フリー配置）' }),
+    )
+
+    await new Promise((resolve) => window.requestAnimationFrame(() => resolve(null)))
+    expect(scrollIntoViewSpy).not.toHaveBeenCalled()
   })
 })

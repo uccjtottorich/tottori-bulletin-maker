@@ -132,12 +132,15 @@ export function PageImageLayer({
 
   if (layer === 'selected-handle') {
     return (
-      <>
+      <div
+        className="no-print page-image-layer-bounds"
+        style={{ zIndex: 15 }}
+      >
         {filtered.map((img) => (
           <div
             key={`handle-${img.id}`}
             data-page-image-handle={img.id}
-            className="no-print page-image-interactive page-image-selected page-image-selection-handle"
+            className="no-print page-image-interactive page-image-selected page-image-selection-handle pointer-events-auto"
             style={{
               position: 'absolute',
               left: `${img.x}%`,
@@ -158,19 +161,23 @@ export function PageImageLayer({
             />
           </div>
         ))}
-      </>
+      </div>
     )
   }
 
   const zIndex = layer === 'behind' ? 1 : 10
 
   return (
-    <>
+    <div
+      className="page-image-layer-bounds"
+      data-page-image-layer-bounds={layer}
+      style={{ zIndex }}
+    >
       {filtered.map((img) => {
         const isSelected = !isPrint && selectedImageId === img.id
         const interactiveClass = isPrint
           ? ''
-          : `page-image-interactive${isSelected ? ' page-image-selected' : ''}`
+          : `pointer-events-auto page-image-interactive${isSelected ? ' page-image-selected' : ''}`
 
         return (
           <div
@@ -203,6 +210,6 @@ export function PageImageLayer({
           </div>
         )
       })}
-    </>
+    </div>
   )
 }

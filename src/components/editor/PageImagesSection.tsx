@@ -160,7 +160,7 @@ export function PageImagesSection({
             accept="image/png,image/jpeg,image/webp"
             multiple
             onChange={handleFilesSelected}
-            className="sr-only"
+            className="hidden"
             aria-label={`${pageLabel}の挿入画像ファイルを選択`}
           />
           <button

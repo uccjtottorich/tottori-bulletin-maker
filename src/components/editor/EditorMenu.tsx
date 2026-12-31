@@ -137,8 +137,21 @@ export function EditorMenu({
     setActive(id)
     if (viewMode === 'all') {
       window.requestAnimationFrame(() => {
+        const pane = body.current
         const panel = document.getElementById(`panel-${id}`)
-        panel?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+        if (pane && panel) {
+          const paneRect = pane.getBoundingClientRect()
+          const panelRect = panel.getBoundingClientRect()
+          const targetTop = Math.max(
+            0,
+            pane.scrollTop + (panelRect.top - paneRect.top) - 14,
+          )
+          if (typeof pane.scrollTo === 'function') {
+            pane.scrollTo({ top: targetTop, behavior: 'smooth' })
+          } else {
+            pane.scrollTop = targetTop
+          }
+        }
       })
       return
     }
