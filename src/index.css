@@ -133,6 +133,15 @@
   padding-left: 0.25em;
 }
 
+.regular-meetings-list--2col .regular-meetings-item {
+  column-gap: 0.25em;
+}
+
+.regular-meetings-list--2col .regular-meetings-day,
+.regular-meetings-list--2col .regular-meetings-time {
+  padding-left: 0.15em;
+}
+
 .bulletin-section-badge {
   display: inline-flex;
   align-items: center;
@@ -316,6 +325,15 @@
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
     padding-left: 0.25em;
+  }
+
+  .print-only .a5-page .regular-meetings-list--2col .regular-meetings-item {
+    column-gap: 0.25em;
+  }
+
+  .print-only .a5-page .regular-meetings-list--2col .regular-meetings-day,
+  .print-only .a5-page .regular-meetings-list--2col .regular-meetings-time {
+    padding-left: 0.15em;
   }
 
   .preview-interactive-block {

@@ -197,6 +197,14 @@ export function formatFullwidthTime(text: string): string {
 }
 
 /**
+ * 4面「定例集会」等の時刻表記に含まれる全角数字（０-９）および全角コロン（：）を半角（0-9、:）に統一する。
+ */
+export function formatHalfwidthTime(text: string): string {
+  if (!text) return text
+  return toHalfwidthDigits(text).replace(/：/g, ':')
+}
+
+/**
  * 2面「今週の集会と予定」「次週以降の主な集会」の時刻欄を正規化する。
  * 数字は半角（0-9）を保ち、コロン（:）→全角（：）、チルダ・波ダッシュ・時刻間のハイフン（~ / 〜 / -）→全角チルダ（～）へ変換し、
  * 記号前後の不要な空白を除去する。「礼拝後」「愛餐会後」「〃」等の一般テキストはそのまま保持する。

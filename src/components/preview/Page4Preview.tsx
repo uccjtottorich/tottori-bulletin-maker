@@ -20,7 +20,7 @@ import {
   formatScripturePageLabel,
 } from '../../utils/scripturePage'
 import {
-  formatFullwidthTime,
+  formatHalfwidthTime,
   formatNextWeekHeading,
   formatWorshipNumerals,
 } from '../../utils/textSanitize'
@@ -66,7 +66,7 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
     regularMeetings,
     regularMeetingsColumns,
     regularMeetingsStyle.letterSpacingEm,
-    formatFullwidthTime,
+    formatHalfwidthTime,
   )
   const showMovedMeetingReports =
     doc.page3.meetingReportsPage === 4 && hasMeetingReportsContent(doc.page3)
@@ -159,7 +159,7 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
                       : { paddingLeft: 0 }
                   }
                 >
-                  {formatFullwidthTime(rm.time)}
+                  {formatHalfwidthTime(rm.time)}
                 </span>
               </div>
             )

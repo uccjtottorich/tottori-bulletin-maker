@@ -18,7 +18,9 @@ import {
   computeRegularMeetingsColumnTrackWidths,
   DEFAULT_REGULAR_MEETINGS_COLUMNS,
   DEFAULT_REGULAR_MEETINGS_STYLE,
+  estimateTextWidthEm,
   getRegularMeetingsListInlineStyle,
+  moveRegularMeetingItem,
   normalizeRegularMeetings,
   normalizeRegularMeetingsColumns,
   normalizeRegularMeetingsStyle,
@@ -35,7 +37,7 @@ import {
   parseBulletinJson,
   serializeBulletinJson,
 } from '../utils/storage'
-import { formatFullwidthTime } from '../utils/textSanitize'
+import { formatHalfwidthTime } from '../utils/textSanitize'
 
 describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列レイアウト・CSS Grid整列', () => {
   beforeEach(() => {
@@ -106,7 +108,7 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
     expect(itemsAfterAdd).toHaveLength(4)
     expect(itemsAfterAdd[3].textContent).toContain('青年会')
     expect(itemsAfterAdd[3].textContent).toContain('第2日曜')
-    expect(itemsAfterAdd[3].textContent).toContain('１２：３０')
+    expect(itemsAfterAdd[3].textContent).toContain('12:30')
 
     // 個別削除ボタンで1件削除
     fireEvent.click(
@@ -239,7 +241,7 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
       doc.page4.regularMeetings,
       2,
       0,
-      formatFullwidthTime,
+      formatHalfwidthTime,
     )
 
     const previewItems = within(preview.container).getAllByTestId(
@@ -264,7 +266,7 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
         expect(bullet?.textContent?.trim()).toBe('●')
         expect(name?.textContent).toBe(doc.page4.regularMeetings[idx].name)
         expect(time.textContent).toBe(
-          formatFullwidthTime(doc.page4.regularMeetings[idx].time),
+          formatHalfwidthTime(doc.page4.regularMeetings[idx].time),
         )
 
         const colTrack = expectedTracks[idx % 2]
@@ -610,5 +612,201 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
       lineHeightOffset: 0,
       columnGapMm: 4.5,
     })
+  })
+
+  it('時刻は全角入力でも半角（10:30 / 9:30）で正規化出力され、2列モード8.5ptでも主要項目が1行幅に収まる', () => {
+    expect(formatHalfwidthTime('１０：３０')).toBe('10:30')
+    expect(formatHalfwidthTime('９：３０')).toBe('9:30')
+    expect(formatHalfwidthTime('10:30')).toBe('10:30')
+
+    const doc = createFactorySamplePreset()
+    doc.page4.regularMeetingsColumns = 2
+    doc.page4.regularMeetingsStyle = {
+      fontSizeOffsetPt: -2.5, // 11.0pt - 2.5pt = 8.5pt
+      letterSpacingEm: 0,
+      lineHeightOffset: 0,
+      columnGapMm: 4.0,
+    }
+    doc.page4.regularMeetings = [
+      { id: 'rm-1', name: '聖日礼拝', day: '毎日曜日', time: '１０：３０' },
+      { id: 'rm-2', name: '教会学校', day: '毎日曜日', time: '９：３０' },
+      {
+        id: 'rm-3',
+        name: '聖書研究・祈祷会',
+        day: '毎木曜日',
+        time: '13:30',
+      },
+      { id: 'rm-4', name: '青年会', day: '第２日曜', time: '１２：３０' },
+    ]
+
+    const preview = render(<Page4Preview doc={doc} />)
+    const printView = render(<PrintSheets doc={doc} />)
+    const printPage4 = printView.container.querySelector(
+      '.print-only [data-page="page4"]',
+    ) as HTMLElement
+
+    for (const root of [preview.container, printPage4]) {
+      const timeCells = Array.from(
+        root.querySelectorAll('.regular-meetings-time'),
+      )
+      expect(timeCells.map((el) => el.textContent)).toEqual([
+        '10:30',
+        '9:30',
+        '13:30',
+        '12:30',
+      ])
+    }
+
+    // A5内寸(148.5 - 22 = 126.5mm) - 枠余白(px-2.5 = ~5.3mm) - ラベル枠(~11mm) - gap(~2.6mm) - 列間(4mm)
+    const twoColTotalMm = 126.5 - 5.3 - 11.0 - 2.6 - 4.0
+    const singleColWidthPt = (twoColTotalMm / 2) * (72 / 25.4)
+    const availableEmAt8_5pt = singleColWidthPt / 8.5
+    const longestItemEm =
+      1.0 + // ●
+      0.25 +
+      estimateTextWidthEm('聖書研究・祈祷会') +
+      0.25 +
+      estimateTextWidthEm('毎木曜日') +
+      0.15 +
+      0.25 +
+      estimateTextWidthEm('13:30') +
+      0.15
+    expect(longestItemEm).toBeLessThanOrEqual(availableEmAt8_5pt)
+  })
+
+  it('↑/↓ボタンで定例集会の順序を変更でき、先頭↑/末尾↓の無効化・プレビュー/印刷・保存・繰越に反映される', () => {
+    expect(
+      moveRegularMeetingItem(
+        [
+          { id: 'a', name: 'A', day: '', time: '' },
+          { id: 'b', name: 'B', day: '', time: '' },
+        ],
+        0,
+        -1,
+      ).map((r) => r.id),
+    ).toEqual(['a', 'b'])
+
+    let latestDoc: BulletinDocument | null = null
+    function Harness() {
+      const [doc, setDoc] = useState<BulletinDocument>(() => {
+        const d = createFactorySamplePreset()
+        d.page4.regularMeetingsColumns = 2
+        return d
+      })
+      latestDoc = doc
+      return (
+        <div>
+          <Page4Editor
+            doc={doc}
+            expandRequest={{ sectionId: 'p4-regular-meetings', seq: 1 }}
+            onUpdateDoc={setDoc}
+            onChangeDensity={(next) =>
+              setDoc((prev) => ({
+                ...prev,
+                density: { ...prev.density, page4: next },
+              }))
+            }
+          />
+          <div data-testid="screen-preview">
+            <Page4Preview doc={doc} />
+          </div>
+          <PrintSheets doc={doc} />
+        </div>
+      )
+    }
+
+    const view = render(<Harness />)
+    const regularSection = view
+      .getByText('定例集会ボックス（下部固定枠）')
+      .closest('section') as HTMLElement
+
+    // 初期順: 聖日礼拝(0), 聖書研究・祈祷会(1), 教会学校(2)
+    const firstUpBtn = within(regularSection).getByRole('button', {
+      name: '聖日礼拝を上に移動',
+    }) as HTMLButtonElement
+    const lastDownBtn = within(regularSection).getByRole('button', {
+      name: '教会学校を下に移動',
+    }) as HTMLButtonElement
+    expect(firstUpBtn.disabled).toBe(true)
+    expect(lastDownBtn.disabled).toBe(true)
+
+    // 「教会学校」を1つ上へ移動 -> [聖日礼拝, 教会学校, 聖書研究・祈祷会]
+    fireEvent.click(
+      within(regularSection).getByRole('button', {
+        name: '教会学校を上に移動',
+      }),
+    )
+
+    const getRenderedNames = (root: HTMLElement) =>
+      Array.from(root.querySelectorAll('.regular-meetings-name')).map(
+        (el) => el.textContent,
+      )
+
+    const screenPreview = view.getByTestId('screen-preview')
+    const printPage4 = view.container.querySelector(
+      '.print-only [data-page="page4"]',
+    ) as HTMLElement
+
+    expect(getRenderedNames(screenPreview)).toEqual([
+      '聖日礼拝',
+      '教会学校',
+      '聖書研究・祈祷会',
+    ])
+    expect(getRenderedNames(printPage4)).toEqual([
+      '聖日礼拝',
+      '教会学校',
+      '聖書研究・祈祷会',
+    ])
+
+    // 新しい末尾「聖書研究・祈祷会」の↓が無効、教会学校の↓が有効になっている
+    expect(
+      (
+        within(regularSection).getByRole('button', {
+          name: '聖書研究・祈祷会を下に移動',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true)
+    expect(
+      (
+        within(regularSection).getByRole('button', {
+          name: '教会学校を下に移動',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false)
+
+    // 「教会学校」をさらにもう1つ上へ -> 先頭になり↑が無効になる
+    fireEvent.click(
+      within(regularSection).getByRole('button', {
+        name: '教会学校を上に移動',
+      }),
+    )
+    expect(getRenderedNames(screenPreview)).toEqual([
+      '教会学校',
+      '聖日礼拝',
+      '聖書研究・祈祷会',
+    ])
+    expect(
+      (
+        within(regularSection).getByRole('button', {
+          name: '教会学校を上に移動',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true)
+
+    // JSON保存・復元および次週へ繰越でも変更後の順序が保持される
+    expect(latestDoc).not.toBeNull()
+    const reparsed = parseBulletinJson(serializeBulletinJson(latestDoc!))
+    expect(reparsed.page4.regularMeetings.map((r) => r.name)).toEqual([
+      '教会学校',
+      '聖日礼拝',
+      '聖書研究・祈祷会',
+    ])
+
+    const carried = carryOverToNextWeek(latestDoc!, { version: 1 })
+    expect(carried.page4.regularMeetings.map((r) => r.name)).toEqual([
+      '教会学校',
+      '聖日礼拝',
+      '聖書研究・祈祷会',
+    ])
   })
 })

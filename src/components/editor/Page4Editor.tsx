@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import type {
   BulletinDocument,
   CustomDefaultsStore,
@@ -18,6 +18,7 @@ import {
   DEFAULT_NEXT_WEEK_HYMNS_PSALM_STYLE,
   DEFAULT_SERVICE_TITLE_STYLE,
   getEffectiveBlockLayout,
+  moveRegularMeetingItem,
   normalizeRegularMeetingsColumns,
   normalizeRegularMeetingsStyle,
 } from '../../utils/autoFit'
@@ -138,6 +139,20 @@ export function Page4Editor({
         ...prev.page4,
         regularMeetings: prev.page4.regularMeetings.filter(
           (rm) => rm.id !== id,
+        ),
+      },
+    }))
+  }
+
+  const moveRegularMeeting = (index: number, delta: -1 | 1) => {
+    onUpdateDoc((prev) => ({
+      ...prev,
+      page4: {
+        ...prev.page4,
+        regularMeetings: moveRegularMeetingItem(
+          prev.page4.regularMeetings,
+          index,
+          delta,
         ),
       },
     }))
@@ -922,17 +937,17 @@ export function Page4Editor({
           </div>
           <div className="space-y-2">
             {page4.regularMeetings.length > 0 && (
-              <div className="grid grid-cols-[minmax(0,1fr)_5.5rem_4.75rem_auto] items-center gap-1.5 px-0.5 text-[10px] font-medium text-slate-500">
+              <div className="grid grid-cols-[minmax(0,1fr)_5rem_4.25rem_auto] items-center gap-1.5 px-0.5 text-[10px] font-medium text-slate-500">
                 <span>集会名</span>
                 <span>曜日・頻度</span>
                 <span>時刻</span>
-                <span className="w-7" aria-hidden="true" />
+                <span className="w-[76px]" aria-hidden="true" />
               </div>
             )}
-            {page4.regularMeetings.map((rm) => (
+            {page4.regularMeetings.map((rm, idx) => (
               <div
                 key={rm.id}
-                className="grid grid-cols-[minmax(0,1fr)_5.5rem_4.75rem_auto] items-center gap-1.5"
+                className="grid grid-cols-[minmax(0,1fr)_5rem_4.25rem_auto] items-center gap-1.5"
               >
                 <PlainInput
                   value={rm.name}
@@ -949,15 +964,37 @@ export function Page4Editor({
                   placeholder="時刻"
                   onChange={(v) => updateRegularMeeting(rm.id, { time: v })}
                 />
-                <button
-                  type="button"
-                  onClick={() => removeRegularMeeting(rm.id)}
-                  aria-label={`${rm.name || '定例集会'}を削除`}
-                  title="削除"
-                  className="cursor-pointer rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                <div className="flex shrink-0 items-center gap-0.5">
+                  <button
+                    type="button"
+                    disabled={idx === 0}
+                    onClick={() => moveRegularMeeting(idx, -1)}
+                    aria-label={`${rm.name || '定例集会'}を上に移動`}
+                    title="上へ移動"
+                    className="inline-flex h-7 w-6 shrink-0 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
+                  >
+                    <ArrowUp className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={idx === page4.regularMeetings.length - 1}
+                    onClick={() => moveRegularMeeting(idx, 1)}
+                    aria-label={`${rm.name || '定例集会'}を下に移動`}
+                    title="下へ移動"
+                    className="inline-flex h-7 w-6 shrink-0 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
+                  >
+                    <ArrowDown className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeRegularMeeting(rm.id)}
+                    aria-label={`${rm.name || '定例集会'}を削除`}
+                    title="削除"
+                    className="inline-flex h-7 w-6 shrink-0 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-400 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
             ))}
             {page4.regularMeetings.length === 0 && (

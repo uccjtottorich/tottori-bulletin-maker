@@ -479,6 +479,26 @@ export function normalizeRegularMeetings(
   })
 }
 
+export function moveRegularMeetingItem(
+  items: RegularMeeting[],
+  index: number,
+  delta: -1 | 1,
+): RegularMeeting[] {
+  const target = index + delta
+  if (
+    index < 0 ||
+    index >= items.length ||
+    target < 0 ||
+    target >= items.length
+  ) {
+    return items
+  }
+  const next = [...items]
+  const [moved] = next.splice(index, 1)
+  next.splice(target, 0, moved)
+  return next
+}
+
 export function isRegularMeetingsStyleModified(
   style: RegularMeetingsStyle,
   baseline: RegularMeetingsStyle = DEFAULT_REGULAR_MEETINGS_STYLE,
