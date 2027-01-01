@@ -6,9 +6,11 @@ import { PreviewPane } from '../components/preview/PreviewPane'
 import { createFactorySamplePreset } from '../data/samplePreset'
 import type { CustomDefaultsStore, PageKey } from '../types/bulletin'
 import {
+  AUTO_FIT_TARGETS,
   computeAutoFit,
   DEFAULT_DENSITY_BY_PAGE,
   DENSITY_BOUNDS,
+  getEffectiveBlockLayout,
   PAGE_BLOCK_SPECS,
 } from '../utils/autoFit'
 import { saveCustomDefaults } from '../utils/customDefaults'
@@ -356,5 +358,367 @@ describe('全ページ(1〜4P)「自動調整」縦方向間隔専用化・文�
     expect(
       preview.getByRole('button', { name: '自動調整' }).getAttribute('title'),
     ).toBe(expectedTip)
+  })
+
+  it('4Pの78%状態から保存済みカスタム基準値があっても90〜95%へ拡張し、定例集会ボックス内部の行間・段落間隔は固定し外側間隔のみ広げる', () => {
+    const customDefaults: CustomDefaultsStore = {
+      version: 1,
+      pages: {
+        page4: {
+          fontSizePt: 10.6,
+          lineHeight: 1.32,
+          paragraphSpacingPt: 2.0,
+          sectionSpacingPt: 5.0,
+        },
+      },
+      blocks: {
+        'page4.regularMeetings': {
+          fontSizePt: 8.6,
+          lineHeight: 1.28,
+          paragraphSpacingPt: 1.5,
+          sectionSpacingPt: 5.0,
+        },
+      },
+    }
+
+    const current = {
+      ...DEFAULT_DENSITY_BY_PAGE.page4,
+      fontSizePt: 10.6,
+      lineHeight: 1.32,
+      paragraphSpacingPt: 2.0,
+      sectionSpacingPt: 5.0,
+      blockOverrides: {
+        ...DEFAULT_DENSITY_BY_PAGE.page4.blockOverrides,
+        regularMeetings: {
+          fontSizeOffsetPt: -2.0,
+          lineHeightOffset: -0.04,
+          paragraphSpacingOffsetPt: -0.5,
+          sectionSpacingOffsetPt: 0,
+        },
+      },
+    }
+
+    // 初期状態 718px 中 560px (78%)、行間・間隔を広げると 90〜95% に到達する
+    const env = createMockMeasureEnv(718, (el) => {
+      const lh = parseFloat(
+        el.style.getPropertyValue('--page-line-height') || '1.32',
+      )
+      const pGap = parseFloat(
+        el.style.getPropertyValue('--page-p-gap') || '2.0',
+      )
+      const sec = parseFloat(
+        el.style.getPropertyValue('--page-sec-gap') || '5.0',
+      )
+      return Math.round(560 + (lh - 1.32) * 180 + (pGap - 2.0) * 10 + (sec - 5.0) * 5)
+    })
+
+    const first = computeAutoFit(
+      'page4',
+      env.pageEl,
+      env.boxEl,
+      env.flowEl,
+      current,
+      customDefaults,
+    )
+    expect(first.status).toBe('fitted')
+    expect(first.measurement.occupancy).toBeGreaterThanOrEqual(
+      AUTO_FIT_TARGETS.page4.minOptimalOccupancy,
+    )
+    expect(first.measurement.occupancy).toBeLessThanOrEqual(
+      AUTO_FIT_TARGETS.page4.maxTargetOccupancy,
+    )
+    // 文字サイズは不変
+    expect(first.next.fontSizePt).toBe(10.6)
+    expect(first.next.blockOverrides.regularMeetings.fontSizeOffsetPt).toBe(-2.0)
+    // 定例集会ボックスの内部行間・段落間隔は保存済み基準値に固定、外側セクション間隔のみ拡張
+    const rmEff = getEffectiveBlockLayout(first.next, 'regularMeetings')
+    expect(rmEff.lineHeight).toBe(1.28)
+    expect(rmEff.paragraphSpacingPt).toBe(1.5)
+    expect(rmEff.sectionSpacingPt).toBeGreaterThan(5.0)
+
+    // 2回目は目標範囲内のため already-optimal
+    const second = computeAutoFit(
+      'page4',
+      env.pageEl,
+      env.boxEl,
+      env.flowEl,
+      first.next,
+      customDefaults,
+    )
+    expect(second.status).toBe('already-optimal')
+  })
+
+  it('4Pで上限値まで広げても90%に届かない場合は already-optimal にせず at-max を返す', () => {
+    const current = {
+      ...DEFAULT_DENSITY_BY_PAGE.page4,
+      fontSizePt: 10.6,
+      lineHeight: 1.32,
+      paragraphSpacingPt: 2.0,
+      sectionSpacingPt: 5.0,
+    }
+
+    // 上限値まで広げても 600px (84%) にしかならない疎なページ
+    const env = createMockMeasureEnv(718, (el) => {
+      const lh = parseFloat(
+        el.style.getPropertyValue('--page-line-height') || '1.32',
+      )
+      const pGap = parseFloat(
+        el.style.getPropertyValue('--page-p-gap') || '2.0',
+      )
+      const sec = parseFloat(
+        el.style.getPropertyValue('--page-sec-gap') || '5.0',
+      )
+      return Math.round(
+        560 + (lh - 1.32) * 15 + (pGap - 2.0) * 1.5 + (sec - 5.0) * 0.6,
+      )
+    })
+
+    const first = computeAutoFit(
+      'page4',
+      env.pageEl,
+      env.boxEl,
+      env.flowEl,
+      current,
+    )
+    expect(first.status).toBe('at-max')
+    expect(first.next.sectionSpacingPt).toBe(DENSITY_BOUNDS.sectionSpacingPt.max)
+    expect(first.next.paragraphSpacingPt).toBe(
+      DENSITY_BOUNDS.paragraphSpacingPt.max,
+    )
+    expect(first.next.lineHeight).toBe(DENSITY_BOUNDS.lineHeight.max)
+    expect(first.measurement.occupancy).toBeLessThan(
+      AUTO_FIT_TARGETS.page4.minOptimalOccupancy,
+    )
+
+    // すでに上限値に達した状態での2回目も at-max のまま（最適なバランスと誤表示しない）
+    const second = computeAutoFit(
+      'page4',
+      env.pageEl,
+      env.boxEl,
+      env.flowEl,
+      first.next,
+    )
+    expect(second.status).toBe('at-max')
+  })
+
+  it('App統合: 4Pの拡張上限到達時に「調整上限に達しました」トーストを表示し、定例集会の内部書式を保護する', () => {
+    const doc = createFactorySamplePreset()
+    doc.density.page4.fontSizePt = 10.6
+    doc.page4.regularMeetingsColumns = 2
+    doc.page4.regularMeetingsStyle = {
+      fontSizeOffsetPt: -2.2,
+      letterSpacingEm: -0.03,
+      lineHeightOffset: 0,
+      columnGapMm: 5.5,
+      dayOffsetX: 0.8,
+    }
+    doc.page4.regularMeetings = [
+      {
+        id: 'rm-1',
+        name: '聖書に親しむ集い',
+        day: '第2・4主日',
+        time: '礼拝後',
+        nameLetterSpacing: 0.06,
+        nameScaleX: 82,
+        dayLetterSpacing: -0.03,
+        dayScaleX: 67,
+        dayOffsetX: -0.5,
+        timeLetterSpacing: -0.02,
+        timeScaleX: 85,
+      },
+    ]
+
+    saveCustomDefaults({
+      version: 1,
+      pages: {
+        page4: {
+          fontSizePt: 10.6,
+          lineHeight: 1.32,
+          paragraphSpacingPt: 2.0,
+          sectionSpacingPt: 5.0,
+        },
+      },
+      regularMeetingsPreset: {
+        style: { ...doc.page4.regularMeetingsStyle },
+        columns: 2,
+        position: 'bottom',
+        labelStyle: 'stacked',
+        items: doc.page4.regularMeetings,
+      },
+    })
+    saveDraftToSessionStorage(doc)
+
+    // 上限値でも 560px / 718px = 78% のままの疎なページ
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(718)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(560)
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(560)
+
+    const view = render(<App />)
+    const nav = view.getByRole('navigation', { name: '編集ページ切替' })
+    fireEvent.click(within(nav).getByRole('button', { name: /裏表紙/ }))
+
+    const autoFitBtns = view.getAllByRole('button', { name: '自動調整' })
+    const page4AutoFitBtn = autoFitBtns[autoFitBtns.length - 1]
+    fireEvent.click(page4AutoFitBtn)
+
+    expect(
+      view.getByText('4面: 調整上限に達しました（占有率 78%）'),
+    ).toBeTruthy()
+    expect(view.queryByText(/最適なバランスです/)).toBeNull()
+
+    const p4Preview = view.container.querySelector(
+      '.preview-pane [data-page="page4"]',
+    ) as HTMLElement
+    expect(p4Preview.style.getPropertyValue('--page-font-size')).toBe('10.6pt')
+    expect(p4Preview.style.getPropertyValue('--block-lh-regularMeetings')).toBe(
+      '1.32',
+    )
+    expect(
+      p4Preview.style.getPropertyValue('--block-pgap-regularMeetings'),
+    ).toBe('2pt')
+
+    const listEl = within(p4Preview).getByTestId('regular-meetings-list')
+    expect(listEl.style.letterSpacing).toBe('-0.030em')
+    expect(listEl.style.columnGap).toBe('5.5mm')
+    expect(
+      (listEl.querySelector('.regular-meetings-name-inner') as HTMLElement)
+        .style.transform,
+    ).toBe('scaleX(0.8200)')
+    expect(
+      (listEl.querySelector('.regular-meetings-day-inner') as HTMLElement)
+        .style.transform,
+    ).toBe('translateX(0.3mm) scaleX(0.6700)')
+    expect(
+      (listEl.querySelector('.regular-meetings-time-inner') as HTMLElement)
+        .style.transform,
+    ).toBe('scaleX(0.8500)')
+  })
+
+  it('App統合: 4Pが78%から90〜95%へ拡張したとき、1回目は調整完了・2回目は最適なバランスのトーストを表示し定例集会の内部書式を保護する', () => {
+    const doc = createFactorySamplePreset()
+    doc.density.page4.fontSizePt = 10.6
+    doc.page4.regularMeetingsColumns = 2
+    doc.page4.regularMeetingsStyle = {
+      fontSizeOffsetPt: -2.2,
+      letterSpacingEm: -0.03,
+      lineHeightOffset: 0,
+      columnGapMm: 5.5,
+      dayOffsetX: 0.8,
+    }
+    doc.page4.regularMeetings = [
+      {
+        id: 'rm-1',
+        name: '聖書に親しむ集い',
+        day: '第2・4主日',
+        time: '礼拝後',
+        nameLetterSpacing: 0.06,
+        nameScaleX: 82,
+        dayLetterSpacing: -0.03,
+        dayScaleX: 67,
+        dayOffsetX: -0.5,
+        timeLetterSpacing: -0.02,
+        timeScaleX: 85,
+      },
+    ]
+
+    saveCustomDefaults({
+      version: 1,
+      pages: {
+        page4: {
+          fontSizePt: 10.6,
+          lineHeight: 1.32,
+          paragraphSpacingPt: 2.0,
+          sectionSpacingPt: 5.0,
+        },
+      },
+      regularMeetingsPreset: {
+        style: { ...doc.page4.regularMeetingsStyle },
+        columns: 2,
+        position: 'bottom',
+        labelStyle: 'stacked',
+        items: doc.page4.regularMeetings,
+      },
+    })
+    saveDraftToSessionStorage(doc)
+
+    const calcHeight = (el: HTMLElement) => {
+      const pageEl = el.closest?.('.a5-page[data-page="page4"]') as HTMLElement | null
+      if (!pageEl) return 600
+      const lh = parseFloat(
+        pageEl.style.getPropertyValue('--page-line-height') || '1.32',
+      )
+      const pGap = parseFloat(
+        pageEl.style.getPropertyValue('--page-p-gap') || '2.0',
+      )
+      const sec = parseFloat(
+        pageEl.style.getPropertyValue('--page-sec-gap') || '5.0',
+      )
+      return Math.round(
+        560 + (lh - 1.32) * 180 + (pGap - 2.0) * 10 + (sec - 5.0) * 5,
+      )
+    }
+
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(718)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(
+      function (this: HTMLElement) {
+        return calcHeight(this)
+      },
+    )
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(
+      function (this: HTMLElement) {
+        return calcHeight(this)
+      },
+    )
+
+    const view = render(<App />)
+    const nav = view.getByRole('navigation', { name: '編集ページ切替' })
+    fireEvent.click(within(nav).getByRole('button', { name: /裏表紙/ }))
+
+    const autoFitBtns = view.getAllByRole('button', { name: '自動調整' })
+    const page4AutoFitBtn = autoFitBtns[autoFitBtns.length - 1]
+
+    // 1回目: 78% → 90〜95% へ自動調整
+    fireEvent.click(page4AutoFitBtn)
+    expect(
+      view.getByText(/4面の行間・間隔を自動調整しました（占有率 9[0-5]%）/),
+    ).toBeTruthy()
+
+    const p4Preview = view.container.querySelector(
+      '.preview-pane [data-page="page4"]',
+    ) as HTMLElement
+    expect(p4Preview.style.getPropertyValue('--page-font-size')).toBe('10.6pt')
+    expect(p4Preview.style.getPropertyValue('--block-lh-regularMeetings')).toBe(
+      '1.32',
+    )
+    expect(
+      p4Preview.style.getPropertyValue('--block-pgap-regularMeetings'),
+    ).toBe('2pt')
+    expect(
+      p4Preview.style.getPropertyValue('--block-font-regularMeetings'),
+    ).toBe('10.6pt')
+
+    const listEl = within(p4Preview).getByTestId('regular-meetings-list')
+    expect(listEl.style.letterSpacing).toBe('-0.030em')
+    expect(listEl.style.columnGap).toBe('5.5mm')
+    expect(
+      (listEl.querySelector('.regular-meetings-name-inner') as HTMLElement)
+        .style.transform,
+    ).toBe('scaleX(0.8200)')
+    expect(
+      (listEl.querySelector('.regular-meetings-day-inner') as HTMLElement)
+        .style.transform,
+    ).toBe('translateX(0.3mm) scaleX(0.6700)')
+    expect(
+      (listEl.querySelector('.regular-meetings-time-inner') as HTMLElement)
+        .style.transform,
+    ).toBe('scaleX(0.8500)')
+
+    // 2回目: 目標範囲内なので「最適なバランスです」
+    fireEvent.click(page4AutoFitBtn)
+    expect(
+      view.getByText(
+        /4面: 行間・間隔はすでに最適なバランスです（占有率 9[0-5]%）/,
+      ),
+    ).toBeTruthy()
   })
 })

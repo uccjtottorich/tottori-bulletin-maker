@@ -20,9 +20,9 @@ export const BASE_FONT_SIZE_PT = 11.0
 
 export const DENSITY_BOUNDS = {
   fontSizePt: { min: 8.0, max: 13.0, step: 0.1 },
-  lineHeight: { min: 1.12, max: 1.85, step: 0.02 },
-  paragraphSpacingPt: { min: 0.5, max: 9.0, step: 0.25 },
-  sectionSpacingPt: { min: 2.0, max: 14.0, step: 0.5 },
+  lineHeight: { min: 1.12, max: 2.0, step: 0.02 },
+  paragraphSpacingPt: { min: 0.5, max: 14.0, step: 0.25 },
+  sectionSpacingPt: { min: 2.0, max: 24.0, step: 0.5 },
 } as const
 
 export const BLOCK_OVERRIDE_BOUNDS = {
@@ -34,9 +34,9 @@ export const BLOCK_OVERRIDE_BOUNDS = {
 
 export const EFFECTIVE_BLOCK_LIMITS = {
   fontSizePt: { min: 7.0, max: 15.0 },
-  lineHeight: { min: 1.05, max: 2.2 },
-  paragraphSpacingPt: { min: 0.25, max: 14.0 },
-  sectionSpacingPt: { min: 1.0, max: 20.0 },
+  lineHeight: { min: 1.05, max: 2.3 },
+  paragraphSpacingPt: { min: 0.25, max: 18.0 },
+  sectionSpacingPt: { min: 1.0, max: 28.0 },
 } as const
 
 export const DEFAULT_LONG_LABEL_SCALE_X = 92
@@ -1317,9 +1317,43 @@ export function measurePageElements(
   }
 }
 
+export interface AutoFitTargetRange {
+  minOptimalOccupancy: number
+  expandTriggerOccupancy: number
+  expandTargetOccupancy: number
+  maxTargetOccupancy: number
+}
+
+export const AUTO_FIT_TARGETS: Record<PageKey, AutoFitTargetRange> = {
+  page1: {
+    minOptimalOccupancy: 0.88,
+    expandTriggerOccupancy: 0.88,
+    expandTargetOccupancy: 0.92,
+    maxTargetOccupancy: 0.95,
+  },
+  page2: {
+    minOptimalOccupancy: 0.88,
+    expandTriggerOccupancy: 0.88,
+    expandTargetOccupancy: 0.92,
+    maxTargetOccupancy: 0.95,
+  },
+  page3: {
+    minOptimalOccupancy: 0.88,
+    expandTriggerOccupancy: 0.88,
+    expandTargetOccupancy: 0.92,
+    maxTargetOccupancy: 0.95,
+  },
+  page4: {
+    minOptimalOccupancy: 0.9,
+    expandTriggerOccupancy: 0.92,
+    expandTargetOccupancy: 0.94,
+    maxTargetOccupancy: 0.95,
+  },
+}
+
 export interface AutoFitResult {
   next: PageDensitySettings
-  status: 'fitted' | 'overflow-at-min' | 'already-optimal'
+  status: 'fitted' | 'overflow-at-min' | 'already-optimal' | 'at-max'
   measurement: PageMeasurement
 }
 
@@ -1393,9 +1427,9 @@ export function computeAutoFit(
       current.blockOverrides?.[spec.key]?.fontSizeOffsetPt ?? 0
   }
 
+  const target = AUTO_FIT_TARGETS[pageKey]
   const factoryPage = DEFAULT_DENSITY_BY_PAGE[pageKey]
   const savedPage = customDefaults?.pages?.[pageKey]
-  const hasCustomPage = Boolean(savedPage)
   const pageBase: CustomLayoutDefault = savedPage
     ? { ...savedPage }
     : {
@@ -1406,11 +1440,9 @@ export function computeAutoFit(
       }
 
   const blockBases: Record<string, CustomLayoutDefault> = {}
-  const hasCustomBlock: Record<string, boolean> = {}
   for (const spec of specs) {
     const savedBlock = customDefaults?.blocks?.[`${pageKey}.${spec.key}`]
     blockBases[spec.key] = savedBlock ? { ...savedBlock } : { ...pageBase }
-    hasCustomBlock[spec.key] = Boolean(savedBlock)
   }
 
   const makeScaledCandidate = (
@@ -1543,10 +1575,11 @@ export function computeAutoFit(
     }
 
     // 5. Gentle relaxation (up to 1.0 ceiling) if shrinkage left excess slack
-    if (!isTooTall(m) && m.occupancy < 0.91) {
+    const relaxTarget = Math.max(0.91, target.expandTriggerOccupancy)
+    if (!isTooTall(m) && m.occupancy < relaxTarget) {
       let relaxed = true
       let rounds = 0
-      while (relaxed && m.occupancy < 0.91 && rounds < 40) {
+      while (relaxed && m.occupancy < relaxTarget && rounds < 40) {
         relaxed = false
         rounds += 1
         const steps: Array<{
@@ -1590,12 +1623,15 @@ export function computeAutoFit(
         ]
 
         for (const s of steps) {
-          if (m.occupancy >= 0.91) break
+          if (m.occupancy >= relaxTarget) break
           if (!s.canGrow()) continue
           const [ts, tp, tl] = s.trialScales()
           const trial = makeScaledCandidate(ts, tp, tl)
           const trialMeas = measureWith(trial)
-          if (!isTooTall(trialMeas) && trialMeas.occupancy <= 0.95) {
+          if (
+            !isTooTall(trialMeas) &&
+            trialMeas.occupancy <= target.maxTargetOccupancy
+          ) {
             s.apply()
             candidate = trial
             m = trialMeas
@@ -1611,7 +1647,8 @@ export function computeAutoFit(
       next: candidate,
       status: isTooTall(finalMeasurement)
         ? 'overflow-at-min'
-        : areDensitiesEqual(candidate, current, specs)
+        : areDensitiesEqual(candidate, current, specs) &&
+            finalMeasurement.occupancy >= target.minOptimalOccupancy - 1e-6
           ? 'already-optimal'
           : 'fitted',
       measurement: finalMeasurement,
@@ -1620,23 +1657,22 @@ export function computeAutoFit(
 
   let candidate = baseline
   let m = mBase
+  const expandOrder: Array<
+    keyof Omit<PageDensitySettings, 'fontSizePt' | 'blockOverrides'>
+  > = ['sectionSpacingPt', 'paragraphSpacingPt', 'lineHeight']
 
-  if (
-    m.occupancy < 0.88 &&
-    !hasCustomPage &&
-    specs.some((s) => !hasCustomBlock[s.key])
-  ) {
-    const expandOrder: Array<
-      keyof Omit<PageDensitySettings, 'fontSizePt' | 'blockOverrides'>
-    > = ['sectionSpacingPt', 'paragraphSpacingPt', 'lineHeight']
-
+  if (m.occupancy < target.expandTriggerOccupancy) {
     let changed = true
     let rounds = 0
-    while (changed && m.occupancy < 0.92 && rounds < 60) {
+    while (
+      changed &&
+      m.occupancy < target.expandTargetOccupancy &&
+      rounds < 100
+    ) {
       changed = false
       rounds += 1
       for (const key of expandOrder) {
-        if (m.occupancy >= 0.92) break
+        if (m.occupancy >= target.expandTargetOccupancy) break
         const { max, step } = DENSITY_BOUNDS[key]
         if (candidate[key] >= max - 1e-6) continue
 
@@ -1649,27 +1685,26 @@ export function computeAutoFit(
           [key]: nextPageVal,
           blockOverrides: nextOverrides,
         }
-        // Keep customized blocks' vertical spacing pinned at their saved defaults
-        // and strictly preserve fontSizeOffsetPt for all blocks
-        for (const spec of specs) {
-          if (!hasCustomBlock[spec.key]) continue
-          const b = blockBases[spec.key]
-          nextOverrides[spec.key] = {
-            fontSizeOffsetPt: fixedBlockFontOffsets[spec.key],
-            lineHeightOffset: roundTo(b.lineHeight - trialBase.lineHeight, 2),
+        // Protect regularMeetings internal lineHeight/paragraphSpacing on page4
+        // while allowing its outer sectionSpacingPt margin to grow with the page
+        if (pageKey === 'page4' && nextOverrides.regularMeetings) {
+          const rb = blockBases.regularMeetings
+          nextOverrides.regularMeetings = {
+            ...nextOverrides.regularMeetings,
+            fontSizeOffsetPt: fixedBlockFontOffsets.regularMeetings,
+            lineHeightOffset: roundTo(rb.lineHeight - trialBase.lineHeight, 2),
             paragraphSpacingOffsetPt: roundTo(
-              b.paragraphSpacingPt - trialBase.paragraphSpacingPt,
-              2,
-            ),
-            sectionSpacingOffsetPt: roundTo(
-              b.sectionSpacingPt - trialBase.sectionSpacingPt,
+              rb.paragraphSpacingPt - trialBase.paragraphSpacingPt,
               2,
             ),
           }
         }
 
         const trialMeas = measureWith(trialBase)
-        if (!isTooTall(trialMeas) && trialMeas.occupancy <= 0.95) {
+        if (
+          !isTooTall(trialMeas) &&
+          trialMeas.occupancy <= target.maxTargetOccupancy
+        ) {
           candidate = trialBase
           m = trialMeas
           changed = true
@@ -1680,11 +1715,28 @@ export function computeAutoFit(
 
   const finalMeasurement = measureWith(candidate)
   restoreInlineVars(pageEl, prevInline)
+
+  const reachedExpandLimit = expandOrder.every(
+    (key) => candidate[key] >= DENSITY_BOUNDS[key].max - 1e-6,
+  )
+  const isBelowOptimal =
+    finalMeasurement.occupancy < target.minOptimalOccupancy - 1e-6
+
+  let status: AutoFitResult['status']
+  if (
+    isBelowOptimal &&
+    (reachedExpandLimit || areDensitiesEqual(candidate, current, specs))
+  ) {
+    status = 'at-max'
+  } else if (areDensitiesEqual(candidate, current, specs)) {
+    status = 'already-optimal'
+  } else {
+    status = 'fitted'
+  }
+
   return {
     next: candidate,
-    status: areDensitiesEqual(candidate, current, specs)
-      ? 'already-optimal'
-      : 'fitted',
+    status,
     measurement: finalMeasurement,
   }
 }

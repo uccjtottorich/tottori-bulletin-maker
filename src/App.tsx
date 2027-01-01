@@ -511,6 +511,8 @@ export function App() {
         showToast(
           `${pageNum}面: 行間・間隔の最小値でも収まりきりませんでした（${pct}%）。文字サイズや文章量を調整してください。`,
         )
+      } else if (result.status === 'at-max') {
+        showToast(`${pageNum}面: 調整上限に達しました（占有率 ${pct}%）`)
       } else if (result.status === 'already-optimal') {
         showToast(
           `${pageNum}面: 行間・間隔はすでに最適なバランスです（占有率 ${pct}%）`,
