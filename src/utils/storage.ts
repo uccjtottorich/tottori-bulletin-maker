@@ -5,6 +5,7 @@ import {
   CURRENT_BULLETIN_SCHEMA_VERSION,
   type CustomDefaultsStore,
   type LongLabelStyle,
+  type MeetingItem,
   type NextWeekPreviewData,
   type OfferingAmountItem,
   type OfferingData,
@@ -26,6 +27,7 @@ import {
   getDefaultLongLabelStyle,
   LONG_LABEL_BOUNDS,
   normalizeBottomNoteOffsetY,
+  normalizeMeetingLetterSpacing,
   normalizeNextWeekHymnsPsalmStyle,
   normalizeOfferingLabelStyle,
   ZERO_BLOCK_OFFSETS,
@@ -147,6 +149,27 @@ export function serializeBulletinJson(
   return pretty
     ? JSON.stringify(normalized, null, 2)
     : JSON.stringify(normalized)
+}
+
+function normalizeMeetingItems(
+  raw: unknown,
+  fallback: MeetingItem[],
+  idPrefix: string,
+): MeetingItem[] {
+  if (!Array.isArray(raw)) return fallback
+  return raw.map((entry, idx) => {
+    const rec = (entry ?? {}) as Partial<MeetingItem>
+    const letterSpacing = normalizeMeetingLetterSpacing(rec.letterSpacing)
+    return {
+      id:
+        typeof rec.id === 'string' && rec.id ? rec.id : `${idPrefix}-${idx}`,
+      dateText: typeof rec.dateText === 'string' ? rec.dateText : '',
+      sameAsAbove: Boolean(rec.sameAsAbove),
+      title: typeof rec.title === 'string' ? rec.title : '',
+      time: typeof rec.time === 'string' ? rec.time : '',
+      ...(letterSpacing !== undefined ? { letterSpacing } : {}),
+    }
+  })
 }
 
 export function mergeWithPreset(partial: unknown): BulletinDocument {
@@ -499,12 +522,16 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
     page2: {
       ...base.page2,
       ...(raw.page2 ?? {}),
-      thisWeekMeetings: Array.isArray(raw.page2?.thisWeekMeetings)
-        ? raw.page2.thisWeekMeetings
-        : base.page2.thisWeekMeetings,
-      nextWeekMeetings: Array.isArray(raw.page2?.nextWeekMeetings)
-        ? raw.page2.nextWeekMeetings
-        : base.page2.nextWeekMeetings,
+      thisWeekMeetings: normalizeMeetingItems(
+        raw.page2?.thisWeekMeetings,
+        base.page2.thisWeekMeetings,
+        'tw',
+      ),
+      nextWeekMeetings: normalizeMeetingItems(
+        raw.page2?.nextWeekMeetings,
+        base.page2.nextWeekMeetings,
+        'nw',
+      ),
       personalNews: (() => {
         const rawPn = raw.page2?.personalNews as unknown
         if (typeof rawPn === 'string') {

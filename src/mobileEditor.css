@@ -139,6 +139,11 @@
   .meeting-row > label { justify-self: end; min-width: 44px; min-height: 44px; }
   .meeting-actions { gap: 4px; }
   .meeting-actions button { color: var(--desk-muted); background: var(--theme-bg-subtle); }
+  .meeting-actions button[data-modified="true"],
+  .meeting-actions button[aria-expanded="true"] {
+    color: var(--md-sys-color-on-primary-container);
+    background: var(--md-sys-color-primary-container);
+  }
   .meeting-actions svg { margin: auto; width: 17px; height: 17px; }
   .meeting-actions button:last-child { margin-left: 8px; color: var(--theme-danger); background: #fff1f0; }
   .desk-panel [class*="grid-cols-[1.5rem"] { grid-template-columns: 24px 16px 4rem minmax(0,1fr) 3rem 16px; }

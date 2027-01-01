@@ -300,4 +300,87 @@ describe('旧バージョンJSONデータの互換性・復元', () => {
     expect(() => parseBulletinJson('[]')).toThrow()
     expect(() => parseBulletinJson('"string"')).toThrow()
   })
+
+  it('集会項目の letterSpacing が保存・読込・範囲外クランプ・0省略・旧JSON互換で正しく扱われる', () => {
+    const withSpacing = mergeWithPreset({
+      page2: {
+        thisWeekMeetings: [
+          {
+            id: 'tw-a',
+            dateText: '12月26日(土)',
+            sameAsAbove: false,
+            title: 'クランツ・イルミネーション片付け',
+            time: '10：00',
+            letterSpacing: -0.04,
+          },
+          {
+            id: 'tw-zero',
+            dateText: '12月26日(土)',
+            sameAsAbove: true,
+            title: '聖歌隊練習',
+            time: '13：00',
+            letterSpacing: 0,
+          },
+          {
+            id: 'tw-clamp-low',
+            dateText: '12月27日(日)',
+            sameAsAbove: false,
+            title: '非常に長い集会タイトル',
+            time: '10：30',
+            letterSpacing: -0.5,
+          },
+        ],
+        nextWeekMeetings: [
+          {
+            id: 'nw-clamp-high',
+            dateText: '1月3日(日)',
+            sameAsAbove: false,
+            title: '新年礼拝',
+            time: '10：30',
+            letterSpacing: 0.2,
+          },
+          {
+            id: 'nw-legacy',
+            dateText: '1月3日(日)',
+            sameAsAbove: true,
+            title: '愛餐会',
+            time: '礼拝後',
+          },
+        ],
+      },
+    })
+
+    const reparsed = parseBulletinJson(JSON.stringify(withSpacing))
+    expect(reparsed.page2.thisWeekMeetings[0]?.letterSpacing).toBe(-0.04)
+    expect(reparsed.page2.thisWeekMeetings[1]?.letterSpacing).toBeUndefined()
+    expect('letterSpacing' in (reparsed.page2.thisWeekMeetings[1] ?? {})).toBe(
+      false,
+    )
+    expect(reparsed.page2.thisWeekMeetings[2]?.letterSpacing).toBe(-0.12)
+    expect(reparsed.page2.nextWeekMeetings[0]?.letterSpacing).toBe(0.05)
+    expect(reparsed.page2.nextWeekMeetings[1]?.letterSpacing).toBeUndefined()
+    expect('letterSpacing' in (reparsed.page2.nextWeekMeetings[1] ?? {})).toBe(
+      false,
+    )
+
+    // letterSpacing フィールド自体が存在しない旧JSONの読込
+    const legacy = parseBulletinJson(
+      JSON.stringify({
+        issueNumber: 12,
+        page2: {
+          thisWeekMeetings: [
+            {
+              id: 'old-1',
+              dateText: '12月6日(日)',
+              sameAsAbove: false,
+              title: '主日礼拝',
+              time: '10：30',
+            },
+          ],
+        },
+      }),
+    )
+    expect(legacy.page2.thisWeekMeetings[0]?.title).toBe('主日礼拝')
+    expect(legacy.page2.thisWeekMeetings[0]?.letterSpacing).toBeUndefined()
+  })
 })

@@ -9,6 +9,7 @@ import type {
 import {
   computeMeetingTimeScaleX,
   getBlockContainerStyle,
+  normalizeMeetingLetterSpacing,
 } from '../../utils/autoFit'
 import {
   formatFigureSpaceDate,
@@ -116,6 +117,7 @@ function MeetingTable({ items }: { items: MeetingItem[] }) {
         const isDateSame = item.sameAsAbove || trimmedDate === '〃'
         const formattedTime = formatMeetingTime(item.time)
         const isTimeSame = formattedTime === '〃'
+        const letterSpacing = normalizeMeetingLetterSpacing(item.letterSpacing)
         return (
           <div
             key={item.id}
@@ -131,7 +133,16 @@ function MeetingTable({ items }: { items: MeetingItem[] }) {
                 </>
               ) : null}
             </div>
-            <div className="min-w-0">{formatFigureSpaceText(item.title)}</div>
+            <div
+              className="min-w-0"
+              style={
+                letterSpacing !== undefined
+                  ? { letterSpacing: `${letterSpacing}em` }
+                  : undefined
+              }
+            >
+              {formatFigureSpaceText(item.title)}
+            </div>
             {isTimeSame ? (
               <div className="text-right tabular-nums whitespace-nowrap">
                 <span className="inline-block w-[3em] text-center">〃</span>

@@ -5,6 +5,7 @@ import {
   ArrowDownToLine,
   ArrowUp,
   Plus,
+  RotateCcw,
   Trash2,
 } from 'lucide-react'
 import type {
@@ -20,6 +21,13 @@ import type {
   PersonalNewsSection,
   SeasonalNoticeSection,
 } from '../../types/bulletin'
+import {
+  DEFAULT_MEETING_LETTER_SPACING_EM,
+  getEffectiveMeetingLetterSpacing,
+  isMeetingLetterSpacingModified,
+  MEETING_LETTER_SPACING_BOUNDS,
+  normalizeMeetingLetterSpacing,
+} from '../../utils/autoFit'
 import { isBlockLayoutModified } from '../../utils/customDefaults'
 import { formatMeetingTime } from '../../utils/textSanitize'
 import { PlainInput, PlainTextarea } from '../PlainInputs'
@@ -1152,6 +1160,12 @@ export function Page2Editor({
   )
 }
 
+function formatMeetingLetterSpacing(value: number): string {
+  if (Math.abs(value) < 1e-6) return '0.00em'
+  const sign = value > 0 ? '+' : ''
+  return `${sign}${value.toFixed(2)}em`
+}
+
 function MeetingListSection({
   sectionId,
   highlighted,
@@ -1171,6 +1185,34 @@ function MeetingListSection({
   tuningDrawer?: React.ReactNode
   topBanner?: React.ReactNode
 }) {
+  const [openSpacingIds, setOpenSpacingIds] = useState<Set<string>>(
+    () => new Set(),
+  )
+
+  const toggleSpacing = (id: string) => {
+    setOpenSpacingIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const updateLetterSpacing = (id: string, value: number) => {
+    const normalized = normalizeMeetingLetterSpacing(value)
+    onChange(
+      items.map((m) => {
+        if (m.id !== id) return m
+        if (normalized === undefined) {
+          const rest = { ...m }
+          delete rest.letterSpacing
+          return rest
+        }
+        return { ...m, letterSpacing: normalized }
+      }),
+    )
+  }
+
   const addItem = () => {
     onChange([
       ...items,
@@ -1219,100 +1261,178 @@ function MeetingListSection({
       {topBanner}
 
       <div className="space-y-1.5">
-        {items.map((item, idx) => (
-          <div
-            key={item.id}
-            className="meeting-row grid grid-cols-[6.4rem_2.4rem_1fr_8.2rem_auto] items-center gap-1.5"
-          >
-            <PlainInput
-              value={item.sameAsAbove ? '' : item.dateText}
-              disabled={item.sameAsAbove}
-              onChange={(v) =>
-                onChange(
-                  items.map((m) =>
-                    m.id === item.id ? { ...m, dateText: v } : m,
-                  ),
-                )
-              }
-              placeholder={item.sameAsAbove ? '〃' : '12月06日(日)'}
-              className={item.sameAsAbove ? 'bg-slate-100 text-center' : ''}
-            />
-            <label className="flex cursor-pointer items-center justify-center gap-0.5 text-[11px] text-slate-600">
-              <input
-                type="checkbox"
-                checked={item.sameAsAbove}
-                onChange={(e) =>
-                  onChange(
-                    items.map((m) =>
-                      m.id === item.id
-                        ? { ...m, sameAsAbove: e.target.checked }
-                        : m,
-                    ),
-                  )
-                }
-                className="accent-indigo-600"
-              />
-              〃
-            </label>
-            <PlainInput
-              value={item.title}
-              onChange={(v) =>
-                onChange(
-                  items.map((m) =>
-                    m.id === item.id ? { ...m, title: v } : m,
-                  ),
-                )
-              }
-              placeholder="集会名・内容"
-            />
-            <PlainInput
-              value={item.time}
-              onChange={(v) =>
-                onChange(
-                  items.map((m) =>
-                    m.id === item.id ? { ...m, time: v } : m,
-                  ),
-                )
-              }
-              onBlur={() => {
-                const normalized = formatMeetingTime(item.time)
-                if (normalized !== item.time) {
-                  onChange(
-                    items.map((m) =>
-                      m.id === item.id ? { ...m, time: normalized } : m,
-                    ),
-                  )
-                }
-              }}
-              placeholder="時刻"
-            />
-            <div className="meeting-actions flex items-center">
-              <button
-                type="button" aria-label="上へ移動"
-                disabled={idx === 0}
-                onClick={() => move(idx, -1)}
-                className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-30"
-              >
-                <ArrowUp className="h-3 w-3" />
-              </button>
-              <button
-                type="button" aria-label="下へ移動"
-                disabled={idx === items.length - 1}
-                onClick={() => move(idx, 1)}
-                className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-30"
-              >
-                <ArrowDown className="h-3 w-3" />
-              </button>
-              <button
-                type="button" aria-label="行を削除"
-                onClick={() => confirmMeetingDelete() && onChange(items.filter((m) => m.id !== item.id))}
-                className="cursor-pointer rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
-              >
-                <Trash2 className="h-3 w-3" />
-              </button>
+        {items.map((item, idx) => {
+          const isOpen = openSpacingIds.has(item.id)
+          const effectiveLs = getEffectiveMeetingLetterSpacing(
+            item.letterSpacing,
+          )
+          const isModified = isMeetingLetterSpacingModified(item.letterSpacing)
+          return (
+            <div key={item.id}>
+              <div className="meeting-row grid grid-cols-[6.4rem_2.4rem_1fr_8.2rem_auto] items-center gap-1.5">
+                <PlainInput
+                  value={item.sameAsAbove ? '' : item.dateText}
+                  disabled={item.sameAsAbove}
+                  onChange={(v) =>
+                    onChange(
+                      items.map((m) =>
+                        m.id === item.id ? { ...m, dateText: v } : m,
+                      ),
+                    )
+                  }
+                  placeholder={item.sameAsAbove ? '〃' : '12月06日(日)'}
+                  className={item.sameAsAbove ? 'bg-slate-100 text-center' : ''}
+                />
+                <label className="flex cursor-pointer items-center justify-center gap-0.5 text-[11px] text-slate-600">
+                  <input
+                    type="checkbox"
+                    checked={item.sameAsAbove}
+                    onChange={(e) =>
+                      onChange(
+                        items.map((m) =>
+                          m.id === item.id
+                            ? { ...m, sameAsAbove: e.target.checked }
+                            : m,
+                        ),
+                      )
+                    }
+                    className="accent-indigo-600"
+                  />
+                  〃
+                </label>
+                <PlainInput
+                  value={item.title}
+                  onChange={(v) =>
+                    onChange(
+                      items.map((m) =>
+                        m.id === item.id ? { ...m, title: v } : m,
+                      ),
+                    )
+                  }
+                  placeholder="集会名・内容"
+                />
+                <PlainInput
+                  value={item.time}
+                  onChange={(v) =>
+                    onChange(
+                      items.map((m) =>
+                        m.id === item.id ? { ...m, time: v } : m,
+                      ),
+                    )
+                  }
+                  onBlur={() => {
+                    const normalized = formatMeetingTime(item.time)
+                    if (normalized !== item.time) {
+                      onChange(
+                        items.map((m) =>
+                          m.id === item.id ? { ...m, time: normalized } : m,
+                        ),
+                      )
+                    }
+                  }}
+                  placeholder="時刻"
+                />
+                <div className="meeting-actions flex items-center">
+                  <button
+                    type="button"
+                    aria-label={
+                      item.title ? `${item.title}の字間を調整` : '字間を調整'
+                    }
+                    aria-expanded={isOpen}
+                    data-modified={isModified ? 'true' : 'false'}
+                    title={`字間を調整（現在: ${formatMeetingLetterSpacing(effectiveLs)}）`}
+                    onClick={() => toggleSpacing(item.id)}
+                    className={`relative cursor-pointer rounded px-1.5 py-1 text-[11px] font-bold leading-none transition ${
+                      isOpen || isModified
+                        ? 'border border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]'
+                        : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700'
+                    }`}
+                  >
+                    字
+                    {isModified && (
+                      <span
+                        className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-[var(--theme-primary)]"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="上へ移動"
+                    disabled={idx === 0}
+                    onClick={() => move(idx, -1)}
+                    className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-30"
+                  >
+                    <ArrowUp className="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="下へ移動"
+                    disabled={idx === items.length - 1}
+                    onClick={() => move(idx, 1)}
+                    className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-30"
+                  >
+                    <ArrowDown className="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="行を削除"
+                    onClick={() => {
+                      if (!confirmMeetingDelete()) return
+                      setOpenSpacingIds((prev) => {
+                        if (!prev.has(item.id)) return prev
+                        const next = new Set(prev)
+                        next.delete(item.id)
+                        return next
+                      })
+                      onChange(items.filter((m) => m.id !== item.id))
+                    }}
+                    className="cursor-pointer rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
+
+              {isOpen && (
+                <div className="mt-1 flex flex-wrap items-center gap-2 rounded-md border border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-low)] px-2.5 py-1.5">
+                  <span className="shrink-0 text-[11px] font-medium text-slate-600">
+                    字間
+                  </span>
+                  <input
+                    type="range"
+                    aria-label={item.title ? `${item.title}の字間` : '字間'}
+                    min={MEETING_LETTER_SPACING_BOUNDS.min}
+                    max={MEETING_LETTER_SPACING_BOUNDS.max}
+                    step={MEETING_LETTER_SPACING_BOUNDS.step}
+                    value={effectiveLs}
+                    onChange={(e) =>
+                      updateLetterSpacing(item.id, parseFloat(e.target.value))
+                    }
+                    className="h-1.5 min-w-[7rem] flex-1 cursor-pointer accent-[var(--theme-primary)]"
+                  />
+                  <span className="w-[4.4em] shrink-0 text-right font-mono text-[11px] font-semibold tabular-nums text-slate-800">
+                    {formatMeetingLetterSpacing(effectiveLs)}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={!isModified}
+                    onClick={() =>
+                      updateLetterSpacing(
+                        item.id,
+                        DEFAULT_MEETING_LETTER_SPACING_EM,
+                      )
+                    }
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100 disabled:cursor-default disabled:opacity-35"
+                  >
+                    <RotateCcw className="h-2.5 w-2.5" />
+                    リセット
+                  </button>
+                </div>
+              )}
             </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
     </EditorSection>
   )

@@ -232,6 +232,8 @@ export interface MeetingItem {
   sameAsAbove: boolean
   title: string
   time: string
+  /** 集会名の字間調整（単位: em、既定値 0 / 範囲 -0.12〜+0.05） */
+  letterSpacing?: number
 }
 
 export interface NoticeItem {

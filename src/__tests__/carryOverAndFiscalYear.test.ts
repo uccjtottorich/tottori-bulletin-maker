@@ -810,4 +810,61 @@ describe('次週へ繰越および会計年度切替ロジック', () => {
       (appView.getByLabelText(/^長体（横幅）/) as HTMLInputElement).value,
     ).toBe('75')
   })
+
+  it('次週へ繰越で集会予定の個別 letterSpacing が保持される（次週あり・フォールバック両方）', () => {
+    const base = createFactorySamplePreset()
+    const withNext: BulletinDocument = {
+      ...base,
+      page2: {
+        ...base.page2,
+        thisWeekMeetings: [
+          {
+            id: 'tw-prev',
+            dateText: '12月20日(日)',
+            sameAsAbove: false,
+            title: '主日礼拝',
+            time: '10：30',
+          },
+        ],
+        nextWeekMeetings: [
+          {
+            id: 'nw-spaced',
+            dateText: '12月26日(土)',
+            sameAsAbove: false,
+            title: 'クランツ・イルミネーション片付け',
+            time: '10：00',
+            letterSpacing: -0.04,
+          },
+        ],
+      },
+    }
+    const carriedNext = carryOverToNextWeek(withNext)
+    expect(carriedNext.page2.thisWeekMeetings[0]).toMatchObject({
+      title: 'クランツ・イルミネーション片付け',
+      letterSpacing: -0.04,
+    })
+
+    const fallbackOnly: BulletinDocument = {
+      ...base,
+      page2: {
+        ...base.page2,
+        thisWeekMeetings: [
+          {
+            id: 'tw-spaced',
+            dateText: '12月26日(土)',
+            sameAsAbove: false,
+            title: 'クランツ・イルミネーション片付け',
+            time: '10：00',
+            letterSpacing: -0.03,
+          },
+        ],
+        nextWeekMeetings: [],
+      },
+    }
+    const carriedFallback = carryOverToNextWeek(fallbackOnly)
+    expect(carriedFallback.page2.thisWeekMeetings[0]).toMatchObject({
+      title: 'クランツ・イルミネーション片付け',
+      letterSpacing: -0.03,
+    })
+  })
 })

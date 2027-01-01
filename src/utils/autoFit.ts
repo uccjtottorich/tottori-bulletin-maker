@@ -353,6 +353,33 @@ export function computeAutoScaleX(
   return Math.max(minScale, Math.min(1, available / content))
 }
 
+export const DEFAULT_MEETING_LETTER_SPACING_EM = 0
+
+export const MEETING_LETTER_SPACING_BOUNDS = {
+  min: -0.12,
+  max: 0.05,
+  step: 0.01,
+} as const
+
+export function normalizeMeetingLetterSpacing(raw: unknown): number | undefined {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+    return undefined
+  }
+  const clamped = roundTo(
+    clamp(raw, MEETING_LETTER_SPACING_BOUNDS.min, MEETING_LETTER_SPACING_BOUNDS.max),
+    2,
+  )
+  return Math.abs(clamped) < 1e-6 ? undefined : clamped
+}
+
+export function getEffectiveMeetingLetterSpacing(raw?: number): number {
+  return normalizeMeetingLetterSpacing(raw) ?? DEFAULT_MEETING_LETTER_SPACING_EM
+}
+
+export function isMeetingLetterSpacingModified(raw?: number): boolean {
+  return normalizeMeetingLetterSpacing(raw) !== undefined
+}
+
 export function computeMeetingTimeScaleX(
   text: string,
   maxWidthEm: number,
