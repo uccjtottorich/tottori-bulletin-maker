@@ -9,14 +9,15 @@ import {
   DEFAULT_SERVICE_TITLE_STYLE,
   getBlockContainerStyle,
   getNextWeekHymnsPsalmInlineStyle,
+  getRegularMeetingDayInlineStyle,
   getRegularMeetingNameInlineStyle,
   getRegularMeetingsListInlineStyle,
+  getRegularMeetingTimeInlineStyle,
   getServiceTitleInlineStyle,
   isNonNumericRegularMeetingTime,
   normalizeRegularMeetingNameScaleX,
   normalizeRegularMeetingsColumns,
   normalizeRegularMeetingsStyle,
-  REGULAR_MEETING_NON_NUMERIC_TIME_LETTER_SPACING_EM,
   REGULAR_MEETINGS_ITEM_GRID_TEMPLATE,
 } from '../../utils/autoFit'
 import {
@@ -128,8 +129,21 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
               rm.nameLetterSpacing,
               itemScaleX,
             )
+            const dayInnerStyle = getRegularMeetingDayInlineStyle(
+              regularMeetingsStyle.letterSpacingEm,
+              regularMeetingsStyle.dayOffsetX,
+              rm.dayLetterSpacing,
+              rm.dayScaleX,
+              rm.dayOffsetX,
+            )
             const displayTime = formatHalfwidthTime(rm.time)
             const isNonNumericTime = isNonNumericRegularMeetingTime(displayTime)
+            const timeInnerStyle = getRegularMeetingTimeInlineStyle(
+              regularMeetingsStyle.letterSpacingEm,
+              isNonNumericTime,
+              rm.timeLetterSpacing,
+              rm.timeScaleX,
+            )
             return (
               <div
                 key={rm.id}
@@ -153,18 +167,21 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
                     {rm.name}
                   </span>
                 </span>
-                <span className="regular-meetings-day">{rm.day}</span>
-                <span
-                  className="regular-meetings-time"
-                  style={
-                    isNonNumericTime
-                      ? {
-                          letterSpacing: `${(regularMeetingsStyle.letterSpacingEm + REGULAR_MEETING_NON_NUMERIC_TIME_LETTER_SPACING_EM).toFixed(3)}em`,
-                        }
-                      : undefined
-                  }
-                >
-                  {displayTime}
+                <span className="regular-meetings-day">
+                  <span
+                    className="regular-meetings-day-inner"
+                    style={dayInnerStyle}
+                  >
+                    {rm.day}
+                  </span>
+                </span>
+                <span className="regular-meetings-time">
+                  <span
+                    className="regular-meetings-time-inner"
+                    style={timeInnerStyle}
+                  >
+                    {displayTime}
+                  </span>
                 </span>
               </div>
             )

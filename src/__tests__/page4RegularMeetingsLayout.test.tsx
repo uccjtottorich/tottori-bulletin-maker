@@ -21,11 +21,13 @@ import {
   getRegularMeetingsListInlineStyle,
   isNonNumericRegularMeetingTime,
   moveRegularMeetingItem,
+  normalizeRegularMeetingDayOffsetX,
   normalizeRegularMeetingNameLetterSpacing,
   normalizeRegularMeetingNameScaleX,
   normalizeRegularMeetings,
   normalizeRegularMeetingsColumns,
   normalizeRegularMeetingsStyle,
+  REGULAR_MEETING_DAY_OFFSET_X_BOUNDS,
   REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS,
   REGULAR_MEETING_NAME_SCALE_X_BOUNDS,
   REGULAR_MEETINGS_ITEM_GRID_TEMPLATE,
@@ -262,18 +264,20 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
         )
         const bullet = item.querySelector('.regular-meetings-bullet')
         const name = item.querySelector('.regular-meetings-name')
-        const time = item.querySelector('.regular-meetings-time') as HTMLElement
+        const timeInner = item.querySelector(
+          '.regular-meetings-time-inner',
+        ) as HTMLElement
 
         expect(bullet?.textContent?.trim()).toBe('・')
         expect(name?.textContent).toBe(doc.page4.regularMeetings[idx].name)
-        expect(time.textContent).toBe(
+        expect(timeInner.textContent).toBe(
           formatHalfwidthTime(doc.page4.regularMeetings[idx].time),
         )
         // 非数字時刻（「礼拝後」）のみ -0.040em の字間補正が付く
         if (idx === 2) {
-          expect(time.style.letterSpacing).toBe('-0.040em')
+          expect(timeInner.style.letterSpacing).toBe('-0.040em')
         } else {
-          expect(time.style.letterSpacing).toBe('')
+          expect(timeInner.style.letterSpacing).toBe('')
         }
       })
     }
@@ -285,6 +289,7 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
         letterSpacingEm: -0.03,
         lineHeightOffset: 0.12,
         columnGapMm: 6.5,
+        dayOffsetX: 0,
       },
       2,
     )
@@ -330,6 +335,9 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
     const letterSlider = within(card).getByLabelText(/^字間/) as HTMLInputElement
     const lineSlider = within(card).getByLabelText(/^行間/) as HTMLInputElement
     const gapSlider = within(card).getByLabelText(/^列間隔/) as HTMLInputElement
+    const dayOffsetSlider = within(card).getByLabelText(
+      /^曜日位置（X）/,
+    ) as HTMLInputElement
     const resetBtn = within(card).getByRole('button', {
       name: 'リセット',
     }) as HTMLButtonElement
@@ -359,6 +367,15 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
     expect(gapSlider.max).toBe(
       String(REGULAR_MEETINGS_STYLE_BOUNDS.columnGapMm.max),
     )
+    expect(dayOffsetSlider.min).toBe(
+      String(REGULAR_MEETINGS_STYLE_BOUNDS.dayOffsetX.min),
+    )
+    expect(dayOffsetSlider.max).toBe(
+      String(REGULAR_MEETINGS_STYLE_BOUNDS.dayOffsetX.max),
+    )
+    expect(dayOffsetSlider.step).toBe(
+      String(REGULAR_MEETINGS_STYLE_BOUNDS.dayOffsetX.step),
+    )
 
     // 1列時は列間隔スライダーが disabled
     expect(gapSlider.disabled).toBe(true)
@@ -374,6 +391,7 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
     fireEvent.change(letterSlider, { target: { value: '-0.03' } })
     fireEvent.change(lineSlider, { target: { value: '-0.1' } })
     fireEvent.change(gapSlider, { target: { value: '6.5' } })
+    fireEvent.change(dayOffsetSlider, { target: { value: '1.2' } })
 
     expect(resetBtn.disabled).toBe(false)
     expect(
@@ -392,6 +410,12 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
       expect(listEl.style.letterSpacing).toBe('-0.030em')
       expect(listEl.style.lineHeight).toContain('calc(')
       expect(listEl.style.columnGap).toBe('6.5mm')
+      const dayInners = pageEl.querySelectorAll('.regular-meetings-day-inner')
+      dayInners.forEach((el) => {
+        const htmlEl = el as HTMLElement
+        expect(htmlEl.style.transformOrigin).toBe('right center')
+        expect(htmlEl.style.transform).toBe('translateX(1.2mm)')
+      })
     }
 
     // リセットで既定値へ戻る
@@ -406,6 +430,7 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
     fireEvent.change(letterSlider, { target: { value: '-0.02' } })
     fireEvent.change(lineSlider, { target: { value: '-0.06' } })
     fireEvent.change(gapSlider, { target: { value: '5.5' } })
+    fireEvent.change(dayOffsetSlider, { target: { value: '-0.8' } })
 
     fireEvent.click(within(card).getByRole('button', { name: 'デフォルト保存' }))
     expect(within(card).getByText('保存完了 ✓')).toBeTruthy()
@@ -415,10 +440,12 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
       letterSpacingEm: -0.02,
       lineHeightOffset: -0.06,
       columnGapMm: 5.5,
+      dayOffsetX: -0.8,
     })
 
     // 一時変更後、ページ調整の「標準に戻す」で保存済みデフォルト値へ戻る
     fireEvent.change(fontSlider, { target: { value: '1.0' } })
+    fireEvent.change(dayOffsetSlider, { target: { value: '2.0' } })
     const page4Panel = card.closest('.h-full') as HTMLElement
     fireEvent.click(
       within(page4Panel).getByTitle(
@@ -427,6 +454,7 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
     )
     fireEvent.click(within(page4Panel).getByRole('button', { name: '標準に戻す' }))
     expect(fontSlider.value).toBe('-1')
+    expect(dayOffsetSlider.value).toBe('-0.8')
 
     // 再マウント後も保存済みデフォルト値が反映される
     cleanup()
@@ -447,6 +475,7 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
       letterSpacingEm: -0.02,
       lineHeightOffset: -0.06,
       columnGapMm: 5.5,
+      dayOffsetX: -0.8,
     })
   })
 
@@ -462,6 +491,7 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
       letterSpacingEm: -0.04,
       lineHeightOffset: 0.08,
       columnGapMm: 6.0,
+      dayOffsetX: 1.5,
     }
 
     const reparsed = parseBulletinJson(serializeBulletinJson(doc))
@@ -472,6 +502,7 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
       letterSpacingEm: -0.04,
       lineHeightOffset: 0.08,
       columnGapMm: 6.0,
+      dayOffsetX: 1.5,
     })
 
     // 欠落フィールドのある旧JSONは既定値・既存3件に正規化される
@@ -505,6 +536,7 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
           letterSpacingEm: 5,
           lineHeightOffset: 9,
           columnGapMm: 0.1,
+          dayOffsetX: 9,
         } as RegularMeetingsStyle,
       },
     })
@@ -514,6 +546,7 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
       letterSpacingEm: 0.1,
       lineHeightOffset: 0.5,
       columnGapMm: 1.0,
+      dayOffsetX: 3.0,
     })
 
     // 個別正規化ヘルパーの安全性確認
@@ -534,6 +567,11 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
         time: '',
         nameLetterSpacing: 0,
         nameScaleX: 100,
+        dayLetterSpacing: 0,
+        dayScaleX: 100,
+        dayOffsetX: 0,
+        timeLetterSpacing: 0,
+        timeScaleX: 100,
       },
     ])
     expect(normalizeRegularMeetingNameLetterSpacing(undefined)).toBe(0)
@@ -546,8 +584,33 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
     expect(normalizeRegularMeetingNameScaleX(10)).toBe(65)
     expect(normalizeRegularMeetingNameScaleX(200)).toBe(110)
     expect(normalizeRegularMeetingNameScaleX(87.6)).toBe(88)
+    expect(normalizeRegularMeetingDayOffsetX(undefined)).toBe(0)
+    expect(normalizeRegularMeetingDayOffsetX(Number.NaN)).toBe(0)
+    expect(normalizeRegularMeetingDayOffsetX(-9)).toBe(-3.0)
+    expect(normalizeRegularMeetingDayOffsetX(9)).toBe(3.0)
+    expect(normalizeRegularMeetingDayOffsetX(-0)).toBe(0)
 
-    // 破損 / 範囲外 localStorage のサニタイズ確認
+    // 破損 / 範囲外 localStorage のサニタイズ確認（dayOffsetX欠落の旧保存値も維持）
+    localStorage.setItem(
+      CUSTOM_DEFAULTS_STORAGE_KEY,
+      JSON.stringify({
+        version: 1,
+        regularMeetingsStyle: {
+          fontSizeOffsetPt: -1,
+          letterSpacingEm: -0.02,
+          lineHeightOffset: 0,
+          columnGapMm: 4.5,
+        },
+      }),
+    )
+    expect(loadCustomDefaults().regularMeetingsStyle).toEqual({
+      fontSizeOffsetPt: -1,
+      letterSpacingEm: -0.02,
+      lineHeightOffset: 0,
+      columnGapMm: 4.5,
+      dayOffsetX: 0,
+    })
+
     saveCustomDefaults({
       version: 1,
       regularMeetingsStyle: {
@@ -555,6 +618,7 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
         letterSpacingEm: -99,
         lineHeightOffset: -99,
         columnGapMm: 99,
+        dayOffsetX: -99,
       },
     })
     expect(loadCustomDefaults().regularMeetingsStyle).toEqual({
@@ -562,6 +626,7 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
       letterSpacingEm: -0.1,
       lineHeightOffset: -0.3,
       columnGapMm: 12.0,
+      dayOffsetX: -3.0,
     })
 
     localStorage.setItem(
@@ -583,6 +648,7 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
       letterSpacingEm: -0.02,
       lineHeightOffset: -0.04,
       columnGapMm: 5.0,
+      dayOffsetX: 0.6,
     }
 
     const carriedWithoutDefault = carryOverToNextWeek(doc, { version: 1 })
@@ -593,6 +659,7 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
       letterSpacingEm: -0.02,
       lineHeightOffset: -0.04,
       columnGapMm: 5.0,
+      dayOffsetX: 0.6,
     })
 
     const custom: CustomDefaultsStore = {
@@ -602,6 +669,7 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
         letterSpacingEm: -0.01,
         lineHeightOffset: 0,
         columnGapMm: 4.5,
+        dayOffsetX: -0.5,
       },
     }
     const carriedWithDefault = carryOverToNextWeek(doc, custom)
@@ -612,6 +680,7 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
       letterSpacingEm: -0.01,
       lineHeightOffset: 0,
       columnGapMm: 4.5,
+      dayOffsetX: -0.5,
     })
   })
 
@@ -627,6 +696,7 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
       letterSpacingEm: 0,
       lineHeightOffset: 0,
       columnGapMm: 4.0,
+      dayOffsetX: 0,
     }
     doc.page4.regularMeetings = [
       { id: 'rm-1', name: '聖日礼拝', day: '毎日曜日', time: '１０：３０' },
@@ -811,7 +881,7 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
     ])
   })
 
-  it('各集会名の字間・横幅（長体）スライダーで個別調整でき、他行や整列線を崩さず2列8件・保存・繰越で維持される', () => {
+  it('各項目は⚙️ボタンで折りたたみ可能な個別調整パネル（集会名・曜日・時刻）を持ち、1列/2列・印刷・保存・繰越に反映される', () => {
     let latestDoc: BulletinDocument | null = null
     function Harness() {
       const [doc, setDoc] = useState<BulletinDocument>(() => {
@@ -822,6 +892,7 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
           letterSpacingEm: -0.02,
           lineHeightOffset: 0,
           columnGapMm: 4.0,
+          dayOffsetX: 0.5,
         }
         d.page4.regularMeetings = [
           { id: 'rm-1', name: '聖日礼拝', day: '毎日曜', time: '10:30' },
@@ -867,154 +938,198 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
       .getByText('定例集会ボックス（下部固定枠）')
       .closest('section') as HTMLElement
 
-    // 初期表示とスライダー範囲を確認
-    const lsSlider = within(regularSection).getByLabelText(
-      '聖書に親しむ集いの字間',
-    ) as HTMLInputElement
-    const scaleSlider = within(regularSection).getByLabelText(
-      '聖書に親しむ集いの横幅',
-    ) as HTMLInputElement
-    const coffeeScaleSlider = within(regularSection).getByLabelText(
-      'コーヒータイムの横幅',
-    ) as HTMLInputElement
-
-    expect(lsSlider.min).toBe(String(REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.min))
-    expect(lsSlider.max).toBe(String(REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.max))
-    expect(lsSlider.step).toBe(String(REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.step))
-    expect(scaleSlider.min).toBe(String(REGULAR_MEETING_NAME_SCALE_X_BOUNDS.min))
-    expect(scaleSlider.max).toBe(String(REGULAR_MEETING_NAME_SCALE_X_BOUNDS.max))
-    expect(scaleSlider.step).toBe(String(REGULAR_MEETING_NAME_SCALE_X_BOUNDS.step))
+    // 初期状態では個別調整パネルは折りたたまれている
     expect(
-      within(regularSection).getByTestId('regular-meeting-ls-rm-3').textContent,
-    ).toBe('0.00em')
+      within(regularSection).queryByLabelText('聖書に親しむ集いの集会名字間'),
+    ).toBeNull()
     expect(
-      within(regularSection).getByTestId('regular-meeting-scale-rm-3')
-        .textContent,
-    ).toBe('100%')
-    expect(
-      within(regularSection).queryByRole('button', {
-        name: '聖書に親しむ集いの字間・横幅をリセット',
-      }),
+      within(regularSection).queryByLabelText('コーヒータイムの時刻横幅'),
     ).toBeNull()
 
-    // 「聖書に親しむ集い」を 字間 -0.03em / 横幅 85%、「コーヒータイム」を 横幅 90% に変更
-    fireEvent.change(lsSlider, { target: { value: '-0.03' } })
-    fireEvent.change(scaleSlider, { target: { value: '85' } })
-    fireEvent.change(coffeeScaleSlider, { target: { value: '90' } })
+    const bibleToggle = within(regularSection).getByRole('button', {
+      name: '聖書に親しむ集いの個別調整を開く',
+    })
+    const coffeeToggle = within(regularSection).getByRole('button', {
+      name: 'コーヒータイムの個別調整を開く',
+    })
+    expect(bibleToggle.getAttribute('aria-expanded')).toBe('false')
+    expect(bibleToggle.getAttribute('data-modified')).toBe('false')
 
+    // 対象2項目の⚙️パネルを開く
+    fireEvent.click(bibleToggle)
+    fireEvent.click(coffeeToggle)
+    expect(bibleToggle.getAttribute('aria-expanded')).toBe('true')
+
+    // 1) 集会名: 字間・横幅
+    const nameLsSlider = within(regularSection).getByLabelText(
+      '聖書に親しむ集いの集会名字間',
+    ) as HTMLInputElement
+    const nameScaleSlider = within(regularSection).getByLabelText(
+      '聖書に親しむ集いの集会名横幅',
+    ) as HTMLInputElement
+    // 2) 曜日・頻度: 字間・横幅・X位置
+    const dayLsSlider = within(regularSection).getByLabelText(
+      '聖書に親しむ集いの曜日字間',
+    ) as HTMLInputElement
+    const dayScaleSlider = within(regularSection).getByLabelText(
+      '聖書に親しむ集いの曜日横幅',
+    ) as HTMLInputElement
+    const dayOffsetSlider = within(regularSection).getByLabelText(
+      '聖書に親しむ集いの曜日X位置',
+    ) as HTMLInputElement
+    // 3) 時刻: 字間・横幅（「礼拝後」の項目）
+    const timeLsSlider = within(regularSection).getByLabelText(
+      'コーヒータイムの時刻字間',
+    ) as HTMLInputElement
+    const timeScaleSlider = within(regularSection).getByLabelText(
+      'コーヒータイムの時刻横幅',
+    ) as HTMLInputElement
+
+    expect(dayOffsetSlider.min).toBe(
+      String(REGULAR_MEETING_DAY_OFFSET_X_BOUNDS.min),
+    )
+    expect(dayOffsetSlider.max).toBe(
+      String(REGULAR_MEETING_DAY_OFFSET_X_BOUNDS.max),
+    )
+    expect(nameScaleSlider.min).toBe(
+      String(REGULAR_MEETING_NAME_SCALE_X_BOUNDS.min),
+    )
+    expect(nameScaleSlider.max).toBe(
+      String(REGULAR_MEETING_NAME_SCALE_X_BOUNDS.max),
+    )
+    expect(nameLsSlider.min).toBe(
+      String(REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.min),
+    )
+    expect(nameLsSlider.max).toBe(
+      String(REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.max),
+    )
+
+    fireEvent.change(nameLsSlider, { target: { value: '-0.03' } })
+    fireEvent.change(nameScaleSlider, { target: { value: '85' } })
+    fireEvent.change(dayLsSlider, { target: { value: '-0.02' } })
+    fireEvent.change(dayScaleSlider, { target: { value: '90' } })
+    fireEvent.change(dayOffsetSlider, { target: { value: '1.0' } })
+    fireEvent.change(timeLsSlider, { target: { value: '-0.02' } })
+    fireEvent.change(timeScaleSlider, { target: { value: '85' } })
+
+    expect(bibleToggle.getAttribute('data-modified')).toBe('true')
+    expect(coffeeToggle.getAttribute('data-modified')).toBe('true')
     expect(
-      within(regularSection).getByTestId('regular-meeting-ls-rm-3').textContent,
+      within(regularSection).getByTestId('regular-meeting-name-ls-rm-3')
+        .textContent,
     ).toBe('-0.03em')
     expect(
-      within(regularSection).getByTestId('regular-meeting-scale-rm-3')
+      within(regularSection).getByTestId('regular-meeting-day-offset-rm-3')
+        .textContent,
+    ).toBe('+1.0mm')
+    expect(
+      within(regularSection).getByTestId('regular-meeting-time-scale-rm-4')
         .textContent,
     ).toBe('85%')
-    expect(
-      within(regularSection).getByTestId('regular-meeting-scale-rm-4')
-        .textContent,
-    ).toBe('90%')
 
-    // プレビュー・印刷の両方で対象行の集会名のみに scaleX / letterSpacing / nowrap が適用され、他行と列構造は不変
-    const screenPreview = view.getByTestId('screen-preview')
-    const printPage4 = view.container.querySelector(
-      '.print-only [data-page="page4"]',
-    ) as HTMLElement
+    const verifyRenderedStyles = () => {
+      const screenPreview = view.getByTestId('screen-preview')
+      const printPage4 = view.container.querySelector(
+        '.print-only [data-page="page4"]',
+      ) as HTMLElement
 
-    for (const root of [screenPreview, printPage4]) {
-      const items = within(root).getAllByTestId('regular-meetings-item')
-      expect(items).toHaveLength(8)
-      items.forEach((item, idx) => {
-        expect(item.style.gridTemplateColumns).toBe(
-          REGULAR_MEETINGS_ITEM_GRID_TEMPLATE,
-        )
-        const nameWrap = item.querySelector(
+      for (const root of [screenPreview, printPage4]) {
+        const items = within(root).getAllByTestId('regular-meetings-item')
+        expect(items).toHaveLength(8)
+
+        // idx 2: 聖書に親しむ集い
+        const nameWrap = items[2].querySelector(
           '.regular-meetings-name',
         ) as HTMLElement
-        const nameInner = item.querySelector(
+        const nameInner = items[2].querySelector(
           '.regular-meetings-name-inner',
         ) as HTMLElement
-        const dayEl = item.querySelector('.regular-meetings-day') as HTMLElement
+        const dayInner = items[2].querySelector(
+          '.regular-meetings-day-inner',
+        ) as HTMLElement
+        expect(nameWrap.className).toContain('regular-meetings-name--scaled')
+        expect(nameInner.style.transformOrigin).toBe('left center')
+        expect(nameInner.style.transform).toBe('scaleX(0.8500)')
+        expect(nameInner.style.letterSpacing).toBe('-0.050em')
+        // 全体 dayOffsetX(0.5) + 個別 dayOffsetX(1.0) = 1.5mm、translateX 先・scaleX 後
+        expect(dayInner.style.transformOrigin).toBe('right center')
+        expect(dayInner.style.transform).toBe(
+          'translateX(1.5mm) scaleX(0.9000)',
+        )
+        expect(dayInner.style.letterSpacing).toBe('-0.040em')
 
-        if (idx === 2) {
-          expect(nameWrap.className).toContain('regular-meetings-name--scaled')
-          expect(nameInner.style.display).toBe('inline-block')
-          expect(nameInner.style.whiteSpace).toBe('nowrap')
-          expect(nameInner.style.transformOrigin).toBe('left center')
-          expect(nameInner.style.transform).toBe('scaleX(0.8500)')
-          expect(nameInner.style.letterSpacing).toBe('-0.050em')
-        } else if (idx === 3) {
-          expect(nameWrap.className).toContain('regular-meetings-name--scaled')
-          expect(nameInner.style.display).toBe('inline-block')
-          expect(nameInner.style.whiteSpace).toBe('nowrap')
-          expect(nameInner.style.transformOrigin).toBe('left center')
-          expect(nameInner.style.transform).toBe('scaleX(0.9000)')
-          expect(nameInner.style.letterSpacing).toBe('')
-        } else {
-          expect(nameWrap.className).not.toContain(
-            'regular-meetings-name--scaled',
-          )
-          expect(nameInner.style.transform).toBe('')
-          expect(nameInner.style.letterSpacing).toBe('')
-          expect(nameInner.style.whiteSpace).toBe('')
-        }
-        expect(dayEl.style.letterSpacing).toBe('')
-      })
+        // idx 3: コーヒータイム（「礼拝後」: 非数字補正 -0.04 + 全体 -0.02 + 個別 -0.02 = -0.080em）
+        const timeInner = items[3].querySelector(
+          '.regular-meetings-time-inner',
+        ) as HTMLElement
+        expect(timeInner.style.transformOrigin).toBe('right center')
+        expect(timeInner.style.transform).toBe('scaleX(0.8500)')
+        expect(timeInner.style.letterSpacing).toBe('-0.080em')
+        expect(timeInner.style.whiteSpace).toBe('nowrap')
+
+        // 他行の曜日は全体 dayOffsetX(0.5mm) のみ適用される
+        const otherDayInner = items[0].querySelector(
+          '.regular-meetings-day-inner',
+        ) as HTMLElement
+        expect(otherDayInner.style.transform).toBe('translateX(0.5mm)')
+        expect(otherDayInner.style.transformOrigin).toBe('right center')
+      }
     }
 
-    // 2列・8.3pt での縮小後視覚幅が1列幅に収まる確認
-    const twoColTotalMm = 126.5 - 5.3 - 11.0 - 2.6 - 4.0
-    const singleColWidthPt = (twoColTotalMm / 2) * (72 / 25.4)
-    const availableEmAt8_3pt = singleColWidthPt / 8.3
-    const bibleScaledEm =
-      1.0 +
-      (estimateTextWidthEm('聖書に親しむ集い') +
-        Array.from('聖書に親しむ集い').length * -0.05) *
-        0.85 +
-      0.25 +
-      estimateTextWidthEm('毎木曜') +
-      0.35 +
-      3.15
-    const coffeeScaledEm =
-      1.0 +
-      (estimateTextWidthEm('コーヒータイム') +
-        Array.from('コーヒータイム').length * -0.02) *
-        0.9 +
-      0.25 +
-      estimateTextWidthEm('第1日曜') +
-      0.35 +
-      3.15
-    expect(bibleScaledEm).toBeLessThanOrEqual(availableEmAt8_3pt)
-    expect(coffeeScaledEm).toBeLessThanOrEqual(availableEmAt8_3pt)
+    // 2列モードおよび1列モードの両方でプレビュー・印刷ともに同一反映される
+    verifyRenderedStyles()
+    fireEvent.click(
+      within(regularSection).getByRole('button', { name: '1列（現行準拠）' }),
+    )
+    verifyRenderedStyles()
 
-    // JSON 保存・復元および次週へ繰越でも nameLetterSpacing / nameScaleX が保持される
+    // JSON 保存・復元および次週へ繰越でも全7個別フィールド＋全体 dayOffsetX が保持される
     const reparsed = parseBulletinJson(serializeBulletinJson(latestDoc!))
-    expect(reparsed.page4.regularMeetings[2].nameLetterSpacing).toBe(-0.03)
-    expect(reparsed.page4.regularMeetings[2].nameScaleX).toBe(85)
-    expect(reparsed.page4.regularMeetings[3].nameScaleX).toBe(90)
-    expect(reparsed.page4.regularMeetings[0].nameScaleX).toBe(100)
+    expect(reparsed.page4.regularMeetingsStyle.dayOffsetX).toBe(0.5)
+    expect(reparsed.page4.regularMeetings[2]).toMatchObject({
+      nameLetterSpacing: -0.03,
+      nameScaleX: 85,
+      dayLetterSpacing: -0.02,
+      dayScaleX: 90,
+      dayOffsetX: 1.0,
+    })
+    expect(reparsed.page4.regularMeetings[3]).toMatchObject({
+      timeLetterSpacing: -0.02,
+      timeScaleX: 85,
+    })
 
     const carried = carryOverToNextWeek(latestDoc!, { version: 1 })
-    expect(carried.page4.regularMeetings[2].nameLetterSpacing).toBe(-0.03)
-    expect(carried.page4.regularMeetings[2].nameScaleX).toBe(85)
-    expect(carried.page4.regularMeetings[3].nameScaleX).toBe(90)
+    expect(carried.page4.regularMeetingsStyle.dayOffsetX).toBe(0.5)
+    expect(carried.page4.regularMeetings[2]).toMatchObject({
+      nameLetterSpacing: -0.03,
+      nameScaleX: 85,
+      dayLetterSpacing: -0.02,
+      dayScaleX: 90,
+      dayOffsetX: 1.0,
+    })
+    expect(carried.page4.regularMeetings[3]).toMatchObject({
+      timeLetterSpacing: -0.02,
+      timeScaleX: 85,
+    })
 
-    // 「戻す」ボタンで 字間・横幅 とも一括リセットされ、ボタンが非表示になる
+    // 「戻す」ボタンで対象項目の全7フィールドが一括リセットされ、⚙️バッジが解除される
     fireEvent.click(
       within(regularSection).getByRole('button', {
-        name: '聖書に親しむ集いの字間・横幅をリセット',
+        name: '聖書に親しむ集いの個別調整をリセット',
       }),
     )
+    expect(bibleToggle.getAttribute('data-modified')).toBe('false')
     expect(
-      within(regularSection).getByTestId('regular-meeting-ls-rm-3').textContent,
+      within(regularSection).getByTestId('regular-meeting-name-ls-rm-3')
+        .textContent,
     ).toBe('0.00em')
     expect(
-      within(regularSection).getByTestId('regular-meeting-scale-rm-3')
+      within(regularSection).getByTestId('regular-meeting-name-scale-rm-3')
         .textContent,
     ).toBe('100%')
     expect(
-      within(regularSection).queryByRole('button', {
-        name: '聖書に親しむ集いの字間・横幅をリセット',
-      }),
-    ).toBeNull()
+      within(regularSection).getByTestId('regular-meeting-day-offset-rm-3')
+        .textContent,
+    ).toBe('0.0mm')
   })
 })

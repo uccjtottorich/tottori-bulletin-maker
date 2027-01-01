@@ -342,6 +342,7 @@ export const DEFAULT_REGULAR_MEETINGS_STYLE: RegularMeetingsStyle = {
   letterSpacingEm: 0,
   lineHeightOffset: 0,
   columnGapMm: 4.0,
+  dayOffsetX: 0,
 }
 
 export const REGULAR_MEETINGS_STYLE_BOUNDS = {
@@ -349,6 +350,7 @@ export const REGULAR_MEETINGS_STYLE_BOUNDS = {
   letterSpacingEm: { min: -0.1, max: 0.1, step: 0.01 },
   lineHeightOffset: { min: -0.3, max: 0.5, step: 0.02 },
   columnGapMm: { min: 1.0, max: 12.0, step: 0.5 },
+  dayOffsetX: { min: -3.0, max: 3.0, step: 0.1 },
 } as const
 
 export function cloneDefaultRegularMeetingsStyle(): RegularMeetingsStyle {
@@ -401,6 +403,7 @@ export function normalizeRegularMeetingsStyle(
       ),
       1,
     ),
+    dayOffsetX: normalizeRegularMeetingDayOffsetX(fallback.dayOffsetX),
   }
 
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -455,6 +458,10 @@ export function normalizeRegularMeetingsStyle(
             1,
           )
         : safeFallback.columnGapMm,
+    dayOffsetX:
+      typeof rec.dayOffsetX === 'number' && Number.isFinite(rec.dayOffsetX)
+        ? normalizeRegularMeetingDayOffsetX(rec.dayOffsetX)
+        : safeFallback.dayOffsetX,
   }
 }
 
@@ -477,6 +484,14 @@ export const REGULAR_MEETING_NAME_SCALE_X_BOUNDS = {
   min: 65,
   max: 110,
   step: 1,
+} as const
+
+export const DEFAULT_REGULAR_MEETING_DAY_OFFSET_X_MM = 0
+
+export const REGULAR_MEETING_DAY_OFFSET_X_BOUNDS = {
+  min: -3.0,
+  max: 3.0,
+  step: 0.1,
 } as const
 
 export function normalizeRegularMeetingNameLetterSpacing(raw: unknown): number {
@@ -508,6 +523,21 @@ export function normalizeRegularMeetingNameScaleX(raw: unknown): number {
   )
 }
 
+export function normalizeRegularMeetingDayOffsetX(raw: unknown): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+    return DEFAULT_REGULAR_MEETING_DAY_OFFSET_X_MM
+  }
+  const clamped = roundTo(
+    clamp(
+      raw,
+      REGULAR_MEETING_DAY_OFFSET_X_BOUNDS.min,
+      REGULAR_MEETING_DAY_OFFSET_X_BOUNDS.max,
+    ),
+    1,
+  )
+  return Math.abs(clamped) < 1e-6 ? 0 : clamped
+}
+
 export function getRegularMeetingNameInlineStyle(
   baseLetterSpacingEm: number,
   nameLetterSpacing?: number,
@@ -534,6 +564,98 @@ export function getRegularMeetingNameInlineStyle(
   }
 }
 
+export function getRegularMeetingDayInlineStyle(
+  baseLetterSpacingEm: number,
+  baseDayOffsetX: number,
+  dayLetterSpacing?: number,
+  dayScaleX?: number,
+  dayOffsetX?: number,
+): CSSProperties | undefined {
+  const itemLs = normalizeRegularMeetingNameLetterSpacing(dayLetterSpacing)
+  const scaleX = normalizeRegularMeetingNameScaleX(dayScaleX)
+  const totalOffsetX = roundTo(
+    normalizeRegularMeetingDayOffsetX(baseDayOffsetX) +
+      normalizeRegularMeetingDayOffsetX(dayOffsetX),
+    1,
+  )
+  const hasLs = Math.abs(itemLs) > 1e-6
+  const isScaled = scaleX !== DEFAULT_REGULAR_MEETING_NAME_SCALE_X
+  const hasOffset = Math.abs(totalOffsetX) > 1e-6
+  if (!hasLs && !isScaled && !hasOffset) return undefined
+
+  const transforms: string[] = []
+  if (hasOffset) {
+    transforms.push(`translateX(${totalOffsetX.toFixed(1)}mm)`)
+  }
+  if (isScaled) {
+    transforms.push(`scaleX(${(scaleX / 100).toFixed(4)})`)
+  }
+
+  return {
+    ...(hasLs
+      ? { letterSpacing: `${(baseLetterSpacingEm + itemLs).toFixed(3)}em` }
+      : {}),
+    ...(transforms.length > 0
+      ? {
+          display: 'inline-block',
+          whiteSpace: 'nowrap',
+          transformOrigin: 'right center',
+          transform: transforms.join(' '),
+        }
+      : {}),
+  }
+}
+
+export function getRegularMeetingTimeInlineStyle(
+  baseLetterSpacingEm: number,
+  isNonNumericTime: boolean,
+  timeLetterSpacing?: number,
+  timeScaleX?: number,
+): CSSProperties | undefined {
+  const itemLs = normalizeRegularMeetingNameLetterSpacing(timeLetterSpacing)
+  const scaleX = normalizeRegularMeetingNameScaleX(timeScaleX)
+  const nonNumericAdj = isNonNumericTime
+    ? REGULAR_MEETING_NON_NUMERIC_TIME_LETTER_SPACING_EM
+    : 0
+  const hasLs = Math.abs(itemLs) > 1e-6 || isNonNumericTime
+  const isScaled = scaleX !== DEFAULT_REGULAR_MEETING_NAME_SCALE_X
+  if (!hasLs && !isScaled) return undefined
+
+  return {
+    ...(hasLs
+      ? {
+          letterSpacing: `${(baseLetterSpacingEm + nonNumericAdj + itemLs).toFixed(3)}em`,
+        }
+      : {}),
+    ...(isScaled
+      ? {
+          display: 'inline-block',
+          whiteSpace: 'nowrap',
+          transformOrigin: 'right center',
+          transform: `scaleX(${(scaleX / 100).toFixed(4)})`,
+        }
+      : {}),
+  }
+}
+
+export function isRegularMeetingItemModified(rm: RegularMeeting): boolean {
+  return (
+    Math.abs(normalizeRegularMeetingNameLetterSpacing(rm.nameLetterSpacing)) >
+      1e-6 ||
+    normalizeRegularMeetingNameScaleX(rm.nameScaleX) !==
+      DEFAULT_REGULAR_MEETING_NAME_SCALE_X ||
+    Math.abs(normalizeRegularMeetingNameLetterSpacing(rm.dayLetterSpacing)) >
+      1e-6 ||
+    normalizeRegularMeetingNameScaleX(rm.dayScaleX) !==
+      DEFAULT_REGULAR_MEETING_NAME_SCALE_X ||
+    Math.abs(normalizeRegularMeetingDayOffsetX(rm.dayOffsetX)) > 1e-6 ||
+    Math.abs(normalizeRegularMeetingNameLetterSpacing(rm.timeLetterSpacing)) >
+      1e-6 ||
+    normalizeRegularMeetingNameScaleX(rm.timeScaleX) !==
+      DEFAULT_REGULAR_MEETING_NAME_SCALE_X
+  )
+}
+
 export function isNonNumericRegularMeetingTime(formattedTime: string): boolean {
   const trimmed = formattedTime.trim()
   return trimmed.length > 0 && !/[0-9]/.test(trimmed)
@@ -543,30 +665,38 @@ export function normalizeRegularMeetings(
   raw: unknown,
   fallback: RegularMeeting[],
 ): RegularMeeting[] {
+  const normalizeItem = (
+    rec: Partial<RegularMeeting>,
+    idx: number,
+  ): RegularMeeting => ({
+    id: typeof rec.id === 'string' && rec.id ? rec.id : `rm-${idx + 1}`,
+    name: typeof rec.name === 'string' ? rec.name : '',
+    day: typeof rec.day === 'string' ? rec.day : '',
+    time: typeof rec.time === 'string' ? rec.time : '',
+    nameLetterSpacing: normalizeRegularMeetingNameLetterSpacing(
+      rec.nameLetterSpacing,
+    ),
+    nameScaleX: normalizeRegularMeetingNameScaleX(rec.nameScaleX),
+    dayLetterSpacing: normalizeRegularMeetingNameLetterSpacing(
+      rec.dayLetterSpacing,
+    ),
+    dayScaleX: normalizeRegularMeetingNameScaleX(rec.dayScaleX),
+    dayOffsetX: normalizeRegularMeetingDayOffsetX(rec.dayOffsetX),
+    timeLetterSpacing: normalizeRegularMeetingNameLetterSpacing(
+      rec.timeLetterSpacing,
+    ),
+    timeScaleX: normalizeRegularMeetingNameScaleX(rec.timeScaleX),
+  })
+
   if (!Array.isArray(raw)) {
-    return fallback.map((rm) => ({
-      ...rm,
-      nameLetterSpacing: normalizeRegularMeetingNameLetterSpacing(
-        rm.nameLetterSpacing,
-      ),
-      nameScaleX: normalizeRegularMeetingNameScaleX(rm.nameScaleX),
-    }))
+    return fallback.map((rm, idx) => normalizeItem(rm, idx))
   }
   return raw.map((item, idx) => {
     const rec =
       item && typeof item === 'object' && !Array.isArray(item)
         ? (item as Partial<RegularMeeting>)
         : {}
-    return {
-      id: typeof rec.id === 'string' && rec.id ? rec.id : `rm-${idx + 1}`,
-      name: typeof rec.name === 'string' ? rec.name : '',
-      day: typeof rec.day === 'string' ? rec.day : '',
-      time: typeof rec.time === 'string' ? rec.time : '',
-      nameLetterSpacing: normalizeRegularMeetingNameLetterSpacing(
-        rec.nameLetterSpacing,
-      ),
-      nameScaleX: normalizeRegularMeetingNameScaleX(rec.nameScaleX),
-    }
+    return normalizeItem(rec, idx)
   })
 }
 
@@ -598,7 +728,8 @@ export function isRegularMeetingsStyleModified(
     Math.abs(style.fontSizeOffsetPt - baseline.fontSizeOffsetPt) > 1e-6 ||
     Math.abs(style.letterSpacingEm - baseline.letterSpacingEm) > 1e-6 ||
     Math.abs(style.lineHeightOffset - baseline.lineHeightOffset) > 1e-6 ||
-    Math.abs(style.columnGapMm - baseline.columnGapMm) > 1e-6
+    Math.abs(style.columnGapMm - baseline.columnGapMm) > 1e-6 ||
+    Math.abs(style.dayOffsetX - baseline.dayOffsetX) > 1e-6
   )
 }
 

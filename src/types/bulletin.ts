@@ -394,6 +394,16 @@ export interface RegularMeeting {
   nameLetterSpacing?: number
   /** 集会名の個別横幅倍率（単位: %、既定値 100 / 範囲 65〜110） */
   nameScaleX?: number
+  /** 曜日・頻度の個別字間補正（単位: em、既定値 0 / 範囲 -0.15〜+0.30） */
+  dayLetterSpacing?: number
+  /** 曜日・頻度の個別横幅倍率（単位: %、既定値 100 / 範囲 65〜110） */
+  dayScaleX?: number
+  /** 曜日・頻度の個別X位置補正（単位: mm、既定値 0 / 範囲 -3.0〜+3.0） */
+  dayOffsetX?: number
+  /** 時刻の個別字間補正（単位: em、既定値 0 / 範囲 -0.15〜+0.30） */
+  timeLetterSpacing?: number
+  /** 時刻の個別横幅倍率（単位: %、既定値 100 / 範囲 65〜110） */
+  timeScaleX?: number
 }
 
 export type RegularMeetingsColumns = 1 | 2
@@ -407,6 +417,8 @@ export interface RegularMeetingsStyle {
   lineHeightOffset: number
   /** 2列時の左右列間隔（mm・既定値 4.0 / 範囲 1.0〜12.0） */
   columnGapMm: number
+  /** 曜日・頻度列の一括X位置補正（mm・既定値 0 / 範囲 -3.0〜+3.0） */
+  dayOffsetX: number
 }
 
 export interface Page4Data {

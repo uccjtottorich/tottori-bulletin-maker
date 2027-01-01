@@ -223,6 +223,20 @@ function sanitizeRegularMeetingsStyle(
       ),
       1,
     ),
+    dayOffsetX:
+      typeof r.dayOffsetX === 'number' && Number.isFinite(r.dayOffsetX)
+        ? (() => {
+            const clamped = roundTo(
+              clamp(
+                r.dayOffsetX,
+                REGULAR_MEETINGS_STYLE_BOUNDS.dayOffsetX.min,
+                REGULAR_MEETINGS_STYLE_BOUNDS.dayOffsetX.max,
+              ),
+              1,
+            )
+            return Math.abs(clamped) < 1e-6 ? 0 : clamped
+          })()
+        : 0,
   }
 }
 
@@ -582,7 +596,8 @@ export function isRegularMeetingsStyleModifiedAgainstDefault(
     Math.abs(style.fontSizeOffsetPt - def.fontSizeOffsetPt) > 1e-6 ||
     Math.abs(style.letterSpacingEm - def.letterSpacingEm) > 1e-6 ||
     Math.abs(style.lineHeightOffset - def.lineHeightOffset) > 1e-6 ||
-    Math.abs(style.columnGapMm - def.columnGapMm) > 1e-6
+    Math.abs(style.columnGapMm - def.columnGapMm) > 1e-6 ||
+    Math.abs(style.dayOffsetX - def.dayOffsetX) > 1e-6
   )
 }
 

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Plus, Settings, Trash2 } from 'lucide-react'
 import type {
   BulletinDocument,
   CustomDefaultsStore,
@@ -19,11 +19,14 @@ import {
   DEFAULT_REGULAR_MEETING_NAME_SCALE_X,
   DEFAULT_SERVICE_TITLE_STYLE,
   getEffectiveBlockLayout,
+  isRegularMeetingItemModified,
   moveRegularMeetingItem,
+  normalizeRegularMeetingDayOffsetX,
   normalizeRegularMeetingNameLetterSpacing,
   normalizeRegularMeetingNameScaleX,
   normalizeRegularMeetingsColumns,
   normalizeRegularMeetingsStyle,
+  REGULAR_MEETING_DAY_OFFSET_X_BOUNDS,
   REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS,
   REGULAR_MEETING_NAME_SCALE_X_BOUNDS,
 } from '../../utils/autoFit'
@@ -91,6 +94,9 @@ export function Page4Editor({
   const [memoTuningOpen, setMemoTuningOpen] = useState(false)
   const [guidanceTuningOpen, setGuidanceTuningOpen] = useState(false)
   const [regularTuningOpen, setRegularTuningOpen] = useState(false)
+  const [openRegularTuningIds, setOpenRegularTuningIds] = useState<Set<string>>(
+    () => new Set(),
+  )
 
   const { page4 } = doc
   const density = doc.density.page4
@@ -138,6 +144,11 @@ export function Page4Editor({
             time: '',
             nameLetterSpacing: 0,
             nameScaleX: DEFAULT_REGULAR_MEETING_NAME_SCALE_X,
+            dayLetterSpacing: 0,
+            dayScaleX: DEFAULT_REGULAR_MEETING_NAME_SCALE_X,
+            dayOffsetX: 0,
+            timeLetterSpacing: 0,
+            timeScaleX: DEFAULT_REGULAR_MEETING_NAME_SCALE_X,
           },
         ],
       },
@@ -145,6 +156,12 @@ export function Page4Editor({
   }
 
   const removeRegularMeeting = (id: string) => {
+    setOpenRegularTuningIds((prev) => {
+      if (!prev.has(id)) return prev
+      const next = new Set(prev)
+      next.delete(id)
+      return next
+    })
     onUpdateDoc((prev) => ({
       ...prev,
       page4: {
@@ -154,6 +171,15 @@ export function Page4Editor({
         ),
       },
     }))
+  }
+
+  const toggleRegularTuning = (id: string) => {
+    setOpenRegularTuningIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
   }
 
   const moveRegularMeeting = (index: number, delta: -1 | 1) => {
@@ -949,11 +975,11 @@ export function Page4Editor({
           </div>
           <div className="space-y-2">
             {page4.regularMeetings.length > 0 && (
-              <div className="grid grid-cols-[minmax(0,1fr)_5rem_4.25rem_auto] items-center gap-1.5 px-0.5 text-[10px] font-medium text-slate-500">
+              <div className="grid grid-cols-[minmax(0,1fr)_4.75rem_4rem_auto] items-center gap-1.5 px-0.5 text-[10px] font-medium text-slate-500">
                 <span>集会名</span>
                 <span>曜日・頻度</span>
                 <span>時刻</span>
-                <span className="w-[76px]" aria-hidden="true" />
+                <span className="w-[102px]" aria-hidden="true" />
               </div>
             )}
             {page4.regularMeetings.map((rm, idx) => {
@@ -963,16 +989,29 @@ export function Page4Editor({
               const nameScaleX = normalizeRegularMeetingNameScaleX(
                 rm.nameScaleX,
               )
-              const lsDisplay = `${nameLs > 0 ? '+' : ''}${nameLs.toFixed(2)}em`
-              const scaleDisplay = `${nameScaleX}%`
-              const isLsModified = Math.abs(nameLs) > 1e-6
-              const isScaleModified =
-                nameScaleX !== DEFAULT_REGULAR_MEETING_NAME_SCALE_X
-              const isNameStyleModified = isLsModified || isScaleModified
+              const dayLs = normalizeRegularMeetingNameLetterSpacing(
+                rm.dayLetterSpacing,
+              )
+              const dayScaleX = normalizeRegularMeetingNameScaleX(rm.dayScaleX)
+              const dayOffsetX = normalizeRegularMeetingDayOffsetX(
+                rm.dayOffsetX,
+              )
+              const timeLs = normalizeRegularMeetingNameLetterSpacing(
+                rm.timeLetterSpacing,
+              )
+              const timeScaleX = normalizeRegularMeetingNameScaleX(
+                rm.timeScaleX,
+              )
+              const formatLs = (val: number) =>
+                `${val > 0 ? '+' : ''}${val.toFixed(2)}em`
+              const formatMm = (val: number) =>
+                `${val > 0 ? '+' : ''}${val.toFixed(1)}mm`
+              const isItemModified = isRegularMeetingItemModified(rm)
+              const isItemTuningOpen = openRegularTuningIds.has(rm.id)
               const itemLabel = rm.name || '定例集会'
               return (
-                <div key={rm.id} className="space-y-1">
-                  <div className="grid grid-cols-[minmax(0,1fr)_5rem_4.25rem_auto] items-center gap-1.5">
+                <div key={rm.id} className="space-y-1.5">
+                  <div className="grid grid-cols-[minmax(0,1fr)_4.75rem_4rem_auto] items-center gap-1.5">
                     <PlainInput
                       value={rm.name}
                       placeholder="集会名"
@@ -989,6 +1028,29 @@ export function Page4Editor({
                       onChange={(v) => updateRegularMeeting(rm.id, { time: v })}
                     />
                     <div className="flex shrink-0 items-center gap-0.5">
+                      <button
+                        type="button"
+                        aria-expanded={isItemTuningOpen}
+                        aria-label={`${itemLabel}の個別調整を開く`}
+                        data-modified={isItemModified ? 'true' : 'false'}
+                        title="集会名・曜日・時刻を個別調整"
+                        onClick={() => toggleRegularTuning(rm.id)}
+                        className={`relative inline-flex h-7 w-6 shrink-0 cursor-pointer items-center justify-center rounded border transition ${
+                          isItemTuningOpen
+                            ? 'border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]'
+                            : isItemModified
+                              ? 'border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
+                              : 'border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100 hover:text-slate-700'
+                        }`}
+                      >
+                        <Settings className="h-3.5 w-3.5" />
+                        {isItemModified && (
+                          <span
+                            className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-[var(--theme-primary)] ring-1 ring-white"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
                       <button
                         type="button"
                         disabled={idx === 0}
@@ -1020,78 +1082,270 @@ export function Page4Editor({
                       </button>
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-0.5 text-[10px] text-slate-500">
-                    <label className="flex min-w-0 flex-1 items-center gap-1.5">
-                      <span className="shrink-0">字間</span>
-                      <input
-                        type="range"
-                        aria-label={`${itemLabel}の字間`}
-                        min={REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.min}
-                        max={REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.max}
-                        step={REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.step}
-                        value={nameLs}
-                        onChange={(e) =>
-                          updateRegularMeeting(rm.id, {
-                            nameLetterSpacing:
-                              normalizeRegularMeetingNameLetterSpacing(
-                                parseFloat(e.target.value),
-                              ),
-                          })
-                        }
-                        className="h-1.5 min-w-[3.5rem] flex-1 cursor-pointer accent-[var(--theme-primary)]"
-                      />
-                      <span
-                        data-testid={`regular-meeting-ls-${rm.id}`}
-                        className={`w-[3.9em] shrink-0 text-right font-mono font-semibold tabular-nums ${
-                          isLsModified ? 'text-indigo-700' : 'text-slate-700'
-                        }`}
-                      >
-                        {lsDisplay}
-                      </span>
-                    </label>
-                    <label className="flex min-w-0 flex-1 items-center gap-1.5">
-                      <span className="shrink-0">横幅</span>
-                      <input
-                        type="range"
-                        aria-label={`${itemLabel}の横幅`}
-                        min={REGULAR_MEETING_NAME_SCALE_X_BOUNDS.min}
-                        max={REGULAR_MEETING_NAME_SCALE_X_BOUNDS.max}
-                        step={REGULAR_MEETING_NAME_SCALE_X_BOUNDS.step}
-                        value={nameScaleX}
-                        onChange={(e) =>
-                          updateRegularMeeting(rm.id, {
-                            nameScaleX: normalizeRegularMeetingNameScaleX(
-                              parseFloat(e.target.value),
-                            ),
-                          })
-                        }
-                        className="h-1.5 min-w-[3.5rem] flex-1 cursor-pointer accent-[var(--theme-primary)]"
-                      />
-                      <span
-                        data-testid={`regular-meeting-scale-${rm.id}`}
-                        className={`w-[3em] shrink-0 text-right font-mono font-semibold tabular-nums ${
-                          isScaleModified ? 'text-indigo-700' : 'text-slate-700'
-                        }`}
-                      >
-                        {scaleDisplay}
-                      </span>
-                    </label>
-                    {isNameStyleModified && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateRegularMeeting(rm.id, {
-                            nameLetterSpacing: 0,
-                            nameScaleX: DEFAULT_REGULAR_MEETING_NAME_SCALE_X,
-                          })
-                        }
-                        aria-label={`${itemLabel}の字間・横幅をリセット`}
-                        className="shrink-0 cursor-pointer rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100"
-                      >
-                        戻す
-                      </button>
-                    )}
-                  </div>
+                  {isItemTuningOpen && (
+                    <div className="space-y-2 rounded-md border border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-low)] p-2.5 text-[10px]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-slate-700">
+                          個別調整（{itemLabel}）
+                        </span>
+                        <button
+                          type="button"
+                          disabled={!isItemModified}
+                          onClick={() =>
+                            updateRegularMeeting(rm.id, {
+                              nameLetterSpacing: 0,
+                              nameScaleX: DEFAULT_REGULAR_MEETING_NAME_SCALE_X,
+                              dayLetterSpacing: 0,
+                              dayScaleX: DEFAULT_REGULAR_MEETING_NAME_SCALE_X,
+                              dayOffsetX: 0,
+                              timeLetterSpacing: 0,
+                              timeScaleX: DEFAULT_REGULAR_MEETING_NAME_SCALE_X,
+                            })
+                          }
+                          aria-label={`${itemLabel}の個別調整をリセット`}
+                          className="shrink-0 cursor-pointer rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100 disabled:cursor-default disabled:opacity-35"
+                        >
+                          戻す
+                        </button>
+                      </div>
+
+                      {/* 1) 集会名 */}
+                      <div className="space-y-1">
+                        <span className="block text-[10px] font-semibold text-slate-600">
+                          集会名
+                        </span>
+                        <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+                          <label className="flex min-w-0 items-center gap-1.5 text-slate-500">
+                            <span className="shrink-0">字間</span>
+                            <input
+                              type="range"
+                              aria-label={`${itemLabel}の集会名字間`}
+                              min={REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.min}
+                              max={REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.max}
+                              step={REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.step}
+                              value={nameLs}
+                              onChange={(e) =>
+                                updateRegularMeeting(rm.id, {
+                                  nameLetterSpacing:
+                                    normalizeRegularMeetingNameLetterSpacing(
+                                      parseFloat(e.target.value),
+                                    ),
+                                })
+                              }
+                              className="h-1.5 min-w-[2.5rem] flex-1 cursor-pointer accent-[var(--theme-primary)]"
+                            />
+                            <span
+                              data-testid={`regular-meeting-name-ls-${rm.id}`}
+                              className={`w-[3.9em] shrink-0 text-right font-mono font-semibold tabular-nums ${
+                                Math.abs(nameLs) > 1e-6
+                                  ? 'text-indigo-700'
+                                  : 'text-slate-700'
+                              }`}
+                            >
+                              {formatLs(nameLs)}
+                            </span>
+                          </label>
+                          <label className="flex min-w-0 items-center gap-1.5 text-slate-500">
+                            <span className="shrink-0">横幅</span>
+                            <input
+                              type="range"
+                              aria-label={`${itemLabel}の集会名横幅`}
+                              min={REGULAR_MEETING_NAME_SCALE_X_BOUNDS.min}
+                              max={REGULAR_MEETING_NAME_SCALE_X_BOUNDS.max}
+                              step={REGULAR_MEETING_NAME_SCALE_X_BOUNDS.step}
+                              value={nameScaleX}
+                              onChange={(e) =>
+                                updateRegularMeeting(rm.id, {
+                                  nameScaleX: normalizeRegularMeetingNameScaleX(
+                                    parseFloat(e.target.value),
+                                  ),
+                                })
+                              }
+                              className="h-1.5 min-w-[2.5rem] flex-1 cursor-pointer accent-[var(--theme-primary)]"
+                            />
+                            <span
+                              data-testid={`regular-meeting-name-scale-${rm.id}`}
+                              className={`w-[3em] shrink-0 text-right font-mono font-semibold tabular-nums ${
+                                nameScaleX !==
+                                DEFAULT_REGULAR_MEETING_NAME_SCALE_X
+                                  ? 'text-indigo-700'
+                                  : 'text-slate-700'
+                              }`}
+                            >
+                              {nameScaleX}%
+                            </span>
+                          </label>
+                        </div>
+                      </div>
+
+                      {/* 2) 曜日・頻度 */}
+                      <div className="space-y-1 border-t border-slate-200/70 pt-1.5">
+                        <span className="block text-[10px] font-semibold text-slate-600">
+                          曜日・頻度
+                        </span>
+                        <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+                          <label className="flex min-w-0 items-center gap-1.5 text-slate-500">
+                            <span className="shrink-0">字間</span>
+                            <input
+                              type="range"
+                              aria-label={`${itemLabel}の曜日字間`}
+                              min={REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.min}
+                              max={REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.max}
+                              step={REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.step}
+                              value={dayLs}
+                              onChange={(e) =>
+                                updateRegularMeeting(rm.id, {
+                                  dayLetterSpacing:
+                                    normalizeRegularMeetingNameLetterSpacing(
+                                      parseFloat(e.target.value),
+                                    ),
+                                })
+                              }
+                              className="h-1.5 min-w-[2.5rem] flex-1 cursor-pointer accent-[var(--theme-primary)]"
+                            />
+                            <span
+                              data-testid={`regular-meeting-day-ls-${rm.id}`}
+                              className={`w-[3.9em] shrink-0 text-right font-mono font-semibold tabular-nums ${
+                                Math.abs(dayLs) > 1e-6
+                                  ? 'text-indigo-700'
+                                  : 'text-slate-700'
+                              }`}
+                            >
+                              {formatLs(dayLs)}
+                            </span>
+                          </label>
+                          <label className="flex min-w-0 items-center gap-1.5 text-slate-500">
+                            <span className="shrink-0">横幅</span>
+                            <input
+                              type="range"
+                              aria-label={`${itemLabel}の曜日横幅`}
+                              min={REGULAR_MEETING_NAME_SCALE_X_BOUNDS.min}
+                              max={REGULAR_MEETING_NAME_SCALE_X_BOUNDS.max}
+                              step={REGULAR_MEETING_NAME_SCALE_X_BOUNDS.step}
+                              value={dayScaleX}
+                              onChange={(e) =>
+                                updateRegularMeeting(rm.id, {
+                                  dayScaleX: normalizeRegularMeetingNameScaleX(
+                                    parseFloat(e.target.value),
+                                  ),
+                                })
+                              }
+                              className="h-1.5 min-w-[2.5rem] flex-1 cursor-pointer accent-[var(--theme-primary)]"
+                            />
+                            <span
+                              data-testid={`regular-meeting-day-scale-${rm.id}`}
+                              className={`w-[3em] shrink-0 text-right font-mono font-semibold tabular-nums ${
+                                dayScaleX !==
+                                DEFAULT_REGULAR_MEETING_NAME_SCALE_X
+                                  ? 'text-indigo-700'
+                                  : 'text-slate-700'
+                              }`}
+                            >
+                              {dayScaleX}%
+                            </span>
+                          </label>
+                          <label className="col-span-2 flex min-w-0 items-center gap-1.5 text-slate-500">
+                            <span className="shrink-0">X位置</span>
+                            <input
+                              type="range"
+                              aria-label={`${itemLabel}の曜日X位置`}
+                              min={REGULAR_MEETING_DAY_OFFSET_X_BOUNDS.min}
+                              max={REGULAR_MEETING_DAY_OFFSET_X_BOUNDS.max}
+                              step={REGULAR_MEETING_DAY_OFFSET_X_BOUNDS.step}
+                              value={dayOffsetX}
+                              onChange={(e) =>
+                                updateRegularMeeting(rm.id, {
+                                  dayOffsetX: normalizeRegularMeetingDayOffsetX(
+                                    parseFloat(e.target.value),
+                                  ),
+                                })
+                              }
+                              className="h-1.5 min-w-[2.5rem] flex-1 cursor-pointer accent-[var(--theme-primary)]"
+                            />
+                            <span
+                              data-testid={`regular-meeting-day-offset-${rm.id}`}
+                              className={`w-[4em] shrink-0 text-right font-mono font-semibold tabular-nums ${
+                                Math.abs(dayOffsetX) > 1e-6
+                                  ? 'text-indigo-700'
+                                  : 'text-slate-700'
+                              }`}
+                            >
+                              {formatMm(dayOffsetX)}
+                            </span>
+                          </label>
+                        </div>
+                      </div>
+
+                      {/* 3) 時刻 */}
+                      <div className="space-y-1 border-t border-slate-200/70 pt-1.5">
+                        <span className="block text-[10px] font-semibold text-slate-600">
+                          時刻
+                        </span>
+                        <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+                          <label className="flex min-w-0 items-center gap-1.5 text-slate-500">
+                            <span className="shrink-0">字間</span>
+                            <input
+                              type="range"
+                              aria-label={`${itemLabel}の時刻字間`}
+                              min={REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.min}
+                              max={REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.max}
+                              step={REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.step}
+                              value={timeLs}
+                              onChange={(e) =>
+                                updateRegularMeeting(rm.id, {
+                                  timeLetterSpacing:
+                                    normalizeRegularMeetingNameLetterSpacing(
+                                      parseFloat(e.target.value),
+                                    ),
+                                })
+                              }
+                              className="h-1.5 min-w-[2.5rem] flex-1 cursor-pointer accent-[var(--theme-primary)]"
+                            />
+                            <span
+                              data-testid={`regular-meeting-time-ls-${rm.id}`}
+                              className={`w-[3.9em] shrink-0 text-right font-mono font-semibold tabular-nums ${
+                                Math.abs(timeLs) > 1e-6
+                                  ? 'text-indigo-700'
+                                  : 'text-slate-700'
+                              }`}
+                            >
+                              {formatLs(timeLs)}
+                            </span>
+                          </label>
+                          <label className="flex min-w-0 items-center gap-1.5 text-slate-500">
+                            <span className="shrink-0">横幅</span>
+                            <input
+                              type="range"
+                              aria-label={`${itemLabel}の時刻横幅`}
+                              min={REGULAR_MEETING_NAME_SCALE_X_BOUNDS.min}
+                              max={REGULAR_MEETING_NAME_SCALE_X_BOUNDS.max}
+                              step={REGULAR_MEETING_NAME_SCALE_X_BOUNDS.step}
+                              value={timeScaleX}
+                              onChange={(e) =>
+                                updateRegularMeeting(rm.id, {
+                                  timeScaleX: normalizeRegularMeetingNameScaleX(
+                                    parseFloat(e.target.value),
+                                  ),
+                                })
+                              }
+                              className="h-1.5 min-w-[2.5rem] flex-1 cursor-pointer accent-[var(--theme-primary)]"
+                            />
+                            <span
+                              data-testid={`regular-meeting-time-scale-${rm.id}`}
+                              className={`w-[3em] shrink-0 text-right font-mono font-semibold tabular-nums ${
+                                timeScaleX !==
+                                DEFAULT_REGULAR_MEETING_NAME_SCALE_X
+                                  ? 'text-indigo-700'
+                                  : 'text-slate-700'
+                              }`}
+                            >
+                              {timeScaleX}%
+                            </span>
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )
             })}

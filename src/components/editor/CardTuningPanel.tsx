@@ -615,6 +615,7 @@ export function RegularMeetingsStyleEditor({
   const deltaLetter = roundTo(style.letterSpacingEm - base.letterSpacingEm, 2)
   const deltaLh = roundTo(style.lineHeightOffset - base.lineHeightOffset, 2)
   const deltaGap = roundTo(style.columnGapMm - base.columnGapMm, 1)
+  const deltaDayOffsetX = roundTo(style.dayOffsetX - base.dayOffsetX, 1)
 
   const effectiveFontSizePt = roundTo(baseFontSizePt + style.fontSizeOffsetPt, 1)
   const effectiveLineHeight = roundTo(baseLineHeight + style.lineHeightOffset, 2)
@@ -628,6 +629,11 @@ export function RegularMeetingsStyleEditor({
     columns === 2
       ? `${style.columnGapMm.toFixed(1)} mm (${formatSigned(deltaGap, 1, '')})`
       : `${style.columnGapMm.toFixed(1)} mm（2列時）`
+  const dayOffsetBaseText =
+    Math.abs(style.dayOffsetX) < 1e-6
+      ? '0.0 mm'
+      : `${style.dayOffsetX > 0 ? '+' : ''}${style.dayOffsetX.toFixed(1)} mm`
+  const dayOffsetDisplay = `${dayOffsetBaseText} (${formatSigned(deltaDayOffsetX, 1, '')})`
 
   return (
     <div className="rounded-md border border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-low)] p-2.5">
@@ -693,6 +699,17 @@ export function RegularMeetingsStyleEditor({
           disabled={columns !== 2}
           onChange={(v) => onChange({ ...style, columnGapMm: v })}
         />
+        <div className="col-span-2">
+          <SliderRow
+            label="曜日位置（X）"
+            value={style.dayOffsetX}
+            display={dayOffsetDisplay}
+            min={REGULAR_MEETINGS_STYLE_BOUNDS.dayOffsetX.min}
+            max={REGULAR_MEETINGS_STYLE_BOUNDS.dayOffsetX.max}
+            step={REGULAR_MEETINGS_STYLE_BOUNDS.dayOffsetX.step}
+            onChange={(v) => onChange({ ...style, dayOffsetX: v })}
+          />
+        </div>
       </div>
     </div>
   )
