@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import { PageDensityControl } from '../components/PageDensityControl'
+import { A5PageFrame } from '../components/preview/A5PageFrame'
 import { PreviewPane } from '../components/preview/PreviewPane'
 import { createFactorySamplePreset } from '../data/samplePreset'
 import type { CustomDefaultsStore, PageKey } from '../types/bulletin'
@@ -14,6 +15,7 @@ import {
   PAGE_BLOCK_SPECS,
 } from '../utils/autoFit'
 import { saveCustomDefaults } from '../utils/customDefaults'
+import { getFontOption } from '../utils/fonts'
 import { saveDraftToSessionStorage } from '../utils/storage'
 
 function createMockMeasureEnv(
@@ -718,6 +720,239 @@ describe('全ページ(1〜4P)「自動調整」縦方向間隔専用化・文�
     expect(
       view.getByText(
         /4面: 行間・間隔はすでに最適なバランスです（占有率 9[0-5]%）/,
+      ),
+    ).toBeTruthy()
+  })
+
+  it('解消不能な溢れ時、小数第4位が切り上がる保存済み基準値でも無限ループせず有限回数で overflow-at-min を返す', () => {
+    const trickyPresets = [
+      {
+        fontSizePt: 10.6,
+        sectionSpacingPt: 7.0,
+        paragraphSpacingPt: 3.0,
+        lineHeight: 1.38,
+      },
+      {
+        fontSizePt: 10.6,
+        sectionSpacingPt: 12.0,
+        paragraphSpacingPt: 4.5,
+        lineHeight: 1.5,
+      },
+      {
+        fontSizePt: 10.6,
+        sectionSpacingPt: 24.0,
+        paragraphSpacingPt: 14.0,
+        lineHeight: 2.0,
+      },
+    ]
+
+    for (const preset of trickyPresets) {
+      let measureCalls = 0
+      const pageEl = document.createElement('div')
+      const boxEl = document.createElement('div')
+      const flowEl = document.createElement('div')
+      Object.defineProperty(boxEl, 'clientHeight', {
+        configurable: true,
+        value: 718,
+      })
+      Object.defineProperty(flowEl, 'offsetHeight', {
+        configurable: true,
+        get: () => {
+          measureCalls += 1
+          return 960
+        },
+      })
+      Object.defineProperty(flowEl, 'scrollHeight', {
+        configurable: true,
+        get: () => 960,
+      })
+
+      const current = {
+        ...DEFAULT_DENSITY_BY_PAGE.page4,
+        ...preset,
+        blockOverrides: {
+          ...DEFAULT_DENSITY_BY_PAGE.page4.blockOverrides,
+          sermonMemo: {
+            fontSizeOffsetPt: -0.5,
+            lineHeightOffset: 0,
+            paragraphSpacingOffsetPt: 0,
+            sectionSpacingOffsetPt: 0,
+          },
+        },
+      }
+      const customDefaults: CustomDefaultsStore = {
+        version: 1,
+        pages: { page4: preset },
+      }
+
+      const res = computeAutoFit(
+        'page4',
+        pageEl,
+        boxEl,
+        flowEl,
+        current,
+        customDefaults,
+      )
+
+      expect(res.status).toBe('overflow-at-min')
+      expect(measureCalls).toBeLessThanOrEqual(160)
+      expect(res.next.sectionSpacingPt).toBe(DENSITY_BOUNDS.sectionSpacingPt.min)
+      expect(res.next.paragraphSpacingPt).toBe(
+        DENSITY_BOUNDS.paragraphSpacingPt.min,
+      )
+      expect(res.next.lineHeight).toBe(DENSITY_BOUNDS.lineHeight.min)
+      expect(res.next.fontSizePt).toBe(preset.fontSizePt)
+      expect(res.next.blockOverrides.sermonMemo.fontSizeOffsetPt).toBe(-0.5)
+    }
+  })
+
+  it('availableHeight が 0 の場合は即時終了して現在値を維持する', () => {
+    let measureCalls = 0
+    const pageEl = document.createElement('div')
+    const boxEl = document.createElement('div')
+    const flowEl = document.createElement('div')
+    Object.defineProperty(boxEl, 'clientHeight', {
+      configurable: true,
+      value: 0,
+    })
+    Object.defineProperty(flowEl, 'offsetHeight', {
+      configurable: true,
+      get: () => {
+        measureCalls += 1
+        return 740
+      },
+    })
+    Object.defineProperty(flowEl, 'scrollHeight', {
+      configurable: true,
+      get: () => 740,
+    })
+
+    const current = {
+      ...DEFAULT_DENSITY_BY_PAGE.page4,
+      fontSizePt: 10.6,
+      lineHeight: 1.4,
+    }
+    const res = computeAutoFit('page4', pageEl, boxEl, flowEl, current)
+    expect(res.status).toBe('already-optimal')
+    expect(res.next).toEqual(current)
+    expect(measureCalls).toBeLessThanOrEqual(4)
+  })
+
+  it('A5PageFrame は溢れ状態でも同一計測値なら onMeasure を再呼び出しせず、リセットや高さ変化時のみ通知する', () => {
+    let currentHeight = 740
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(718)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(
+      () => currentHeight,
+    )
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(
+      () => currentHeight,
+    )
+
+    const fontOption = getFontOption('ud-kyokasho')
+    const onMeasure = vi.fn()
+    const view = render(
+      <A5PageFrame
+        pageKey="page4"
+        density={DEFAULT_DENSITY_BY_PAGE.page4}
+        fontOption={fontOption}
+        onMeasure={onMeasure}
+      >
+        <div>長文説教メモ</div>
+      </A5PageFrame>,
+    )
+
+    expect(onMeasure).toHaveBeenCalledTimes(1)
+    const firstMeasurement = onMeasure.mock.calls[0][1]
+    expect(firstMeasurement.isOverflowing).toBe(true)
+
+    // 同一の measurement prop で再レンダーしても onMeasure は呼ばれない
+    view.rerender(
+      <A5PageFrame
+        pageKey="page4"
+        density={DEFAULT_DENSITY_BY_PAGE.page4}
+        fontOption={fontOption}
+        measurement={firstMeasurement}
+        onMeasure={onMeasure}
+      >
+        <div>長文説教メモ</div>
+      </A5PageFrame>,
+    )
+    expect(onMeasure).toHaveBeenCalledTimes(1)
+
+    // measurement が undefined にリセットされた場合は再通知する
+    view.rerender(
+      <A5PageFrame
+        pageKey="page4"
+        density={DEFAULT_DENSITY_BY_PAGE.page4}
+        fontOption={fontOption}
+        measurement={undefined}
+        onMeasure={onMeasure}
+      >
+        <div>長文説教メモ</div>
+      </A5PageFrame>,
+    )
+    expect(onMeasure).toHaveBeenCalledTimes(2)
+
+    // 高さが変化した場合は再通知する
+    currentHeight = 780
+    view.rerender(
+      <A5PageFrame
+        pageKey="page4"
+        density={DEFAULT_DENSITY_BY_PAGE.page4}
+        fontOption={fontOption}
+        measurement={firstMeasurement}
+        onMeasure={onMeasure}
+      >
+        <div>さらに長文の説教メモ</div>
+      </A5PageFrame>,
+    )
+    expect(onMeasure).toHaveBeenCalledTimes(3)
+    expect(onMeasure.mock.calls[2][1].usedHeight).toBe(780)
+  })
+
+  it('App統合: 4面の長文説教メモで103%溢れが起きても停止せず、自動調整で overflow-at-min トーストを表示する', () => {
+    const doc = createFactorySamplePreset()
+    doc.density.page4.fontSizePt = 10.6
+    saveCustomDefaults({
+      version: 1,
+      pages: {
+        page4: {
+          fontSizePt: 10.6,
+          sectionSpacingPt: 7.0,
+          paragraphSpacingPt: 3.0,
+          lineHeight: 1.38,
+        },
+      },
+    })
+    saveDraftToSessionStorage(doc)
+
+    // 740 / 718 ≒ 103% の解消不能な溢れ状態を再現
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(718)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(740)
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(740)
+
+    const view = render(<App />)
+    const nav = view.getByRole('navigation', { name: '編集ページ切替' })
+    fireEvent.click(within(nav).getByRole('button', { name: /裏表紙/ }))
+
+    // 長文の説教メモを入力してもフリーズせず溢れ警告（103%）が表示される
+    const memoArea = view.container.querySelector(
+      '#sermon-memo-body',
+    ) as HTMLTextAreaElement
+    expect(memoArea).not.toBeNull()
+    fireEvent.change(memoArea, {
+      target: { value: 'これは説教メモです。ここに今週の説教のメモが入ります。'.repeat(20) },
+    })
+
+    expect(view.getAllByText(/103%/).length).toBeGreaterThan(0)
+
+    // 4P の自動調整をクリックしても無限ループせず即座に案内トーストを表示する
+    const autoFitBtns = view.getAllByRole('button', { name: '自動調整' })
+    fireEvent.click(autoFitBtns[autoFitBtns.length - 1])
+
+    expect(
+      view.getByText(
+        /4面: 行間・間隔の最小値でも収まりきりませんでした（103%）。文字サイズや文章量を調整してください。/,
       ),
     ).toBeTruthy()
   })

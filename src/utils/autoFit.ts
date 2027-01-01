@@ -1521,23 +1521,42 @@ export function computeAutoFit(
 
   const baseline = makeScaledCandidate(1, 1, 1)
   const mBase = measureWith(baseline)
+  if (mBase.availableHeight <= 0) {
+    restoreInlineVars(pageEl, prevInline)
+    return {
+      next: current,
+      status: 'already-optimal',
+      measurement: mBase,
+    }
+  }
   const safetyBufferPx = 2
 
   const isTooTall = (meas: PageMeasurement) =>
     meas.usedHeight > meas.availableHeight - safetyBufferPx
 
   if (isTooTall(mBase)) {
-    const minSecScale = Math.min(
-      0.4,
-      DENSITY_BOUNDS.sectionSpacingPt.min / Math.max(0.01, pageBase.sectionSpacingPt),
+    const MAX_SHRINK_ITERATIONS = 30
+    const MAX_RELAX_ROUNDS = 30
+    const floorTo3 = (val: number) => Math.floor(val * 1000) / 1000
+    const minSecScale = floorTo3(
+      Math.min(
+        0.4,
+        DENSITY_BOUNDS.sectionSpacingPt.min /
+          Math.max(0.01, pageBase.sectionSpacingPt),
+      ),
     )
-    const minPScale = Math.min(
-      0.25,
-      DENSITY_BOUNDS.paragraphSpacingPt.min / Math.max(0.01, pageBase.paragraphSpacingPt),
+    const minPScale = floorTo3(
+      Math.min(
+        0.25,
+        DENSITY_BOUNDS.paragraphSpacingPt.min /
+          Math.max(0.01, pageBase.paragraphSpacingPt),
+      ),
     )
-    const minLhScale = Math.min(
-      0.84,
-      DENSITY_BOUNDS.lineHeight.min / Math.max(0.01, pageBase.lineHeight),
+    const minLhScale = floorTo3(
+      Math.min(
+        0.84,
+        DENSITY_BOUNDS.lineHeight.min / Math.max(0.01, pageBase.lineHeight),
+      ),
     )
 
     let secScale = 1.0
@@ -1547,30 +1566,68 @@ export function computeAutoFit(
     let m = mBase
 
     // 1. Shrink sectionSpacing proportionally down to allowed minimum
-    while (isTooTall(m) && secScale > minSecScale + 1e-6) {
-      secScale = roundTo(Math.max(minSecScale, secScale - 0.05), 3)
-      candidate = makeScaledCandidate(secScale, pScale, lhScale)
+    for (
+      let iter = 0;
+      iter < MAX_SHRINK_ITERATIONS &&
+      isTooTall(m) &&
+      secScale > minSecScale + 1e-6;
+      iter += 1
+    ) {
+      const nextScale = roundTo(Math.max(minSecScale, secScale - 0.05), 3)
+      if (nextScale >= secScale - 1e-6) break
+      const nextCandidate = makeScaledCandidate(nextScale, pScale, lhScale)
+      if (areDensitiesEqual(nextCandidate, candidate, specs)) break
+      secScale = nextScale
+      candidate = nextCandidate
       m = measureWith(candidate)
     }
 
     // 2. Shrink paragraphSpacing proportionally down to allowed minimum
-    while (isTooTall(m) && pScale > minPScale + 1e-6) {
-      pScale = roundTo(Math.max(minPScale, pScale - 0.05), 3)
-      candidate = makeScaledCandidate(secScale, pScale, lhScale)
+    for (
+      let iter = 0;
+      iter < MAX_SHRINK_ITERATIONS &&
+      isTooTall(m) &&
+      pScale > minPScale + 1e-6;
+      iter += 1
+    ) {
+      const nextScale = roundTo(Math.max(minPScale, pScale - 0.05), 3)
+      if (nextScale >= pScale - 1e-6) break
+      const nextCandidate = makeScaledCandidate(secScale, nextScale, lhScale)
+      if (areDensitiesEqual(nextCandidate, candidate, specs)) break
+      pScale = nextScale
+      candidate = nextCandidate
       m = measureWith(candidate)
     }
 
     // 3. Shrink lineHeight proportionally down to 0.89
-    while (isTooTall(m) && lhScale > 0.89 + 1e-6) {
-      lhScale = roundTo(Math.max(0.89, lhScale - 0.015), 3)
-      candidate = makeScaledCandidate(secScale, pScale, lhScale)
+    for (
+      let iter = 0;
+      iter < MAX_SHRINK_ITERATIONS && isTooTall(m) && lhScale > 0.89 + 1e-6;
+      iter += 1
+    ) {
+      const nextScale = roundTo(Math.max(0.89, lhScale - 0.015), 3)
+      if (nextScale >= lhScale - 1e-6) break
+      const nextCandidate = makeScaledCandidate(secScale, pScale, nextScale)
+      if (areDensitiesEqual(nextCandidate, candidate, specs)) break
+      lhScale = nextScale
+      candidate = nextCandidate
       m = measureWith(candidate)
     }
 
     // 4. Shrink lineHeight further down to allowed minimum (no font-size fallback!)
-    while (isTooTall(m) && lhScale > minLhScale + 1e-6) {
-      lhScale = roundTo(Math.max(minLhScale, lhScale - 0.015), 3)
-      candidate = makeScaledCandidate(secScale, pScale, lhScale)
+    for (
+      let iter = 0;
+      iter < MAX_SHRINK_ITERATIONS &&
+      isTooTall(m) &&
+      lhScale > minLhScale + 1e-6;
+      iter += 1
+    ) {
+      const nextScale = roundTo(Math.max(minLhScale, lhScale - 0.015), 3)
+      if (nextScale >= lhScale - 1e-6) break
+      const nextCandidate = makeScaledCandidate(secScale, pScale, nextScale)
+      if (areDensitiesEqual(nextCandidate, candidate, specs)) break
+      lhScale = nextScale
+      candidate = nextCandidate
       m = measureWith(candidate)
     }
 
@@ -1579,7 +1636,7 @@ export function computeAutoFit(
     if (!isTooTall(m) && m.occupancy < relaxTarget) {
       let relaxed = true
       let rounds = 0
-      while (relaxed && m.occupancy < relaxTarget && rounds < 40) {
+      while (relaxed && m.occupancy < relaxTarget && rounds < MAX_RELAX_ROUNDS) {
         relaxed = false
         rounds += 1
         const steps: Array<{
@@ -1627,6 +1684,7 @@ export function computeAutoFit(
           if (!s.canGrow()) continue
           const [ts, tp, tl] = s.trialScales()
           const trial = makeScaledCandidate(ts, tp, tl)
+          if (areDensitiesEqual(trial, candidate, specs)) continue
           const trialMeas = measureWith(trial)
           if (
             !isTooTall(trialMeas) &&
@@ -1657,6 +1715,7 @@ export function computeAutoFit(
 
   let candidate = baseline
   let m = mBase
+  const MAX_EXPAND_ROUNDS = 60
   const expandOrder: Array<
     keyof Omit<PageDensitySettings, 'fontSizePt' | 'blockOverrides'>
   > = ['sectionSpacingPt', 'paragraphSpacingPt', 'lineHeight']
@@ -1667,7 +1726,7 @@ export function computeAutoFit(
     while (
       changed &&
       m.occupancy < target.expandTargetOccupancy &&
-      rounds < 100
+      rounds < MAX_EXPAND_ROUNDS
     ) {
       changed = false
       rounds += 1
@@ -1677,6 +1736,7 @@ export function computeAutoFit(
         if (candidate[key] >= max - 1e-6) continue
 
         const nextPageVal = roundTo(Math.min(max, candidate[key] + step), 2)
+        if (nextPageVal <= candidate[key] + 1e-6) continue
         const nextOverrides: Record<string, BlockLayoutOffsets> = {
           ...candidate.blockOverrides,
         }
@@ -1700,6 +1760,7 @@ export function computeAutoFit(
           }
         }
 
+        if (areDensitiesEqual(trialBase, candidate, specs)) continue
         const trialMeas = measureWith(trialBase)
         if (
           !isTooTall(trialMeas) &&

@@ -337,7 +337,10 @@ export function App() {
         if (
           current &&
           current.usedHeight === measurement.usedHeight &&
-          current.availableHeight === measurement.availableHeight
+          current.availableHeight === measurement.availableHeight &&
+          current.overflowPx === measurement.overflowPx &&
+          current.isOverflowing === measurement.isOverflowing &&
+          Math.abs(current.occupancy - measurement.occupancy) < 1e-4
         ) {
           return prev
         }

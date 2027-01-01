@@ -91,13 +91,33 @@ export function PreviewPane({
   useEffect(() => {
     const el = containerRef.current
     if (!el) return
+    let rafId: number | null = null
+    let pendingWidth: number | null = null
     const ro = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        setContainerWidth(entry.contentRect.width)
+        const nextWidth = entry.contentRect.width
+        if (nextWidth > 0) {
+          pendingWidth = nextWidth
+        }
       }
+      if (pendingWidth === null || rafId !== null) return
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null
+        const width = pendingWidth
+        pendingWidth = null
+        if (width !== null && width > 0) {
+          setContainerWidth((prev) => (Math.abs(prev - width) >= 2 ? width : prev))
+        }
+      })
     })
     ro.observe(el)
-    return () => ro.disconnect()
+    return () => {
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId)
+        rafId = null
+      }
+      ro.disconnect()
+    }
   }, [])
 
   // Sync scroll position when left page tabs are clicked in sequential or imposition mode

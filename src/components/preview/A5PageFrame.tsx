@@ -48,13 +48,28 @@ export function A5PageFrame({
   const pageRef = useRef<HTMLDivElement>(null)
   const contentBoxRef = useRef<HTMLDivElement>(null)
   const contentFlowRef = useRef<HTMLDivElement>(null)
+  const latestMeasurementRef = useRef<PageMeasurement | undefined>(measurement)
+  latestMeasurementRef.current = measurement
 
   const runMeasure = useCallback(() => {
     if (isPrint || !onMeasure) return
     const box = contentBoxRef.current
     const flow = contentFlowRef.current
     if (!box || !flow || box.clientHeight <= 0) return
-    onMeasure(pageKey, measurePageElements(box, flow))
+    const next = measurePageElements(box, flow)
+    const prev = latestMeasurementRef.current
+    if (
+      prev &&
+      prev.usedHeight === next.usedHeight &&
+      prev.availableHeight === next.availableHeight &&
+      prev.overflowPx === next.overflowPx &&
+      prev.isOverflowing === next.isOverflowing &&
+      Math.abs(prev.occupancy - next.occupancy) < 1e-4
+    ) {
+      return
+    }
+    latestMeasurementRef.current = next
+    onMeasure(pageKey, next)
   }, [isPrint, onMeasure, pageKey])
 
   useEffect(() => {
@@ -80,9 +95,16 @@ export function A5PageFrame({
     const box = contentBoxRef.current
     if (!flow || !box) return
 
-    const ro = new ResizeObserver(() => {
-      runMeasure()
-    })
+    let rafId: number | null = null
+    const scheduleMeasure = () => {
+      if (rafId !== null) return
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null
+        runMeasure()
+      })
+    }
+
+    const ro = new ResizeObserver(scheduleMeasure)
     ro.observe(flow)
     ro.observe(box)
 
@@ -101,6 +123,10 @@ export function A5PageFrame({
 
     return () => {
       active = false
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId)
+        rafId = null
+      }
       ro.disconnect()
       if (fontSet && typeof fontSet.removeEventListener === 'function') {
         fontSet.removeEventListener('loadingdone', handleFontsDone)
