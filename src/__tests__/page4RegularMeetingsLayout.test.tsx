@@ -418,14 +418,18 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
       })
     }
 
-    // リセットで既定値へ戻る
+    // リセットで既定値へ戻る（未保存時は 1列 へも戻るため、保存テスト用に再び 2列 を選択）
     fireEvent.click(resetBtn)
     expect(resetBtn.disabled).toBe(true)
+    expect(gapSlider.disabled).toBe(true)
     expect(
       toggleBtn.querySelector('span[title="標準値から微調整中"]'),
     ).toBeNull()
 
     // 再度変更してデフォルト保存
+    fireEvent.click(
+      within(regularSection).getByRole('button', { name: '2列' }),
+    )
     fireEvent.change(fontSlider, { target: { value: '-1.0' } })
     fireEvent.change(letterSlider, { target: { value: '-0.02' } })
     fireEvent.change(lineSlider, { target: { value: '-0.06' } })
@@ -1131,5 +1135,251 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
       within(regularSection).getByTestId('regular-meeting-day-offset-rm-3')
         .textContent,
     ).toBe('0.0mm')
+  })
+
+  it('デフォルト保存でレイアウト・全体数値・各項目個別調整値・構成一覧が永続化され、リセット/戻す/再読込/繰越で基準復元される', () => {
+    const view = render(<App />)
+    const pageNav = view.getByRole('navigation', { name: '編集ページ切替' })
+    fireEvent.click(within(pageNav).getByRole('button', { name: /裏表紙/ }))
+
+    const previewBox = view.container.querySelector(
+      '.preview-pane [data-page="page4"]',
+    ) as HTMLElement
+    fireEvent.click(
+      within(previewBox).getByTitle('クリックして「定例集会」を編集'),
+    )
+
+    const regularSection = view
+      .getByText('定例集会ボックス（下部固定枠）')
+      .closest('section') as HTMLElement
+
+    // 上段の「定例集会リストの調整」パネルを開く
+    fireEvent.click(
+      within(regularSection).getByTitle(
+        '定例集会ボックスの文字サイズ・字間・行間・列間隔を微調整',
+      ),
+    )
+    const tuningCard = within(regularSection)
+      .getByText('定例集会リストの調整（文字・字間・行間・列間隔）')
+      .closest('.rounded-md') as HTMLElement
+
+    // レイアウト設定を変更: 2列 / 上部 / 縦書き
+    fireEvent.click(within(regularSection).getByRole('button', { name: '2列' }))
+    fireEvent.click(
+      within(regularSection).getByRole('button', { name: '上部' }),
+    )
+    fireEvent.click(
+      within(regularSection).getByRole('button', { name: '縦書き' }),
+    )
+
+    // 全体数値を変更
+    fireEvent.change(within(tuningCard).getByLabelText(/^フォントサイズ/), {
+      target: { value: '-2.5' },
+    })
+    fireEvent.change(within(tuningCard).getByLabelText(/^字間/), {
+      target: { value: '-0.02' },
+    })
+    fireEvent.change(within(tuningCard).getByLabelText(/^列間隔/), {
+      target: { value: '5.5' },
+    })
+    fireEvent.change(within(tuningCard).getByLabelText(/^曜日位置（X）/), {
+      target: { value: '0.8' },
+    })
+
+    // 項目を追加して名称・曜日・時刻を設定
+    fireEvent.click(
+      within(regularSection).getByRole('button', { name: '集会を追加' }),
+    )
+    const nameInputs = within(regularSection).getAllByPlaceholderText('集会名')
+    const dayInputs =
+      within(regularSection).getAllByPlaceholderText('曜日・頻度')
+    const timeInputs = within(regularSection).getAllByPlaceholderText('時刻')
+    fireEvent.change(nameInputs[3], { target: { value: 'コーヒータイム' } })
+    fireEvent.change(dayInputs[3], { target: { value: '第1日曜' } })
+    fireEvent.change(timeInputs[3], { target: { value: '礼拝後' } })
+
+    // 複数項目の個別調整値を設定（「聖書研究・祈祷会」と「コーヒータイム」）
+    const bibleToggle = within(regularSection).getByRole('button', {
+      name: '聖書研究・祈祷会の個別調整を開く',
+    })
+    const coffeeToggle = within(regularSection).getByRole('button', {
+      name: 'コーヒータイムの個別調整を開く',
+    })
+    fireEvent.click(bibleToggle)
+    fireEvent.click(coffeeToggle)
+
+    fireEvent.change(
+      within(regularSection).getByLabelText('聖書研究・祈祷会の集会名字間'),
+      { target: { value: '-0.03' } },
+    )
+    fireEvent.change(
+      within(regularSection).getByLabelText('聖書研究・祈祷会の集会名横幅'),
+      { target: { value: '86' } },
+    )
+    fireEvent.change(
+      within(regularSection).getByLabelText('聖書研究・祈祷会の曜日X位置'),
+      { target: { value: '-0.4' } },
+    )
+    fireEvent.change(
+      within(regularSection).getByLabelText('コーヒータイムの時刻字間'),
+      { target: { value: '-0.02' } },
+    )
+    fireEvent.change(
+      within(regularSection).getByLabelText('コーヒータイムの時刻横幅'),
+      { target: { value: '88' } },
+    )
+
+    // デフォルト保存をクリック
+    fireEvent.click(
+      within(tuningCard).getByRole('button', { name: 'デフォルト保存' }),
+    )
+    expect(within(tuningCard).getByText('保存完了 ✓')).toBeTruthy()
+    expect(bibleToggle.getAttribute('data-modified')).toBe('false')
+    expect(coffeeToggle.getAttribute('data-modified')).toBe('false')
+    expect(
+      (
+        within(tuningCard).getByRole('button', {
+          name: 'リセット',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true)
+
+    const saved = loadCustomDefaults()
+    expect(saved.regularMeetingsPreset?.columns).toBe(2)
+    expect(saved.regularMeetingsPreset?.position).toBe('top')
+    expect(saved.regularMeetingsPreset?.labelStyle).toBe('vertical')
+    expect(saved.regularMeetingsPreset?.style).toEqual({
+      fontSizeOffsetPt: -2.5,
+      letterSpacingEm: -0.02,
+      lineHeightOffset: 0,
+      columnGapMm: 5.5,
+      dayOffsetX: 0.8,
+    })
+    expect(saved.regularMeetingsPreset?.items).toHaveLength(4)
+    expect(saved.regularMeetingsPreset?.items[1]).toMatchObject({
+      name: '聖書研究・祈祷会',
+      nameLetterSpacing: -0.03,
+      nameScaleX: 86,
+      dayOffsetX: -0.4,
+    })
+    expect(saved.regularMeetingsPreset?.items[3]).toMatchObject({
+      name: 'コーヒータイム',
+      timeLetterSpacing: -0.02,
+      timeScaleX: 88,
+    })
+
+    // 個別項目の値を揺らすと⚙️バッジが付き、「戻す」で保存済みデフォルト値へ戻る
+    fireEvent.change(
+      within(regularSection).getByLabelText('聖書研究・祈祷会の集会名横幅'),
+      { target: { value: '100' } },
+    )
+    expect(bibleToggle.getAttribute('data-modified')).toBe('true')
+    fireEvent.click(
+      within(regularSection).getByRole('button', {
+        name: '聖書研究・祈祷会の個別調整をリセット',
+      }),
+    )
+    expect(bibleToggle.getAttribute('data-modified')).toBe('false')
+    expect(
+      (
+        within(regularSection).getByLabelText(
+          '聖書研究・祈祷会の集会名横幅',
+        ) as HTMLInputElement
+      ).value,
+    ).toBe('86')
+
+    // レイアウト・全体数値・複数項目を一括で揺らしたあと、上段「リセット」で全て保存済み基準へ復元される
+    fireEvent.click(
+      within(regularSection).getByRole('button', { name: '1列（現行準拠）' }),
+    )
+    fireEvent.click(
+      within(regularSection).getByRole('button', { name: '下部（現行準拠）' }),
+    )
+    fireEvent.click(
+      within(regularSection).getByRole('button', { name: '2段（現行準拠）' }),
+    )
+    fireEvent.change(within(tuningCard).getByLabelText(/^フォントサイズ/), {
+      target: { value: '1.0' },
+    })
+    fireEvent.change(
+      within(regularSection).getByLabelText('コーヒータイムの時刻横幅'),
+      { target: { value: '105' } },
+    )
+    expect(coffeeToggle.getAttribute('data-modified')).toBe('true')
+
+    fireEvent.click(within(tuningCard).getByRole('button', { name: 'リセット' }))
+    expect(
+      within(regularSection)
+        .getByRole('button', { name: '2列' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true')
+    expect(
+      (
+        within(tuningCard).getByLabelText(/^フォントサイズ/) as HTMLInputElement
+      ).value,
+    ).toBe('-2.5')
+    expect(
+      (
+        within(regularSection).getByLabelText(
+          'コーヒータイムの時刻横幅',
+        ) as HTMLInputElement
+      ).value,
+    ).toBe('88')
+    expect(coffeeToggle.getAttribute('data-modified')).toBe('false')
+
+    // リロード相当（sessionStorageクリア＋App再マウント）で全構成・個別調整値が復元される
+    cleanup()
+    sessionStorage.clear()
+    const reloaded = render(<App />)
+    const reloadedNav = reloaded.getByRole('navigation', {
+      name: '編集ページ切替',
+    })
+    fireEvent.click(within(reloadedNav).getByRole('button', { name: /裏表紙/ }))
+    const reloadedPrint = reloaded.container.querySelector(
+      '.print-only [data-page="page4"]',
+    ) as HTMLElement
+    const reloadedItems = within(reloadedPrint).getAllByTestId(
+      'regular-meetings-item',
+    )
+    expect(reloadedItems).toHaveLength(4)
+    expect(
+      (
+        reloadedItems[1].querySelector(
+          '.regular-meetings-name-inner',
+        ) as HTMLElement
+      ).style.transform,
+    ).toBe('scaleX(0.8600)')
+    expect(
+      (
+        reloadedItems[3].querySelector(
+          '.regular-meetings-time-inner',
+        ) as HTMLElement
+      ).style.transform,
+    ).toBe('scaleX(0.8800)')
+
+    // createSamplePreset / carryOverToNextWeek でも保存済みデフォルトが反映される
+    const sample = createSamplePreset()
+    expect(sample.page4.regularMeetings).toHaveLength(4)
+    expect(sample.page4.regularMeetingsColumns).toBe(2)
+    expect(sample.page4.regularMeetingsPosition).toBe('top')
+    expect(sample.page4.regularMeetingsLabelStyle).toBe('vertical')
+
+    const driftedDoc = createFactorySamplePreset()
+    driftedDoc.page4.regularMeetingsColumns = 1
+    driftedDoc.page4.regularMeetingsPosition = 'bottom'
+    driftedDoc.page4.regularMeetingsLabelStyle = 'stacked'
+    driftedDoc.page4.regularMeetings[1].nameScaleX = 100
+    const carried = carryOverToNextWeek(driftedDoc, loadCustomDefaults())
+    expect(carried.page4.regularMeetingsColumns).toBe(2)
+    expect(carried.page4.regularMeetingsPosition).toBe('top')
+    expect(carried.page4.regularMeetingsLabelStyle).toBe('vertical')
+    expect(carried.page4.regularMeetings[1].nameScaleX).toBe(86)
+
+    // 破損した regularMeetingsPreset は安全に無視される
+    localStorage.setItem(
+      CUSTOM_DEFAULTS_STORAGE_KEY,
+      JSON.stringify({ version: 1, regularMeetingsPreset: 'corrupted' }),
+    )
+    expect(loadCustomDefaults().regularMeetingsPreset).toBeUndefined()
   })
 })

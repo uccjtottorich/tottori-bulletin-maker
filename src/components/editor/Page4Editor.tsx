@@ -10,7 +10,7 @@ import type {
   PageDensitySettings,
   PageKey,
   RegularMeeting,
-  RegularMeetingsStyle,
+  RegularMeetingsDefaultPreset,
   ServiceTitleStyle,
   ServiceTitleStyleKey,
 } from '../../types/bulletin'
@@ -19,11 +19,12 @@ import {
   DEFAULT_REGULAR_MEETING_NAME_SCALE_X,
   DEFAULT_SERVICE_TITLE_STYLE,
   getEffectiveBlockLayout,
-  isRegularMeetingItemModified,
+  isRegularMeetingItemModifiedAgainstDefault,
   moveRegularMeetingItem,
   normalizeRegularMeetingDayOffsetX,
   normalizeRegularMeetingNameLetterSpacing,
   normalizeRegularMeetingNameScaleX,
+  normalizeRegularMeetings,
   normalizeRegularMeetingsColumns,
   normalizeRegularMeetingsStyle,
   REGULAR_MEETING_DAY_OFFSET_X_BOUNDS,
@@ -31,9 +32,13 @@ import {
   REGULAR_MEETING_NAME_SCALE_X_BOUNDS,
 } from '../../utils/autoFit'
 import {
+  findSavedRegularMeetingDefaultItem,
   getEffectiveNextWeekHymnsPsalmDefault,
+  getEffectiveRegularMeetingItemTuningDefault,
+  getEffectiveRegularMeetingsLayoutDefault,
   getEffectiveRegularMeetingsStyleDefault,
   getEffectiveServiceTitleDefault,
+  hasCustomRegularMeetingsDefault,
   isBlockLayoutModified,
   isNextWeekHymnsPsalmStyleModifiedAgainstDefault,
   isRegularMeetingsStyleModifiedAgainstDefault,
@@ -70,7 +75,9 @@ interface Page4EditorProps {
   onSaveNextWeekHymnsPsalmStyleDefault?: (
     style: NextWeekHymnsPsalmStyle,
   ) => void
-  onSaveRegularMeetingsStyleDefault?: (style: RegularMeetingsStyle) => void
+  onSaveRegularMeetingsDefault?: (
+    preset: RegularMeetingsDefaultPreset,
+  ) => void
   onBeforeBulkChange?: (undoLabel: string, toastMessage?: string) => void
   highlightedSection?: EditorSectionId | null
   expandRequest?: { sectionId: EditorSectionId; seq: number } | null
@@ -85,7 +92,7 @@ export function Page4Editor({
   onSaveBlockDefault,
   onSaveServiceTitleStyleDefault,
   onSaveNextWeekHymnsPsalmStyleDefault,
-  onSaveRegularMeetingsStyleDefault,
+  onSaveRegularMeetingsDefault,
   onBeforeBulkChange,
   highlightedSection,
   expandRequest,
@@ -199,11 +206,33 @@ export function Page4Editor({
   const regularMeetingsColumns = normalizeRegularMeetingsColumns(
     page4.regularMeetingsColumns,
   )
+  const regularMeetingsPosition = page4.regularMeetingsPosition ?? 'bottom'
+  const regularMeetingsLabelStyle =
+    page4.regularMeetingsLabelStyle ?? 'stacked'
   const regularMeetingsStyle = normalizeRegularMeetingsStyle(
     page4.regularMeetingsStyle,
   )
   const regularMeetingsStyleDefault =
     getEffectiveRegularMeetingsStyleDefault(customDefaults)
+  const regularMeetingsLayoutDefault =
+    getEffectiveRegularMeetingsLayoutDefault(customDefaults)
+  const hasAnyRegularItemModified = page4.regularMeetings.some((rm) =>
+    isRegularMeetingItemModifiedAgainstDefault(
+      rm,
+      getEffectiveRegularMeetingItemTuningDefault(rm, customDefaults),
+    ),
+  )
+  const isRegularLayoutModified =
+    regularMeetingsColumns !== regularMeetingsLayoutDefault.columns ||
+    regularMeetingsPosition !== regularMeetingsLayoutDefault.position ||
+    regularMeetingsLabelStyle !== regularMeetingsLayoutDefault.labelStyle
+  const isRegularMeetingsStylePanelModified =
+    isRegularMeetingsStyleModifiedAgainstDefault(
+      regularMeetingsStyle,
+      regularMeetingsStyleDefault,
+    ) ||
+    isRegularLayoutModified ||
+    hasAnyRegularItemModified
   const regularMeetingsBlockLayout = getEffectiveBlockLayout(
     density,
     'regularMeetings',
@@ -214,11 +243,7 @@ export function Page4Editor({
       'regularMeetings',
       density,
       customDefaults,
-    ) ||
-    isRegularMeetingsStyleModifiedAgainstDefault(
-      regularMeetingsStyle,
-      regularMeetingsStyleDefault,
-    )
+    ) || isRegularMeetingsStylePanelModified
 
   const nextWeekTitleStyle =
     page4.serviceTitleStyle ?? DEFAULT_SERVICE_TITLE_STYLE
@@ -831,19 +856,60 @@ export function Page4Editor({
                   title="定例集会リストの調整（文字・字間・行間・列間隔）"
                   style={regularMeetingsStyle}
                   defaultStyle={regularMeetingsStyleDefault}
-                  hasCustomDefault={Boolean(
-                    customDefaults?.regularMeetingsStyle,
+                  hasCustomDefault={hasCustomRegularMeetingsDefault(
+                    customDefaults,
                   )}
                   columns={regularMeetingsColumns}
                   baseFontSizePt={regularMeetingsBlockLayout.fontSizePt}
                   baseLineHeight={regularMeetingsBlockLayout.lineHeight}
+                  isModified={isRegularMeetingsStylePanelModified}
                   onChange={(next) =>
                     onUpdateDoc((prev) => ({
                       ...prev,
                       page4: { ...prev.page4, regularMeetingsStyle: next },
                     }))
                   }
-                  onSaveDefault={onSaveRegularMeetingsStyleDefault}
+                  onReset={() =>
+                    onUpdateDoc((prev) => ({
+                      ...prev,
+                      page4: {
+                        ...prev.page4,
+                        regularMeetingsStyle: {
+                          ...regularMeetingsStyleDefault,
+                        },
+                        regularMeetingsColumns:
+                          regularMeetingsLayoutDefault.columns,
+                        regularMeetingsPosition:
+                          regularMeetingsLayoutDefault.position,
+                        regularMeetingsLabelStyle:
+                          regularMeetingsLayoutDefault.labelStyle,
+                        regularMeetings: prev.page4.regularMeetings.map(
+                          (rm) => ({
+                            ...rm,
+                            ...getEffectiveRegularMeetingItemTuningDefault(
+                              rm,
+                              customDefaults,
+                            ),
+                          }),
+                        ),
+                      },
+                    }))
+                  }
+                  onSavePreset={
+                    onSaveRegularMeetingsDefault
+                      ? () =>
+                          onSaveRegularMeetingsDefault({
+                            style: { ...regularMeetingsStyle },
+                            columns: regularMeetingsColumns,
+                            position: regularMeetingsPosition,
+                            labelStyle: regularMeetingsLabelStyle,
+                            items: normalizeRegularMeetings(
+                              page4.regularMeetings,
+                              [],
+                            ),
+                          })
+                      : undefined
+                  }
                 />
                 <BlockOffsetsEditor
                   title="定例集会ボックスの調整（基準値からの差）"
@@ -1006,7 +1072,16 @@ export function Page4Editor({
                 `${val > 0 ? '+' : ''}${val.toFixed(2)}em`
               const formatMm = (val: number) =>
                 `${val > 0 ? '+' : ''}${val.toFixed(1)}mm`
-              const isItemModified = isRegularMeetingItemModified(rm)
+              const savedItemDefault = findSavedRegularMeetingDefaultItem(
+                rm,
+                customDefaults,
+              )
+              const itemDefaultTuning =
+                getEffectiveRegularMeetingItemTuningDefault(rm, customDefaults)
+              const isItemModified = isRegularMeetingItemModifiedAgainstDefault(
+                rm,
+                itemDefaultTuning,
+              )
               const isItemTuningOpen = openRegularTuningIds.has(rm.id)
               const itemLabel = rm.name || '定例集会'
               return (
@@ -1085,21 +1160,22 @@ export function Page4Editor({
                   {isItemTuningOpen && (
                     <div className="space-y-2 rounded-md border border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-low)] p-2.5 text-[10px]">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-slate-700">
-                          個別調整（{itemLabel}）
-                        </span>
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <span className="font-semibold text-slate-700">
+                            個別調整（{itemLabel}）
+                          </span>
+                          {savedItemDefault && (
+                            <span className="shrink-0 rounded bg-indigo-100 px-1.5 py-0.5 text-[9.5px] font-semibold text-indigo-700">
+                              基準設定済
+                            </span>
+                          )}
+                        </div>
                         <button
                           type="button"
                           disabled={!isItemModified}
                           onClick={() =>
                             updateRegularMeeting(rm.id, {
-                              nameLetterSpacing: 0,
-                              nameScaleX: DEFAULT_REGULAR_MEETING_NAME_SCALE_X,
-                              dayLetterSpacing: 0,
-                              dayScaleX: DEFAULT_REGULAR_MEETING_NAME_SCALE_X,
-                              dayOffsetX: 0,
-                              timeLetterSpacing: 0,
-                              timeScaleX: DEFAULT_REGULAR_MEETING_NAME_SCALE_X,
+                              ...itemDefaultTuning,
                             })
                           }
                           aria-label={`${itemLabel}の個別調整をリセット`}

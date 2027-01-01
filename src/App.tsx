@@ -50,11 +50,15 @@ import type {
   PageKey,
   PageMeasurement,
   PreviewMode,
-  RegularMeetingsStyle,
+  RegularMeetingsDefaultPreset,
   ServiceTitleStyle,
   ServiceTitleStyleKey,
 } from './types/bulletin'
-import { computeAutoFit, isLongLabelStyleModified } from './utils/autoFit'
+import {
+  computeAutoFit,
+  isLongLabelStyleModified,
+  normalizeRegularMeetings,
+} from './utils/autoFit'
 import { addDaysIso, carryOverToNextWeek } from './utils/carryOver'
 import {
   clearSavedChurchHeaderLayoutDefault,
@@ -66,6 +70,8 @@ import {
   getBlockDefaultId,
   getEffectiveLeaderLineDefault,
   getEffectiveNextWeekHymnsPsalmDefault,
+  getEffectiveRegularMeetingItemTuningDefault,
+  getEffectiveRegularMeetingsLayoutDefault,
   getEffectiveRegularMeetingsStyleDefault,
   getEffectiveServiceTitleDefault,
   hasAnyCustomDefaults,
@@ -412,11 +418,18 @@ export function App() {
     [updateCustomDefaults],
   )
 
-  const handleSaveRegularMeetingsStyleDefault = useCallback(
-    (style: RegularMeetingsStyle) => {
+  const handleSaveRegularMeetingsDefault = useCallback(
+    (preset: RegularMeetingsDefaultPreset) => {
       updateCustomDefaults((prev) => ({
         ...prev,
-        regularMeetingsStyle: { ...style },
+        regularMeetingsStyle: { ...preset.style },
+        regularMeetingsPreset: {
+          style: { ...preset.style },
+          columns: preset.columns,
+          position: preset.position,
+          labelStyle: preset.labelStyle,
+          items: normalizeRegularMeetings(preset.items, []),
+        },
       }))
     },
     [updateCustomDefaults],
@@ -1496,8 +1509,8 @@ export function App() {
                   onSaveNextWeekHymnsPsalmStyleDefault={
                     handleSaveNextWeekHymnsPsalmStyleDefault
                   }
-                  onSaveRegularMeetingsStyleDefault={
-                    handleSaveRegularMeetingsStyleDefault
+                  onSaveRegularMeetingsDefault={
+                    handleSaveRegularMeetingsDefault
                   }
                   onBeforeBulkChange={handleBeforeBulkChange}
                   highlightedSection={highlightedSection}
@@ -1538,7 +1551,9 @@ export function App() {
                         },
                       }))
                     }
-                    onRegularMeetingsStyleReset={() =>
+                    onRegularMeetingsStyleReset={() => {
+                      const layoutDef =
+                        getEffectiveRegularMeetingsLayoutDefault(customDefaults)
                       setDoc((prev) => ({
                         ...prev,
                         page4: {
@@ -1547,9 +1562,21 @@ export function App() {
                             getEffectiveRegularMeetingsStyleDefault(
                               customDefaults,
                             ),
+                          regularMeetingsColumns: layoutDef.columns,
+                          regularMeetingsPosition: layoutDef.position,
+                          regularMeetingsLabelStyle: layoutDef.labelStyle,
+                          regularMeetings: prev.page4.regularMeetings.map(
+                            (rm) => ({
+                              ...rm,
+                              ...getEffectiveRegularMeetingItemTuningDefault(
+                                rm,
+                                customDefaults,
+                              ),
+                            }),
+                          ),
                         },
                       }))
-                    }
+                    }}
                   />
                 </Page4Editor>
               </div>

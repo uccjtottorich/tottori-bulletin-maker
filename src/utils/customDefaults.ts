@@ -6,6 +6,10 @@ import type {
   NextWeekHymnsPsalmStyle,
   PageDensitySettings,
   PageKey,
+  RegularMeeting,
+  RegularMeetingItemTuning,
+  RegularMeetingsColumns,
+  RegularMeetingsDefaultPreset,
   RegularMeetingsStyle,
   ServiceTitleStyle,
   ServiceTitleStyleKey,
@@ -15,14 +19,19 @@ import {
   DEFAULT_NEXT_WEEK_HYMNS_PSALM_STYLE,
   DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM,
   DEFAULT_OFFERING_LONG_LABEL_SCALE_X,
+  DEFAULT_REGULAR_MEETING_ITEM_TUNING,
+  DEFAULT_REGULAR_MEETINGS_COLUMNS,
   DEFAULT_REGULAR_MEETINGS_STYLE,
   DEFAULT_SERVICE_TITLE_STYLE,
   DENSITY_BOUNDS,
   EFFECTIVE_BLOCK_LIMITS,
+  extractRegularMeetingItemTuning,
   getDefaultLongLabelStyle,
   getEffectiveBlockLayout,
   LONG_LABEL_BOUNDS,
   NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS,
+  normalizeRegularMeetings,
+  normalizeRegularMeetingsColumns,
   OFFERING_LONG_LABEL_BOUNDS,
   PAGE_BLOCK_SPECS,
   REGULAR_MEETINGS_STYLE_BOUNDS,
@@ -240,6 +249,25 @@ function sanitizeRegularMeetingsStyle(
   }
 }
 
+function sanitizeRegularMeetingsPreset(
+  raw: unknown,
+): RegularMeetingsDefaultPreset | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const r = raw as Partial<RegularMeetingsDefaultPreset>
+  const style = sanitizeRegularMeetingsStyle(r.style)
+  if (!style) return null
+  return {
+    style,
+    columns: normalizeRegularMeetingsColumns(
+      r.columns,
+      DEFAULT_REGULAR_MEETINGS_COLUMNS,
+    ),
+    position: r.position === 'top' ? 'top' : 'bottom',
+    labelStyle: r.labelStyle === 'vertical' ? 'vertical' : 'stacked',
+    items: Array.isArray(r.items) ? normalizeRegularMeetings(r.items, []) : [],
+  }
+}
+
 function sanitizeLongLabelStyle(
   raw: unknown,
   bounds: {
@@ -359,6 +387,16 @@ export function loadCustomDefaults(): CustomDefaultsStore {
       store.regularMeetingsStyle = sanitizedRegularMeetingsStyle
     }
 
+    const sanitizedRegularMeetingsPreset = sanitizeRegularMeetingsPreset(
+      raw.regularMeetingsPreset,
+    )
+    if (sanitizedRegularMeetingsPreset) {
+      store.regularMeetingsPreset = sanitizedRegularMeetingsPreset
+      if (!store.regularMeetingsStyle) {
+        store.regularMeetingsStyle = { ...sanitizedRegularMeetingsPreset.style }
+      }
+    }
+
     if (
       raw.leaderLineStyle === 'none' ||
       raw.leaderLineStyle === 'dotted' ||
@@ -435,6 +473,7 @@ export function hasAnyCustomDefaults(store?: CustomDefaultsStore): boolean {
         Object.keys(store.serviceTitleStyles).length > 0) ||
       store.nextWeekHymnsPsalmStyle !== undefined ||
       store.regularMeetingsStyle !== undefined ||
+      store.regularMeetingsPreset !== undefined ||
       store.leaderLineStyle !== undefined ||
       (store.longLabelOverrides &&
         Object.keys(store.longLabelOverrides).length > 0) ||
@@ -580,12 +619,67 @@ export function isNextWeekHymnsPsalmStyleModifiedAgainstDefault(
   )
 }
 
+export function hasCustomRegularMeetingsDefault(
+  store?: CustomDefaultsStore,
+): boolean {
+  return Boolean(store?.regularMeetingsPreset || store?.regularMeetingsStyle)
+}
+
 export function getEffectiveRegularMeetingsStyleDefault(
   store?: CustomDefaultsStore,
 ): RegularMeetingsStyle {
+  if (store?.regularMeetingsPreset?.style) {
+    return { ...store.regularMeetingsPreset.style }
+  }
   return store?.regularMeetingsStyle
     ? { ...store.regularMeetingsStyle }
     : { ...DEFAULT_REGULAR_MEETINGS_STYLE }
+}
+
+export function getEffectiveRegularMeetingsLayoutDefault(
+  store?: CustomDefaultsStore,
+): {
+  columns: RegularMeetingsColumns
+  position: 'bottom' | 'top'
+  labelStyle: 'stacked' | 'vertical'
+} {
+  if (store?.regularMeetingsPreset) {
+    return {
+      columns: store.regularMeetingsPreset.columns,
+      position: store.regularMeetingsPreset.position,
+      labelStyle: store.regularMeetingsPreset.labelStyle,
+    }
+  }
+  return {
+    columns: DEFAULT_REGULAR_MEETINGS_COLUMNS,
+    position: 'bottom',
+    labelStyle: 'stacked',
+  }
+}
+
+export function findSavedRegularMeetingDefaultItem(
+  rm: Pick<RegularMeeting, 'id' | 'name'>,
+  store?: CustomDefaultsStore,
+): RegularMeeting | undefined {
+  const items = store?.regularMeetingsPreset?.items
+  if (!items || items.length === 0) return undefined
+  const byId = items.find((item) => item.id === rm.id)
+  if (byId) return byId
+  const trimmedName = rm.name.trim()
+  if (trimmedName) {
+    return items.find((item) => item.name.trim() === trimmedName)
+  }
+  return undefined
+}
+
+export function getEffectiveRegularMeetingItemTuningDefault(
+  rm: Pick<RegularMeeting, 'id' | 'name'>,
+  store?: CustomDefaultsStore,
+): RegularMeetingItemTuning {
+  const matched = findSavedRegularMeetingDefaultItem(rm, store)
+  return matched
+    ? extractRegularMeetingItemTuning(matched)
+    : { ...DEFAULT_REGULAR_MEETING_ITEM_TUNING }
 }
 
 export function isRegularMeetingsStyleModifiedAgainstDefault(

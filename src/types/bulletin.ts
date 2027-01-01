@@ -421,6 +421,25 @@ export interface RegularMeetingsStyle {
   dayOffsetX: number
 }
 
+export interface RegularMeetingItemTuning {
+  nameLetterSpacing: number
+  nameScaleX: number
+  dayLetterSpacing: number
+  dayScaleX: number
+  dayOffsetX: number
+  timeLetterSpacing: number
+  timeScaleX: number
+}
+
+export interface RegularMeetingsDefaultPreset {
+  style: RegularMeetingsStyle
+  columns: RegularMeetingsColumns
+  position: 'bottom' | 'top'
+  labelStyle: 'stacked' | 'vertical'
+  /** 保存時点の定例集会リスト構成（名称・曜日・時刻・順序・個別調整値を含む） */
+  items: RegularMeeting[]
+}
+
 export interface Page4Data {
   nextWeek: NextWeekPreviewData
   serviceTitleStyle: ServiceTitleStyle
@@ -456,6 +475,7 @@ export interface CustomDefaultsStore {
   serviceTitleStyles?: Partial<Record<ServiceTitleStyleKey, ServiceTitleStyle>>
   nextWeekHymnsPsalmStyle?: NextWeekHymnsPsalmStyle
   regularMeetingsStyle?: RegularMeetingsStyle
+  regularMeetingsPreset?: RegularMeetingsDefaultPreset
   leaderLineStyle?: LeaderLineStyle
   longLabelOverrides?: Record<string, LongLabelStyle>
   offeringLongLabel?: LongLabelStyle

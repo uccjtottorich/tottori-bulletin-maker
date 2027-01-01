@@ -13,6 +13,7 @@ import {
   DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM,
   DEFAULT_OFFERING_LONG_LABEL_SCALE_X,
   DEFAULT_REGULAR_MEETINGS_COLUMNS,
+  normalizeRegularMeetings,
 } from '../utils/autoFit'
 import {
   cloneDefaultChurchHeaderLayout,
@@ -23,6 +24,7 @@ import {
   getEffectiveLeaderLineDefault,
   getEffectiveNextWeekHymnsPsalmDefault,
   getEffectiveOfferingLongLabelDefault,
+  getEffectiveRegularMeetingsLayoutDefault,
   getEffectiveRegularMeetingsStyleDefault,
   getEffectiveServiceTitleDefault,
   loadCustomDefaults,
@@ -562,6 +564,12 @@ export function createSamplePreset(
   const store = customDefaults ?? loadCustomDefaults()
   const base = createFactorySamplePreset()
   const offeringDefault = getEffectiveOfferingLongLabelDefault(store)
+  const regularLayoutDefault = getEffectiveRegularMeetingsLayoutDefault(store)
+  const savedRegularItems = store.regularMeetingsPreset?.items
+  const initialRegularMeetings =
+    savedRegularItems && savedRegularItems.length > 0
+      ? normalizeRegularMeetings(savedRegularItems, base.page4.regularMeetings)
+      : base.page4.regularMeetings
 
   return {
     ...base,
@@ -607,6 +615,10 @@ export function createSamplePreset(
         store,
       ),
       nextWeekHymnsPsalmStyle: getEffectiveNextWeekHymnsPsalmDefault(store),
+      regularMeetings: initialRegularMeetings,
+      regularMeetingsColumns: regularLayoutDefault.columns,
+      regularMeetingsPosition: regularLayoutDefault.position,
+      regularMeetingsLabelStyle: regularLayoutDefault.labelStyle,
       regularMeetingsStyle: getEffectiveRegularMeetingsStyleDefault(store),
     },
   }

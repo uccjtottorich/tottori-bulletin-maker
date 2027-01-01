@@ -11,6 +11,7 @@ import type {
   PageKey,
   PageMeasurement,
   RegularMeeting,
+  RegularMeetingItemTuning,
   RegularMeetingsColumns,
   RegularMeetingsStyle,
 } from '../types/bulletin'
@@ -638,21 +639,56 @@ export function getRegularMeetingTimeInlineStyle(
   }
 }
 
-export function isRegularMeetingItemModified(rm: RegularMeeting): boolean {
+export const DEFAULT_REGULAR_MEETING_ITEM_TUNING: RegularMeetingItemTuning = {
+  nameLetterSpacing: 0,
+  nameScaleX: 100,
+  dayLetterSpacing: 0,
+  dayScaleX: 100,
+  dayOffsetX: 0,
+  timeLetterSpacing: 0,
+  timeScaleX: 100,
+}
+
+export function extractRegularMeetingItemTuning(
+  rm: Partial<RegularMeeting>,
+): RegularMeetingItemTuning {
+  return {
+    nameLetterSpacing: normalizeRegularMeetingNameLetterSpacing(
+      rm.nameLetterSpacing,
+    ),
+    nameScaleX: normalizeRegularMeetingNameScaleX(rm.nameScaleX),
+    dayLetterSpacing: normalizeRegularMeetingNameLetterSpacing(
+      rm.dayLetterSpacing,
+    ),
+    dayScaleX: normalizeRegularMeetingNameScaleX(rm.dayScaleX),
+    dayOffsetX: normalizeRegularMeetingDayOffsetX(rm.dayOffsetX),
+    timeLetterSpacing: normalizeRegularMeetingNameLetterSpacing(
+      rm.timeLetterSpacing,
+    ),
+    timeScaleX: normalizeRegularMeetingNameScaleX(rm.timeScaleX),
+  }
+}
+
+export function isRegularMeetingItemModifiedAgainstDefault(
+  rm: RegularMeeting,
+  baseline: RegularMeetingItemTuning = DEFAULT_REGULAR_MEETING_ITEM_TUNING,
+): boolean {
+  const cur = extractRegularMeetingItemTuning(rm)
   return (
-    Math.abs(normalizeRegularMeetingNameLetterSpacing(rm.nameLetterSpacing)) >
-      1e-6 ||
-    normalizeRegularMeetingNameScaleX(rm.nameScaleX) !==
-      DEFAULT_REGULAR_MEETING_NAME_SCALE_X ||
-    Math.abs(normalizeRegularMeetingNameLetterSpacing(rm.dayLetterSpacing)) >
-      1e-6 ||
-    normalizeRegularMeetingNameScaleX(rm.dayScaleX) !==
-      DEFAULT_REGULAR_MEETING_NAME_SCALE_X ||
-    Math.abs(normalizeRegularMeetingDayOffsetX(rm.dayOffsetX)) > 1e-6 ||
-    Math.abs(normalizeRegularMeetingNameLetterSpacing(rm.timeLetterSpacing)) >
-      1e-6 ||
-    normalizeRegularMeetingNameScaleX(rm.timeScaleX) !==
-      DEFAULT_REGULAR_MEETING_NAME_SCALE_X
+    Math.abs(cur.nameLetterSpacing - baseline.nameLetterSpacing) > 1e-6 ||
+    cur.nameScaleX !== baseline.nameScaleX ||
+    Math.abs(cur.dayLetterSpacing - baseline.dayLetterSpacing) > 1e-6 ||
+    cur.dayScaleX !== baseline.dayScaleX ||
+    Math.abs(cur.dayOffsetX - baseline.dayOffsetX) > 1e-6 ||
+    Math.abs(cur.timeLetterSpacing - baseline.timeLetterSpacing) > 1e-6 ||
+    cur.timeScaleX !== baseline.timeScaleX
+  )
+}
+
+export function isRegularMeetingItemModified(rm: RegularMeeting): boolean {
+  return isRegularMeetingItemModifiedAgainstDefault(
+    rm,
+    DEFAULT_REGULAR_MEETING_ITEM_TUNING,
   )
 }
 

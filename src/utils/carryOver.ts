@@ -11,6 +11,7 @@ import {
 } from '../types/bulletin'
 import {
   cloneBlockOverrides,
+  extractRegularMeetingItemTuning,
   normalizeBottomNoteOffsetY,
   normalizeNextWeekHymnsPsalmStyle,
   normalizeRegularMeetings,
@@ -20,13 +21,16 @@ import {
 } from './autoFit'
 import {
   buildBaselineDensityForPage,
+  findSavedRegularMeetingDefaultItem,
   getEffectiveLeaderLineDefault,
   getEffectiveNextWeekHymnsPsalmDefault,
   getEffectiveOfferingLongLabelDefault,
+  getEffectiveRegularMeetingsLayoutDefault,
   getEffectiveRegularMeetingsStyleDefault,
   getEffectiveServiceTitleDefault,
   hasCustomBlockDefault,
   hasCustomPageDefault,
+  hasCustomRegularMeetingsDefault,
   loadCustomDefaults,
 } from './customDefaults'
 import {
@@ -614,9 +618,23 @@ export function carryOverToNextWeek(
   const nextP4HymnsPsalmStyle = store.nextWeekHymnsPsalmStyle
     ? getEffectiveNextWeekHymnsPsalmDefault(store)
     : normalizeNextWeekHymnsPsalmStyle(doc.page4.nextWeekHymnsPsalmStyle)
-  const nextP4RegularMeetingsStyle = store.regularMeetingsStyle
+  const hasRegularPreset = Boolean(store.regularMeetingsPreset)
+  const regularLayoutDefault = getEffectiveRegularMeetingsLayoutDefault(store)
+  const nextP4RegularMeetingsStyle = hasCustomRegularMeetingsDefault(store)
     ? getEffectiveRegularMeetingsStyleDefault(store)
     : normalizeRegularMeetingsStyle(doc.page4.regularMeetingsStyle)
+  const nextP4RegularMeetings = normalizeRegularMeetings(
+    doc.page4.regularMeetings,
+    [],
+  ).map((rm) => {
+    if (!hasRegularPreset) return rm
+    const savedItem = findSavedRegularMeetingDefaultItem(rm, store)
+    if (!savedItem) return rm
+    return {
+      ...rm,
+      ...extractRegularMeetingItemTuning(savedItem),
+    }
+  })
 
   const nextPage1Base: Page1Data = {
     ...doc.page1,
@@ -773,16 +791,20 @@ export function carryOverToNextWeek(
       ...doc.page4,
       serviceTitleStyle: nextP4ServiceTitleStyle,
       nextWeekHymnsPsalmStyle: nextP4HymnsPsalmStyle,
-      regularMeetings: normalizeRegularMeetings(doc.page4.regularMeetings, []),
-      regularMeetingsPosition:
-        doc.page4.regularMeetingsPosition === 'top' ? 'top' : 'bottom',
-      regularMeetingsLabelStyle:
-        doc.page4.regularMeetingsLabelStyle === 'vertical'
+      regularMeetings: nextP4RegularMeetings,
+      regularMeetingsPosition: hasRegularPreset
+        ? regularLayoutDefault.position
+        : doc.page4.regularMeetingsPosition === 'top'
+          ? 'top'
+          : 'bottom',
+      regularMeetingsLabelStyle: hasRegularPreset
+        ? regularLayoutDefault.labelStyle
+        : doc.page4.regularMeetingsLabelStyle === 'vertical'
           ? 'vertical'
           : 'stacked',
-      regularMeetingsColumns: normalizeRegularMeetingsColumns(
-        doc.page4.regularMeetingsColumns,
-      ),
+      regularMeetingsColumns: hasRegularPreset
+        ? regularLayoutDefault.columns
+        : normalizeRegularMeetingsColumns(doc.page4.regularMeetingsColumns),
       regularMeetingsStyle: nextP4RegularMeetingsStyle,
       nextWeek: {
         dateLabel: formatMonthDay(followingDate),

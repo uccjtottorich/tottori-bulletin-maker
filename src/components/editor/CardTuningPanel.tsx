@@ -596,8 +596,11 @@ export function RegularMeetingsStyleEditor({
   columns,
   baseFontSizePt,
   baseLineHeight,
+  isModified,
   onChange,
+  onReset,
   onSaveDefault,
+  onSavePreset,
 }: {
   title: string
   style: RegularMeetingsStyle
@@ -606,11 +609,15 @@ export function RegularMeetingsStyleEditor({
   columns: RegularMeetingsColumns
   baseFontSizePt: number
   baseLineHeight: number
+  isModified?: boolean
   onChange: (next: RegularMeetingsStyle) => void
+  onReset?: () => void
   onSaveDefault?: (style: RegularMeetingsStyle) => void
+  onSavePreset?: () => void
 }) {
   const base = defaultStyle ?? DEFAULT_REGULAR_MEETINGS_STYLE
-  const modified = isRegularMeetingsStyleModifiedAgainstDefault(style, base)
+  const modified =
+    isModified ?? isRegularMeetingsStyleModifiedAgainstDefault(style, base)
   const deltaFont = roundTo(style.fontSizeOffsetPt - base.fontSizeOffsetPt, 1)
   const deltaLetter = roundTo(style.letterSpacingEm - base.letterSpacingEm, 2)
   const deltaLh = roundTo(style.lineHeightOffset - base.lineHeightOffset, 2)
@@ -647,13 +654,21 @@ export function RegularMeetingsStyleEditor({
           )}
         </div>
         <div className="flex items-center gap-1.5">
-          {onSaveDefault && (
-            <SaveDefaultButton onSave={() => onSaveDefault({ ...style })} />
+          {(onSavePreset || onSaveDefault) && (
+            <SaveDefaultButton
+              onSave={() => {
+                if (onSavePreset) onSavePreset()
+                else onSaveDefault?.({ ...style })
+              }}
+            />
           )}
           <button
             type="button"
             disabled={!modified}
-            onClick={() => onChange({ ...base })}
+            onClick={() => {
+              if (onReset) onReset()
+              else onChange({ ...base })
+            }}
             className="inline-flex cursor-pointer items-center gap-0.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100 disabled:cursor-default disabled:opacity-35"
           >
             <RotateCcw className="h-2.5 w-2.5" />
