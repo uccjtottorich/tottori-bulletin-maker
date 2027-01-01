@@ -509,12 +509,14 @@ export function App() {
       const pct = Math.round(result.measurement.occupancy * 100)
       if (result.status === 'overflow-at-min') {
         showToast(
-          `${pageNum}面: 最小値まで縮小しましたが収まりきりません（${pct}%）。お知らせの移動や文章短縮をご検討ください。`,
+          `${pageNum}面: 行間・間隔の最小値でも収まりきりませんでした（${pct}%）。文字サイズや文章量を調整してください。`,
         )
       } else if (result.status === 'already-optimal') {
-        showToast(`${pageNum}面: すでに最適なバランスです（占有率 ${pct}%）`)
+        showToast(
+          `${pageNum}面: 行間・間隔はすでに最適なバランスです（占有率 ${pct}%）`,
+        )
       } else {
-        showToast(`${pageNum}面を自動調整しました（占有率 ${pct}%）`)
+        showToast(`${pageNum}面の行間・間隔を自動調整しました（占有率 ${pct}%）`)
       }
     },
     [customDefaults, doc.density, handleDensityChange, showToast],

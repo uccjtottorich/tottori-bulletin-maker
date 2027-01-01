@@ -1353,9 +1353,10 @@ function areDensitiesEqual(
 }
 
 /**
- * Automatically adjusts page-level density parameters and block offsets
- * using each block's user-saved default (or factory default) as both the
- * baseline (±0) and maximum upper limit.
+ * Automatically adjusts ONLY vertical spacing parameters (section spacing,
+ * paragraph/item spacing, and line height). Font sizes (page-level and
+ * block-level), letter-spacing, horizontal scale (scaleX), and horizontal
+ * offsets are strictly preserved and never modified.
  */
 export function computeAutoFit(
   pageKey: PageKey,
@@ -1384,6 +1385,14 @@ export function computeAutoFit(
     return measurePageElements(contentBoxEl, contentFlowEl)
   }
 
+  // Strictly preserve current font sizes (page-level and per-block offsets)
+  const fixedPageFont = current.fontSizePt
+  const fixedBlockFontOffsets: Record<string, number> = {}
+  for (const spec of specs) {
+    fixedBlockFontOffsets[spec.key] =
+      current.blockOverrides?.[spec.key]?.fontSizeOffsetPt ?? 0
+  }
+
   const factoryPage = DEFAULT_DENSITY_BY_PAGE[pageKey]
   const savedPage = customDefaults?.pages?.[pageKey]
   const hasCustomPage = Boolean(savedPage)
@@ -1408,16 +1417,7 @@ export function computeAutoFit(
     secScale: number,
     pScale: number,
     lhScale: number,
-    fontScale: number,
   ): PageDensitySettings => {
-    const pageFont = roundTo(
-      clamp(
-        pageBase.fontSizePt * fontScale,
-        DENSITY_BOUNDS.fontSizePt.min,
-        pageBase.fontSizePt,
-      ),
-      1,
-    )
     const pageLh = roundTo(
       clamp(
         pageBase.lineHeight * lhScale,
@@ -1446,14 +1446,6 @@ export function computeAutoFit(
     const blockOverrides: Record<string, BlockLayoutOffsets> = {}
     for (const spec of specs) {
       const b = blockBases[spec.key]
-      const targetFont = roundTo(
-        clamp(
-          b.fontSizePt * fontScale,
-          EFFECTIVE_BLOCK_LIMITS.fontSizePt.min,
-          b.fontSizePt,
-        ),
-        1,
-      )
       const targetLh = roundTo(
         clamp(
           b.lineHeight * lhScale,
@@ -1479,7 +1471,7 @@ export function computeAutoFit(
         2,
       )
       blockOverrides[spec.key] = {
-        fontSizeOffsetPt: roundTo(targetFont - pageFont, 1),
+        fontSizeOffsetPt: fixedBlockFontOffsets[spec.key],
         lineHeightOffset: roundTo(targetLh - pageLh, 2),
         paragraphSpacingOffsetPt: roundTo(targetP - pageP, 2),
         sectionSpacingOffsetPt: roundTo(targetSec - pageSec, 2),
@@ -1487,7 +1479,7 @@ export function computeAutoFit(
     }
 
     return {
-      fontSizePt: pageFont,
+      fontSizePt: fixedPageFont,
       lineHeight: pageLh,
       paragraphSpacingPt: pageP,
       sectionSpacingPt: pageSec,
@@ -1495,7 +1487,7 @@ export function computeAutoFit(
     }
   }
 
-  const baseline = makeScaledCandidate(1, 1, 1, 1)
+  const baseline = makeScaledCandidate(1, 1, 1)
   const mBase = measureWith(baseline)
   const safetyBufferPx = 2
 
@@ -1503,49 +1495,54 @@ export function computeAutoFit(
     meas.usedHeight > meas.availableHeight - safetyBufferPx
 
   if (isTooTall(mBase)) {
+    const minSecScale = Math.min(
+      0.4,
+      DENSITY_BOUNDS.sectionSpacingPt.min / Math.max(0.01, pageBase.sectionSpacingPt),
+    )
+    const minPScale = Math.min(
+      0.25,
+      DENSITY_BOUNDS.paragraphSpacingPt.min / Math.max(0.01, pageBase.paragraphSpacingPt),
+    )
+    const minLhScale = Math.min(
+      0.84,
+      DENSITY_BOUNDS.lineHeight.min / Math.max(0.01, pageBase.lineHeight),
+    )
+
     let secScale = 1.0
     let pScale = 1.0
     let lhScale = 1.0
-    let fontScale = 1.0
     let candidate = baseline
     let m = mBase
 
-    // 1. Shrink sectionSpacing proportionally down to 0.40
-    while (isTooTall(m) && secScale > 0.4 + 1e-6) {
-      secScale = roundTo(Math.max(0.4, secScale - 0.05), 3)
-      candidate = makeScaledCandidate(secScale, pScale, lhScale, fontScale)
+    // 1. Shrink sectionSpacing proportionally down to allowed minimum
+    while (isTooTall(m) && secScale > minSecScale + 1e-6) {
+      secScale = roundTo(Math.max(minSecScale, secScale - 0.05), 3)
+      candidate = makeScaledCandidate(secScale, pScale, lhScale)
       m = measureWith(candidate)
     }
 
-    // 2. Shrink paragraphSpacing proportionally down to 0.25
-    while (isTooTall(m) && pScale > 0.25 + 1e-6) {
-      pScale = roundTo(Math.max(0.25, pScale - 0.05), 3)
-      candidate = makeScaledCandidate(secScale, pScale, lhScale, fontScale)
+    // 2. Shrink paragraphSpacing proportionally down to allowed minimum
+    while (isTooTall(m) && pScale > minPScale + 1e-6) {
+      pScale = roundTo(Math.max(minPScale, pScale - 0.05), 3)
+      candidate = makeScaledCandidate(secScale, pScale, lhScale)
       m = measureWith(candidate)
     }
 
     // 3. Shrink lineHeight proportionally down to 0.89
     while (isTooTall(m) && lhScale > 0.89 + 1e-6) {
       lhScale = roundTo(Math.max(0.89, lhScale - 0.015), 3)
-      candidate = makeScaledCandidate(secScale, pScale, lhScale, fontScale)
+      candidate = makeScaledCandidate(secScale, pScale, lhScale)
       m = measureWith(candidate)
     }
 
-    // 4. Shrink lineHeight further down to 0.84
-    while (isTooTall(m) && lhScale > 0.84 + 1e-6) {
-      lhScale = roundTo(Math.max(0.84, lhScale - 0.015), 3)
-      candidate = makeScaledCandidate(secScale, pScale, lhScale, fontScale)
+    // 4. Shrink lineHeight further down to allowed minimum (no font-size fallback!)
+    while (isTooTall(m) && lhScale > minLhScale + 1e-6) {
+      lhScale = roundTo(Math.max(minLhScale, lhScale - 0.015), 3)
+      candidate = makeScaledCandidate(secScale, pScale, lhScale)
       m = measureWith(candidate)
     }
 
-    // 5. Shrink fontSize proportionally down to 0.65
-    while (isTooTall(m) && fontScale > 0.65 + 1e-6) {
-      fontScale = roundTo(Math.max(0.65, fontScale - 0.01), 3)
-      candidate = makeScaledCandidate(secScale, pScale, lhScale, fontScale)
-      m = measureWith(candidate)
-    }
-
-    // 6. Gentle relaxation (up to 1.0 ceiling) if shrinkage left excess slack
+    // 5. Gentle relaxation (up to 1.0 ceiling) if shrinkage left excess slack
     if (!isTooTall(m) && m.occupancy < 0.91) {
       let relaxed = true
       let rounds = 0
@@ -1554,7 +1551,7 @@ export function computeAutoFit(
         rounds += 1
         const steps: Array<{
           canGrow: () => boolean
-          trialScales: () => [number, number, number, number]
+          trialScales: () => [number, number, number]
           apply: () => void
         }> = [
           {
@@ -1563,7 +1560,6 @@ export function computeAutoFit(
               roundTo(Math.min(1.0, secScale + 0.05), 3),
               pScale,
               lhScale,
-              fontScale,
             ],
             apply: () => {
               secScale = roundTo(Math.min(1.0, secScale + 0.05), 3)
@@ -1575,7 +1571,6 @@ export function computeAutoFit(
               secScale,
               roundTo(Math.min(1.0, pScale + 0.05), 3),
               lhScale,
-              fontScale,
             ],
             apply: () => {
               pScale = roundTo(Math.min(1.0, pScale + 0.05), 3)
@@ -1587,7 +1582,6 @@ export function computeAutoFit(
               secScale,
               pScale,
               roundTo(Math.min(1.0, lhScale + 0.015), 3),
-              fontScale,
             ],
             apply: () => {
               lhScale = roundTo(Math.min(1.0, lhScale + 0.015), 3)
@@ -1598,8 +1592,8 @@ export function computeAutoFit(
         for (const s of steps) {
           if (m.occupancy >= 0.91) break
           if (!s.canGrow()) continue
-          const [ts, tp, tl, tf] = s.trialScales()
-          const trial = makeScaledCandidate(ts, tp, tl, tf)
+          const [ts, tp, tl] = s.trialScales()
+          const trial = makeScaledCandidate(ts, tp, tl)
           const trialMeas = measureWith(trial)
           if (!isTooTall(trialMeas) && trialMeas.occupancy <= 0.95) {
             s.apply()
@@ -1655,12 +1649,13 @@ export function computeAutoFit(
           [key]: nextPageVal,
           blockOverrides: nextOverrides,
         }
-        // Keep customized blocks strictly pinned at their saved defaults
+        // Keep customized blocks' vertical spacing pinned at their saved defaults
+        // and strictly preserve fontSizeOffsetPt for all blocks
         for (const spec of specs) {
           if (!hasCustomBlock[spec.key]) continue
           const b = blockBases[spec.key]
           nextOverrides[spec.key] = {
-            fontSizeOffsetPt: roundTo(b.fontSizePt - trialBase.fontSizePt, 1),
+            fontSizeOffsetPt: fixedBlockFontOffsets[spec.key],
             lineHeightOffset: roundTo(b.lineHeight - trialBase.lineHeight, 2),
             paragraphSpacingOffsetPt: roundTo(
               b.paragraphSpacingPt - trialBase.paragraphSpacingPt,

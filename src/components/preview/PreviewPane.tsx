@@ -247,7 +247,7 @@ export function PreviewPane({
               onAutoFit(pageKey)
             }}
             className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--md-sys-shape-corner-full)] border border-transparent bg-[var(--md-sys-color-primary-container)] px-2.5 py-1 text-[11px] font-semibold text-[var(--md-sys-color-on-primary-container)] transition hover:brightness-95"
-            title={`${PAGE_LABELS[pageKey]}の行間・文字サイズを自動調整`}
+            title="文字サイズ・字間・横幅はそのままに、行間と間隔のみを自動調整します"
           >
             <Sparkles className="h-3 w-3" />
             自動調整
@@ -301,7 +301,7 @@ export function PreviewPane({
                         ? 'bg-[var(--theme-danger)] text-white hover:bg-red-700'
                         : 'bg-[var(--theme-primary-soft)] text-[var(--theme-primary)] ring-1 ring-[var(--theme-border)] hover:border-[var(--theme-accent)]'
                     }`}
-                    title={`${pk.replace('page', '')}面を自動調整`}
+                    title={`${pk.replace('page', '')}面: 文字サイズ・字間・横幅はそのままに、行間と間隔のみを自動調整します`}
                   >
                     自動
                   </button>

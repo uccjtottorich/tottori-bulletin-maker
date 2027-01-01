@@ -52,28 +52,30 @@ interface PageDensityControlProps {
 const PX_PER_MM = 96 / 25.4
 
 function getOverflowGuidance(pageKey: PageKey): string[] {
+  const autoFitLine =
+    '自動調整で行間・間隔を詰めてください（文字サイズ・字間・横幅は変わりません）。'
   switch (pageKey) {
     case 'page1':
       return [
-        '自動調整を実行してください。',
+        autoFitLine,
         '式順の項目や下部注記の文章を短くしてください。',
         '「ページ調整」または各項目の「微調整」で間隔を整えてください。',
       ]
     case 'page2':
       return [
-        '自動調整を実行してください。',
+        autoFitLine,
         'お知らせの掲載面を変更してください（2面⇔3面）。',
         '文章を短くしてください。',
       ]
     case 'page3':
       return [
-        '自動調整を実行してください。',
+        autoFitLine,
         'お知らせ・記念日・献金報告の掲載面を2面へ、または集会報告を4面へ変更してください。',
         '文章を短くしてください。',
       ]
     case 'page4':
       return [
-        '自動調整を実行してください。',
+        autoFitLine,
         '集会報告を3面へ戻すか、説教メモの表示設定を見直してください。',
         '説教メモや案内の文章を短くしてください。',
       ]
@@ -231,7 +233,7 @@ export function PageDensityControl({
           <button
             type="button"
             onClick={onAutoFit}
-            title={`${pageLabel}を自動調整`}
+            title="文字サイズ・字間・横幅はそのままに、行間と間隔のみを自動調整します"
             className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-[var(--md-sys-shape-corner-full)] px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
               isOverflow
                 ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-[var(--md-sys-elevation-level1)] hover:brightness-95'
@@ -345,10 +347,10 @@ export function PageDensityControl({
                       {marginMm}mm）。
                     </p>
                     <p>
-                      ・文字や余白を整えるには「自動調整」または「ページ調整」をご利用ください。
+                      ・「自動調整」は文字サイズ・字間・横幅をそのままに、行間と間隔のみを整えます。
                     </p>
                     <p>
-                      ・個別の項目だけを調整する場合は、各項目カードの「微調整」をご利用ください。
+                      ・文字サイズや個別項目の調整は「ページ調整」や各項目カードの「微調整」をご利用ください。
                     </p>
                   </div>
                 )}
