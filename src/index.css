@@ -103,13 +103,14 @@
 
 .regular-meetings-item {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto 3.15em;
   align-items: baseline;
-  column-gap: 0.35em;
+  column-gap: 0;
   min-width: 0;
 }
 
 .regular-meetings-bullet {
+  width: 1em;
   white-space: nowrap;
 }
 
@@ -123,23 +124,19 @@
 .regular-meetings-day {
   text-align: right;
   white-space: nowrap;
-  padding-left: 0.25em;
+  padding-left: 0.45em;
+  padding-right: 0.55em;
 }
 
 .regular-meetings-time {
   text-align: right;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.regular-meetings-list--2col .regular-meetings-day {
   padding-left: 0.25em;
-}
-
-.regular-meetings-list--2col .regular-meetings-item {
-  column-gap: 0.25em;
-}
-
-.regular-meetings-list--2col .regular-meetings-day,
-.regular-meetings-list--2col .regular-meetings-time {
-  padding-left: 0.15em;
+  padding-right: 0.35em;
 }
 
 .bulletin-section-badge {
@@ -308,32 +305,33 @@
 
   .print-only .a5-page .regular-meetings-item {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-columns: auto minmax(0, 1fr) auto 3.15em;
     align-items: baseline;
-    column-gap: 0.35em;
+    column-gap: 0;
     min-width: 0;
+  }
+
+  .print-only .a5-page .regular-meetings-bullet {
+    width: 1em;
+    white-space: nowrap;
   }
 
   .print-only .a5-page .regular-meetings-day {
     text-align: right;
     white-space: nowrap;
-    padding-left: 0.25em;
+    padding-left: 0.45em;
+    padding-right: 0.55em;
   }
 
   .print-only .a5-page .regular-meetings-time {
     text-align: right;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+  }
+
+  .print-only .a5-page .regular-meetings-list--2col .regular-meetings-day {
     padding-left: 0.25em;
-  }
-
-  .print-only .a5-page .regular-meetings-list--2col .regular-meetings-item {
-    column-gap: 0.25em;
-  }
-
-  .print-only .a5-page .regular-meetings-list--2col .regular-meetings-day,
-  .print-only .a5-page .regular-meetings-list--2col .regular-meetings-time {
-    padding-left: 0.15em;
+    padding-right: 0.35em;
   }
 
   .preview-interactive-block {

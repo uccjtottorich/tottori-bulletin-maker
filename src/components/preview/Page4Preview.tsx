@@ -4,15 +4,18 @@ import type {
   PageKey,
 } from '../../types/bulletin'
 import {
-  computeRegularMeetingsColumnTrackWidths,
   DEFAULT_NEXT_WEEK_HYMNS_PSALM_STYLE,
   DEFAULT_SERVICE_TITLE_STYLE,
   getBlockContainerStyle,
   getNextWeekHymnsPsalmInlineStyle,
   getRegularMeetingsListInlineStyle,
   getServiceTitleInlineStyle,
+  isNonNumericRegularMeetingTime,
+  normalizeRegularMeetingNameLetterSpacing,
   normalizeRegularMeetingsColumns,
   normalizeRegularMeetingsStyle,
+  REGULAR_MEETING_NON_NUMERIC_TIME_LETTER_SPACING_EM,
+  REGULAR_MEETINGS_ITEM_GRID_TEMPLATE,
 } from '../../utils/autoFit'
 import {
   appendPageLabel,
@@ -61,12 +64,6 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
   const regularListStyle = getRegularMeetingsListInlineStyle(
     regularMeetingsStyle,
     regularMeetingsColumns,
-  )
-  const columnTrackWidths = computeRegularMeetingsColumnTrackWidths(
-    regularMeetings,
-    regularMeetingsColumns,
-    regularMeetingsStyle.letterSpacingEm,
-    formatHalfwidthTime,
   )
   const showMovedMeetingReports =
     doc.page3.meetingReportsPage === 4 && hasMeetingReportsContent(doc.page3)
@@ -120,46 +117,49 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
           }`}
           style={regularListStyle}
         >
-          {regularMeetings.map((rm, idx) => {
-            const track = columnTrackWidths[
-              regularMeetingsColumns === 2 ? idx % 2 : 0
-            ] ?? {
-              dayMinWidthEm: 0,
-              timeMinWidthEm: 0,
-            }
+          {regularMeetings.map((rm) => {
+            const itemNameLs = normalizeRegularMeetingNameLetterSpacing(
+              rm.nameLetterSpacing,
+            )
+            const displayTime = formatHalfwidthTime(rm.time)
+            const isNonNumericTime = isNonNumericRegularMeetingTime(displayTime)
             return (
               <div
                 key={rm.id}
                 data-testid="regular-meetings-item"
                 className="regular-meetings-item"
-                style={{ gridTemplateColumns: 'auto minmax(0, 1fr) auto auto' }}
+                style={{ gridTemplateColumns: REGULAR_MEETINGS_ITEM_GRID_TEMPLATE }}
               >
                 <span
                   className="regular-meetings-bullet select-none"
                   aria-hidden="true"
                 >
-                  ●
+                  ・
                 </span>
-                <span className="regular-meetings-name">{rm.name}</span>
                 <span
-                  className="regular-meetings-day"
+                  className="regular-meetings-name"
                   style={
-                    track.dayMinWidthEm > 0
-                      ? { minWidth: `${track.dayMinWidthEm.toFixed(2)}em` }
-                      : { paddingLeft: 0 }
+                    Math.abs(itemNameLs) > 1e-6
+                      ? {
+                          letterSpacing: `${(regularMeetingsStyle.letterSpacingEm + itemNameLs).toFixed(3)}em`,
+                        }
+                      : undefined
                   }
                 >
-                  {rm.day}
+                  {rm.name}
                 </span>
+                <span className="regular-meetings-day">{rm.day}</span>
                 <span
                   className="regular-meetings-time"
                   style={
-                    track.timeMinWidthEm > 0
-                      ? { minWidth: `${track.timeMinWidthEm.toFixed(2)}em` }
-                      : { paddingLeft: 0 }
+                    isNonNumericTime
+                      ? {
+                          letterSpacing: `${(regularMeetingsStyle.letterSpacingEm + REGULAR_MEETING_NON_NUMERIC_TIME_LETTER_SPACING_EM).toFixed(3)}em`,
+                        }
+                      : undefined
                   }
                 >
-                  {formatHalfwidthTime(rm.time)}
+                  {displayTime}
                 </span>
               </div>
             )

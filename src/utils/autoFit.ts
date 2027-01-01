@@ -458,12 +458,50 @@ export function normalizeRegularMeetingsStyle(
   }
 }
 
+export const REGULAR_MEETINGS_ITEM_GRID_TEMPLATE =
+  'auto minmax(0, 1fr) auto 3.15em'
+
+export const DEFAULT_REGULAR_MEETING_NAME_LETTER_SPACING_EM = 0
+
+export const REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS = {
+  min: -0.15,
+  max: 0.3,
+  step: 0.01,
+} as const
+
+export const REGULAR_MEETING_NON_NUMERIC_TIME_LETTER_SPACING_EM = -0.04
+
+export function normalizeRegularMeetingNameLetterSpacing(raw: unknown): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+    return DEFAULT_REGULAR_MEETING_NAME_LETTER_SPACING_EM
+  }
+  const clamped = roundTo(
+    clamp(
+      raw,
+      REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.min,
+      REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.max,
+    ),
+    2,
+  )
+  return Math.abs(clamped) < 1e-6 ? 0 : clamped
+}
+
+export function isNonNumericRegularMeetingTime(formattedTime: string): boolean {
+  const trimmed = formattedTime.trim()
+  return trimmed.length > 0 && !/[0-9]/.test(trimmed)
+}
+
 export function normalizeRegularMeetings(
   raw: unknown,
   fallback: RegularMeeting[],
 ): RegularMeeting[] {
   if (!Array.isArray(raw)) {
-    return fallback.map((rm) => ({ ...rm }))
+    return fallback.map((rm) => ({
+      ...rm,
+      nameLetterSpacing: normalizeRegularMeetingNameLetterSpacing(
+        rm.nameLetterSpacing,
+      ),
+    }))
   }
   return raw.map((item, idx) => {
     const rec =
@@ -475,6 +513,9 @@ export function normalizeRegularMeetings(
       name: typeof rec.name === 'string' ? rec.name : '',
       day: typeof rec.day === 'string' ? rec.day : '',
       time: typeof rec.time === 'string' ? rec.time : '',
+      nameLetterSpacing: normalizeRegularMeetingNameLetterSpacing(
+        rec.nameLetterSpacing,
+      ),
     }
   })
 }

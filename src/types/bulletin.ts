@@ -390,6 +390,8 @@ export interface RegularMeeting {
   name: string
   day: string
   time: string
+  /** 集会名の個別字間補正（単位: em、既定値 0 / 範囲 -0.15〜+0.30） */
+  nameLetterSpacing?: number
 }
 
 export type RegularMeetingsColumns = 1 | 2

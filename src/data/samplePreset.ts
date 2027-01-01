@@ -506,9 +506,27 @@ export function createFactorySamplePreset(): BulletinDocument {
       forFaithLife:
         '神さまとの交わり、共同体の交わりのうちに信仰が育てられます。礼拝はその中心です。礼拝から始まって、礼拝に戻る一週間のリズムを心と体に刻みましょう。',
       regularMeetings: [
-        { id: 'rm-1', name: '聖日礼拝', day: '毎日曜日', time: '10:30' },
-        { id: 'rm-2', name: '聖書研究・祈祷会', day: '毎木曜日', time: '13:30' },
-        { id: 'rm-3', name: '教会学校', day: '毎日曜日', time: '9:00' },
+        {
+          id: 'rm-1',
+          name: '聖日礼拝',
+          day: '毎日曜日',
+          time: '10:30',
+          nameLetterSpacing: 0,
+        },
+        {
+          id: 'rm-2',
+          name: '聖書研究・祈祷会',
+          day: '毎木曜日',
+          time: '13:30',
+          nameLetterSpacing: 0,
+        },
+        {
+          id: 'rm-3',
+          name: '教会学校',
+          day: '毎日曜日',
+          time: '9:00',
+          nameLetterSpacing: 0,
+        },
       ],
       regularMeetingsPosition: 'bottom',
       regularMeetingsLabelStyle: 'stacked',

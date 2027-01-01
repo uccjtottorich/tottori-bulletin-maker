@@ -19,8 +19,10 @@ import {
   DEFAULT_SERVICE_TITLE_STYLE,
   getEffectiveBlockLayout,
   moveRegularMeetingItem,
+  normalizeRegularMeetingNameLetterSpacing,
   normalizeRegularMeetingsColumns,
   normalizeRegularMeetingsStyle,
+  REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS,
 } from '../../utils/autoFit'
 import {
   getEffectiveNextWeekHymnsPsalmDefault,
@@ -126,7 +128,7 @@ export function Page4Editor({
         ...prev.page4,
         regularMeetings: [
           ...prev.page4.regularMeetings,
-          { id: newId, name: '', day: '', time: '' },
+          { id: newId, name: '', day: '', time: '', nameLetterSpacing: 0 },
         ],
       },
     }))
@@ -944,59 +946,130 @@ export function Page4Editor({
                 <span className="w-[76px]" aria-hidden="true" />
               </div>
             )}
-            {page4.regularMeetings.map((rm, idx) => (
-              <div
-                key={rm.id}
-                className="grid grid-cols-[minmax(0,1fr)_5rem_4.25rem_auto] items-center gap-1.5"
-              >
-                <PlainInput
-                  value={rm.name}
-                  placeholder="集会名"
-                  onChange={(v) => updateRegularMeeting(rm.id, { name: v })}
-                />
-                <PlainInput
-                  value={rm.day}
-                  placeholder="曜日・頻度"
-                  onChange={(v) => updateRegularMeeting(rm.id, { day: v })}
-                />
-                <PlainInput
-                  value={rm.time}
-                  placeholder="時刻"
-                  onChange={(v) => updateRegularMeeting(rm.id, { time: v })}
-                />
-                <div className="flex shrink-0 items-center gap-0.5">
-                  <button
-                    type="button"
-                    disabled={idx === 0}
-                    onClick={() => moveRegularMeeting(idx, -1)}
-                    aria-label={`${rm.name || '定例集会'}を上に移動`}
-                    title="上へ移動"
-                    className="inline-flex h-7 w-6 shrink-0 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
-                  >
-                    <ArrowUp className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={idx === page4.regularMeetings.length - 1}
-                    onClick={() => moveRegularMeeting(idx, 1)}
-                    aria-label={`${rm.name || '定例集会'}を下に移動`}
-                    title="下へ移動"
-                    className="inline-flex h-7 w-6 shrink-0 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
-                  >
-                    <ArrowDown className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => removeRegularMeeting(rm.id)}
-                    aria-label={`${rm.name || '定例集会'}を削除`}
-                    title="削除"
-                    className="inline-flex h-7 w-6 shrink-0 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-400 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+            {page4.regularMeetings.map((rm, idx) => {
+              const nameLs = normalizeRegularMeetingNameLetterSpacing(
+                rm.nameLetterSpacing,
+              )
+              const lsDisplay = `${nameLs > 0 ? '+' : ''}${nameLs.toFixed(2)}em`
+              const isLsModified = Math.abs(nameLs) > 1e-6
+              const stepNameLs = (delta: number) => {
+                const next = normalizeRegularMeetingNameLetterSpacing(
+                  nameLs + delta,
+                )
+                updateRegularMeeting(rm.id, { nameLetterSpacing: next })
+              }
+              return (
+                <div key={rm.id} className="space-y-1">
+                  <div className="grid grid-cols-[minmax(0,1fr)_5rem_4.25rem_auto] items-center gap-1.5">
+                    <PlainInput
+                      value={rm.name}
+                      placeholder="集会名"
+                      onChange={(v) => updateRegularMeeting(rm.id, { name: v })}
+                    />
+                    <PlainInput
+                      value={rm.day}
+                      placeholder="曜日・頻度"
+                      onChange={(v) => updateRegularMeeting(rm.id, { day: v })}
+                    />
+                    <PlainInput
+                      value={rm.time}
+                      placeholder="時刻"
+                      onChange={(v) => updateRegularMeeting(rm.id, { time: v })}
+                    />
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => moveRegularMeeting(idx, -1)}
+                        aria-label={`${rm.name || '定例集会'}を上に移動`}
+                        title="上へ移動"
+                        className="inline-flex h-7 w-6 shrink-0 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === page4.regularMeetings.length - 1}
+                        onClick={() => moveRegularMeeting(idx, 1)}
+                        aria-label={`${rm.name || '定例集会'}を下に移動`}
+                        title="下へ移動"
+                        className="inline-flex h-7 w-6 shrink-0 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeRegularMeeting(rm.id)}
+                        aria-label={`${rm.name || '定例集会'}を削除`}
+                        title="削除"
+                        className="inline-flex h-7 w-6 shrink-0 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-400 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 pl-0.5 text-[10px] text-slate-500">
+                    <span>集会名字間</span>
+                    <div className="inline-flex items-center rounded border border-slate-200 bg-slate-50">
+                      <button
+                        type="button"
+                        disabled={
+                          nameLs <=
+                          REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.min + 1e-6
+                        }
+                        onClick={() =>
+                          stepNameLs(
+                            -REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.step,
+                          )
+                        }
+                        aria-label={`${rm.name || '定例集会'}の字間を狭める`}
+                        title="0.01em狭める"
+                        className="inline-flex h-5 w-5 cursor-pointer items-center justify-center text-slate-600 hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-35"
+                      >
+                        −
+                      </button>
+                      <span
+                        data-testid={`regular-meeting-ls-${rm.id}`}
+                        className={`min-w-[3.8em] px-1 text-center font-mono font-semibold tabular-nums ${
+                          isLsModified ? 'text-indigo-700' : 'text-slate-700'
+                        }`}
+                      >
+                        {lsDisplay}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={
+                          nameLs >=
+                          REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.max - 1e-6
+                        }
+                        onClick={() =>
+                          stepNameLs(
+                            REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.step,
+                          )
+                        }
+                        aria-label={`${rm.name || '定例集会'}の字間を広げる`}
+                        title="0.01em広げる"
+                        className="inline-flex h-5 w-5 cursor-pointer items-center justify-center text-slate-600 hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-35"
+                      >
+                        ＋
+                      </button>
+                    </div>
+                    {isLsModified && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateRegularMeeting(rm.id, { nameLetterSpacing: 0 })
+                        }
+                        aria-label={`${rm.name || '定例集会'}の字間をリセット`}
+                        className="cursor-pointer rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100"
+                      >
+                        戻す
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
             {page4.regularMeetings.length === 0 && (
               <p className="rounded-md border border-dashed border-slate-200 bg-slate-50 px-3 py-2 text-center text-[11px] text-slate-500">
                 定例集会がありません。「＋ 集会を追加」から追加できます。
