@@ -1344,10 +1344,10 @@ export const AUTO_FIT_TARGETS: Record<PageKey, AutoFitTargetRange> = {
     maxTargetOccupancy: 0.95,
   },
   page4: {
-    minOptimalOccupancy: 0.9,
-    expandTriggerOccupancy: 0.92,
-    expandTargetOccupancy: 0.94,
-    maxTargetOccupancy: 0.95,
+    minOptimalOccupancy: 0.98,
+    expandTriggerOccupancy: 0.99,
+    expandTargetOccupancy: 1.0,
+    maxTargetOccupancy: 1.0,
   },
 }
 

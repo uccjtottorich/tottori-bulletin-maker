@@ -362,7 +362,7 @@ describe('全ページ(1〜4P)「自動調整」縦方向間隔専用化・文�
     ).toBe(expectedTip)
   })
 
-  it('4Pの78%状態から保存済みカスタム基準値があっても90〜95%へ拡張し、定例集会ボックス内部の行間・段落間隔は固定し外側間隔のみ広げる', () => {
+  it('4Pの78%状態から保存済みカスタム基準値があっても98〜100%へ拡張し、定例集会ボックス内部の行間・段落間隔は固定し外側間隔のみ広げる', () => {
     const customDefaults: CustomDefaultsStore = {
       version: 1,
       pages: {
@@ -400,7 +400,7 @@ describe('全ページ(1〜4P)「自動調整」縦方向間隔専用化・文�
       },
     }
 
-    // 初期状態 718px 中 560px (78%)、行間・間隔を広げると 90〜95% に到達する
+    // 初期状態 718px 中 560px (78%)、行間・間隔を広げると 98〜100% に到達する
     const env = createMockMeasureEnv(718, (el) => {
       const lh = parseFloat(
         el.style.getPropertyValue('--page-line-height') || '1.32',
@@ -429,6 +429,8 @@ describe('全ページ(1〜4P)「自動調整」縦方向間隔専用化・文�
     expect(first.measurement.occupancy).toBeLessThanOrEqual(
       AUTO_FIT_TARGETS.page4.maxTargetOccupancy,
     )
+    expect(first.measurement.isOverflowing).toBe(false)
+    expect(first.measurement.overflowPx).toBe(0)
     // 文字サイズは不変
     expect(first.next.fontSizePt).toBe(10.6)
     expect(first.next.blockOverrides.regularMeetings.fontSizeOffsetPt).toBe(-2.0)
@@ -450,7 +452,7 @@ describe('全ページ(1〜4P)「自動調整」縦方向間隔専用化・文�
     expect(second.status).toBe('already-optimal')
   })
 
-  it('4Pで上限値まで広げても90%に届かない場合は already-optimal にせず at-max を返す', () => {
+  it('4Pで上限値まで広げても98%に届かない場合は already-optimal にせず at-max を返す', () => {
     const current = {
       ...DEFAULT_DENSITY_BY_PAGE.page4,
       fontSizePt: 10.6,
@@ -596,7 +598,7 @@ describe('全ページ(1〜4P)「自動調整」縦方向間隔専用化・文�
     ).toBe('scaleX(0.8500)')
   })
 
-  it('App統合: 4Pが78%から90〜95%へ拡張したとき、1回目は調整完了・2回目は最適なバランスのトーストを表示し定例集会の内部書式を保護する', () => {
+  it('App統合: 4Pが78%から98〜100%へ拡張したとき、1回目は調整完了・2回目は最適なバランスのトーストを表示し定例集会の内部書式を保護する', () => {
     const doc = createFactorySamplePreset()
     doc.density.page4.fontSizePt = 10.6
     doc.page4.regularMeetingsColumns = 2
@@ -679,10 +681,10 @@ describe('全ページ(1〜4P)「自動調整」縦方向間隔専用化・文�
     const autoFitBtns = view.getAllByRole('button', { name: '自動調整' })
     const page4AutoFitBtn = autoFitBtns[autoFitBtns.length - 1]
 
-    // 1回目: 78% → 90〜95% へ自動調整
+    // 1回目: 78% → 98〜100% へ自動調整
     fireEvent.click(page4AutoFitBtn)
     expect(
-      view.getByText(/4面の行間・間隔を自動調整しました（占有率 9[0-5]%）/),
+      view.getByText(/4面の行間・間隔を自動調整しました（占有率 (9[89]|100)%）/),
     ).toBeTruthy()
 
     const p4Preview = view.container.querySelector(
@@ -719,7 +721,7 @@ describe('全ページ(1〜4P)「自動調整」縦方向間隔専用化・文�
     fireEvent.click(page4AutoFitBtn)
     expect(
       view.getByText(
-        /4面: 行間・間隔はすでに最適なバランスです（占有率 9[0-5]%）/,
+        /4面: 行間・間隔はすでに最適なバランスです（占有率 (9[89]|100)%）/,
       ),
     ).toBeTruthy()
   })
@@ -955,5 +957,215 @@ describe('全ページ(1〜4P)「自動調整」縦方向間隔専用化・文�
         /4面: 行間・間隔の最小値でも収まりきりませんでした（103%）。文字サイズや文章量を調整してください。/,
       ),
     ).toBeTruthy()
+  })
+
+  it('4Pが94%状態（675px/718px）のとき already-optimal にせず98〜100%へ拡張し、定例集会内部書式と文字サイズを保護する', () => {
+    const customDefaults: CustomDefaultsStore = {
+      version: 1,
+      pages: {
+        page4: {
+          fontSizePt: 10.6,
+          lineHeight: 1.32,
+          paragraphSpacingPt: 2.0,
+          sectionSpacingPt: 5.0,
+        },
+      },
+      blocks: {
+        'page4.regularMeetings': {
+          fontSizePt: 8.6,
+          lineHeight: 1.28,
+          paragraphSpacingPt: 1.5,
+          sectionSpacingPt: 5.0,
+        },
+      },
+    }
+
+    const current = {
+      ...DEFAULT_DENSITY_BY_PAGE.page4,
+      fontSizePt: 10.6,
+      lineHeight: 1.32,
+      paragraphSpacingPt: 2.0,
+      sectionSpacingPt: 5.0,
+      blockOverrides: {
+        ...DEFAULT_DENSITY_BY_PAGE.page4.blockOverrides,
+        regularMeetings: {
+          fontSizeOffsetPt: -2.0,
+          lineHeightOffset: -0.04,
+          paragraphSpacingOffsetPt: -0.5,
+          sectionSpacingOffsetPt: 0,
+        },
+      },
+    }
+
+    const env = createMockMeasureEnv(718, (el) => {
+      const lh = parseFloat(
+        el.style.getPropertyValue('--page-line-height') || '1.32',
+      )
+      const pGap = parseFloat(
+        el.style.getPropertyValue('--page-p-gap') || '2.0',
+      )
+      const sec = parseFloat(
+        el.style.getPropertyValue('--page-sec-gap') || '5.0',
+      )
+      return Math.round(
+        675 + (lh - 1.32) * 180 + (pGap - 2.0) * 10 + (sec - 5.0) * 5,
+      )
+    })
+
+    const first = computeAutoFit(
+      'page4',
+      env.pageEl,
+      env.boxEl,
+      env.flowEl,
+      current,
+      customDefaults,
+    )
+    expect(first.status).toBe('fitted')
+    expect(first.measurement.occupancy).toBeGreaterThanOrEqual(0.98)
+    expect(first.measurement.occupancy).toBeLessThanOrEqual(1.0)
+    expect(first.measurement.usedHeight).toBeLessThanOrEqual(716)
+    expect(first.measurement.isOverflowing).toBe(false)
+    expect(first.measurement.overflowPx).toBe(0)
+    expect(first.next.fontSizePt).toBe(10.6)
+
+    const rmEff = getEffectiveBlockLayout(first.next, 'regularMeetings')
+    expect(rmEff.lineHeight).toBe(1.28)
+    expect(rmEff.paragraphSpacingPt).toBe(1.5)
+
+    const second = computeAutoFit(
+      'page4',
+      env.pageEl,
+      env.boxEl,
+      env.flowEl,
+      first.next,
+      customDefaults,
+    )
+    expect(second.status).toBe('already-optimal')
+  })
+
+  it('4Pで次の拡張ステップが100%を超過する場合、溢れる直前のステップで停止しオーバーフローさせない', () => {
+    const current = {
+      ...DEFAULT_DENSITY_BY_PAGE.page4,
+      fontSizePt: 10.6,
+      lineHeight: 1.32,
+      paragraphSpacingPt: 2.0,
+      sectionSpacingPt: 5.0,
+    }
+
+    // 1ステップごとに大きく伸びるモデル（次の1ステップで718pxを超える）
+    const env = createMockMeasureEnv(718, (el) => {
+      const lh = parseFloat(
+        el.style.getPropertyValue('--page-line-height') || '1.32',
+      )
+      const pGap = parseFloat(
+        el.style.getPropertyValue('--page-p-gap') || '2.0',
+      )
+      const sec = parseFloat(
+        el.style.getPropertyValue('--page-sec-gap') || '5.0',
+      )
+      const delta = (sec - 5.0) * 18 + (pGap - 2.0) * 28 + (lh - 1.32) * 350
+      return Math.round(698 + delta)
+    })
+
+    const res = computeAutoFit(
+      'page4',
+      env.pageEl,
+      env.boxEl,
+      env.flowEl,
+      current,
+    )
+    expect(res.measurement.isOverflowing).toBe(false)
+    expect(res.measurement.overflowPx).toBe(0)
+    expect(res.measurement.occupancy).toBeLessThanOrEqual(1.0)
+    expect(res.measurement.usedHeight).toBeLessThanOrEqual(716)
+    expect(res.measurement.occupancy).toBeGreaterThanOrEqual(0.98)
+  })
+
+  it('4Pが94〜96%から98%へ到達できない場合（上限到達／次ステップ溢れ）は already-optimal にせず at-max を返す', () => {
+    const current = {
+      ...DEFAULT_DENSITY_BY_PAGE.page4,
+      fontSizePt: 10.6,
+      lineHeight: 1.32,
+      paragraphSpacingPt: 2.0,
+      sectionSpacingPt: 5.0,
+    }
+
+    // A) 上限値まで広げても 95% (682px/718px) 止まり
+    const maxBoundEnv = createMockMeasureEnv(718, (el) => {
+      const lh = parseFloat(
+        el.style.getPropertyValue('--page-line-height') || '1.32',
+      )
+      const pGap = parseFloat(
+        el.style.getPropertyValue('--page-p-gap') || '2.0',
+      )
+      const sec = parseFloat(
+        el.style.getPropertyValue('--page-sec-gap') || '5.0',
+      )
+      return Math.round(
+        675 + (lh - 1.32) * 3 + (pGap - 2.0) * 0.25 + (sec - 5.0) * 0.1,
+      )
+    })
+    const maxFirst = computeAutoFit(
+      'page4',
+      maxBoundEnv.pageEl,
+      maxBoundEnv.boxEl,
+      maxBoundEnv.flowEl,
+      current,
+    )
+    expect(maxFirst.status).toBe('at-max')
+    expect(maxFirst.measurement.occupancy).toBeLessThan(0.98)
+    const maxSecond = computeAutoFit(
+      'page4',
+      maxBoundEnv.pageEl,
+      maxBoundEnv.boxEl,
+      maxBoundEnv.flowEl,
+      maxFirst.next,
+    )
+    expect(maxSecond.status).toBe('at-max')
+
+    // B) 94% (675px) のまま、どの1ステップを進めても溢れる（730px）
+    const overflowStepEnv = createMockMeasureEnv(718, (el) => {
+      const lh = parseFloat(
+        el.style.getPropertyValue('--page-line-height') || '1.32',
+      )
+      const pGap = parseFloat(
+        el.style.getPropertyValue('--page-p-gap') || '2.0',
+      )
+      const sec = parseFloat(
+        el.style.getPropertyValue('--page-sec-gap') || '5.0',
+      )
+      return lh > 1.32 || pGap > 2.0 || sec > 5.0 ? 730 : 675
+    })
+    const stepFirst = computeAutoFit(
+      'page4',
+      overflowStepEnv.pageEl,
+      overflowStepEnv.boxEl,
+      overflowStepEnv.flowEl,
+      current,
+    )
+    expect(stepFirst.status).toBe('at-max')
+    expect(stepFirst.measurement.usedHeight).toBe(675)
+    expect(stepFirst.measurement.isOverflowing).toBe(false)
+    const stepSecond = computeAutoFit(
+      'page4',
+      overflowStepEnv.pageEl,
+      overflowStepEnv.boxEl,
+      overflowStepEnv.flowEl,
+      stepFirst.next,
+    )
+    expect(stepSecond.status).toBe('at-max')
+  })
+
+  it('1〜3面の自動調整目標占有率は変更されていない', () => {
+    for (const pk of ['page1', 'page2', 'page3'] as const) {
+      expect(AUTO_FIT_TARGETS[pk].minOptimalOccupancy).toBe(0.88)
+      expect(AUTO_FIT_TARGETS[pk].maxTargetOccupancy).toBe(0.95)
+    }
+    expect(AUTO_FIT_TARGETS.page4).toEqual({
+      minOptimalOccupancy: 0.98,
+      expandTriggerOccupancy: 0.99,
+      expandTargetOccupancy: 1.0,
+      maxTargetOccupancy: 1.0,
+    })
   })
 })
