@@ -338,14 +338,14 @@ function OrderContentColumn({
       const textEl = textRef.current
       if (boxEl && textEl && boxEl.clientWidth > 0) {
         const boxStyle = window.getComputedStyle(boxEl)
-        const emPx = effectiveFontSizePt * (96 / 72)
+        const rowEmPx = fontSizePt * (96 / 72)
         const padLeft = parseFloat(boxStyle.paddingLeft) || 0
         const rawPadRight = boxStyle.paddingRight
         let padRightPx = rawPadRight.endsWith('em')
-          ? (parseFloat(rawPadRight) || 0) * emPx
+          ? (parseFloat(rawPadRight) || 0) * rowEmPx
           : parseFloat(rawPadRight) || 0
         if (padRightPx <= 0) {
-          padRightPx = ORDER_CONTENT_RIGHT_GAP_EM * emPx
+          padRightPx = ORDER_CONTENT_RIGHT_GAP_EM * rowEmPx
         }
         const leaderReservePx = hasTrailingLeader
           ? TRAILING_LEADER_RESERVE_PX
@@ -454,17 +454,19 @@ function OrderContentColumn({
     <div
       ref={boxRef}
       data-order-content-col={rowKey}
-      className="flex min-w-0 flex-1 items-center pr-[1em]"
+      className="flex w-full min-w-0 flex-1 items-center pr-[1em]"
     >
-      <span
-        ref={textRef}
-        data-order-content-text={rowKey}
-        className="min-w-0 text-left leading-snug"
-        style={inlineStyle}
-      >
-        {displayContent}
-      </span>
-      {hasLeader && <TrailingLeaderLine style={leaderStyle} />}
+      <div className="bulletin-order-content-clip flex min-w-0 flex-1 items-center">
+        <span
+          ref={textRef}
+          data-order-content-text={rowKey}
+          className="min-w-0 text-left leading-snug"
+          style={inlineStyle}
+        >
+          {displayContent}
+        </span>
+        {hasLeader && <TrailingLeaderLine style={leaderStyle} />}
+      </div>
     </div>
   )
 }
@@ -753,7 +755,10 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
 
               return (
                 <Fragment key={row.key}>
-                  <div className="flex items-center">
+                  <div
+                    data-order-row={row.key}
+                    className={`bulletin-order-row ${hasContent ? '' : 'bulletin-order-row--no-content'}`.trim()}
+                  >
                     {hasContent ? (
                       <>
                         {/* Fixed 7.8em left block (◎ + label + remaining front space) locks content start X */}
@@ -777,38 +782,40 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
                         hasManualScriptureHorizontal ? (
                           <div
                             data-order-content-col="scripture"
-                            className="flex min-w-0 flex-1 items-center pr-[1em]"
+                            className="flex w-full min-w-0 flex-1 items-center pr-[1em]"
                           >
-                            {(() => {
-                              const useFullWidthBox =
-                                leaderStyle === 'none' &&
-                                scriptureStyle.scaleX < 100
-                              return (
-                                <span
-                                  className={
-                                    useFullWidthBox
-                                      ? 'min-w-0 flex-1 text-left leading-snug'
-                                      : 'min-w-0 text-left leading-snug'
-                                  }
-                                >
+                            <div className="bulletin-order-content-clip flex min-w-0 flex-1 items-center">
+                              {(() => {
+                                const useFullWidthBox =
+                                  leaderStyle === 'none' &&
+                                  scriptureStyle.scaleX < 100
+                                return (
                                   <span
-                                    style={getServiceTitleInlineStyle(
-                                      scriptureStyle,
-                                      0,
-                                      {
-                                        allowWrapAtDefaultScale: true,
-                                        compensateWidth: useFullWidthBox,
-                                      },
-                                    )}
+                                    className={
+                                      useFullWidthBox
+                                        ? 'min-w-0 flex-1 text-left leading-snug'
+                                        : 'min-w-0 text-left leading-snug'
+                                    }
                                   >
-                                    {displayContent}
+                                    <span
+                                      style={getServiceTitleInlineStyle(
+                                        scriptureStyle,
+                                        0,
+                                        {
+                                          allowWrapAtDefaultScale: true,
+                                          compensateWidth: useFullWidthBox,
+                                        },
+                                      )}
+                                    >
+                                      {displayContent}
+                                    </span>
                                   </span>
-                                </span>
-                              )
-                            })()}
-                            {hasLeader && (
-                              <TrailingLeaderLine style={leaderStyle} />
-                            )}
+                                )
+                              })()}
+                              {hasLeader && (
+                                <TrailingLeaderLine style={leaderStyle} />
+                              )}
+                            </div>
                           </div>
                         ) : (
                           <OrderContentColumn
@@ -836,7 +843,7 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
                           </span>
                           {labelNode}
                         </div>
-                        <div className="flex min-w-0 flex-1 items-center">
+                        <div className="flex w-full min-w-0 flex-1 items-center">
                           {hasLeader && leaderStyle !== 'none' && (
                             <TrailingLeaderLine style={leaderStyle} />
                           )}
@@ -847,7 +854,7 @@ export function Page1Preview({ doc, onSelectSection }: Page1PreviewProps) {
                     {/* Right Role */}
                     <div
                       data-order-role-col={row.key}
-                      className="flex w-[3.5em] shrink-0 items-center justify-end whitespace-nowrap"
+                      className="bulletin-order-role-col flex w-[3.5em] shrink-0 items-center justify-end whitespace-nowrap"
                     >
                       <RoleCell
                         rowKey={row.key}

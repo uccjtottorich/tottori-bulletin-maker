@@ -63,6 +63,33 @@
   padding-top: calc(1em * var(--block-lh-orderOfWorship, var(--page-line-height, 1.32)) * 0.92);
 }
 
+/* Page 1 Order of Worship: lock right role column to exact 3.5em width across all rows (screen & print) */
+.bulletin-order-row {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 7.8em minmax(0, 1fr) 3.5em;
+  align-items: center;
+}
+
+.bulletin-order-row--no-content {
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr) 3.5em;
+}
+
+.bulletin-order-content-clip {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.bulletin-order-role-col {
+  width: 3.5em;
+  min-width: 3.5em;
+  max-width: 3.5em;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  overflow-x: clip;
+}
+
 .bulletin-section-badge {
   display: inline-flex;
   align-items: center;
@@ -189,6 +216,32 @@
     font-family: "HGP行書体", "HGP Gyoshotai", "HG行書体", "HG Gyoshotai", "DFGyoSho-W7", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif !important;
     font-weight: 400 !important;
     font-synthesis: none !important;
+  }
+
+  .print-only .a5-page .bulletin-order-row {
+    display: grid;
+    width: 100%;
+    grid-template-columns: 7.8em minmax(0, 1fr) 3.5em;
+    align-items: center;
+  }
+
+  .print-only .a5-page .bulletin-order-row--no-content {
+    grid-template-columns: minmax(0, max-content) minmax(0, 1fr) 3.5em;
+  }
+
+  .print-only .a5-page .bulletin-order-content-clip {
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  .print-only .a5-page .bulletin-order-role-col {
+    width: 3.5em;
+    min-width: 3.5em;
+    max-width: 3.5em;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    overflow-x: clip;
   }
 
   .preview-interactive-block {

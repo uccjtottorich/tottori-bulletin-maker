@@ -222,7 +222,7 @@ describe('1面 礼拝式順の統合リスト・追加フォーム・並び替�
     expect(callStandBtn.getAttribute('aria-pressed')).toBe('true')
 
     const callContentEl = preview.getByText('９３-１-１２')
-    const callRowEl = callContentEl.parentElement?.parentElement as HTMLElement
+    const callRowEl = callContentEl.closest('[data-order-row]') as HTMLElement
     expect(within(callRowEl).getByText('◎')).toBeTruthy()
 
     // 「招詞」を ↑ で先頭（前奏の前）へ移動

@@ -389,4 +389,133 @@ describe('1面 礼拝式順「担当」列の固定幅・自動幅補正とペ�
       originalVal,
     )
   })
+
+  it('長い聖書行（ルカによる福音書２：２２〜３８）と手動 scriptureStyle・リーダー線切替でも全行が固定グリッドと右担当列3.5em・クリップ余白を維持する', () => {
+    const cases: Array<{
+      name: string
+      leaderLineStyle: 'none' | 'dotted' | 'solid'
+      scriptureStyle: {
+        scaleX: number
+        letterSpacingEm: number
+        fontSizeOffsetPt: number
+      }
+    }> = [
+      {
+        name: 'auto-none',
+        leaderLineStyle: 'none',
+        scriptureStyle: { scaleX: 100, letterSpacingEm: 0, fontSizeOffsetPt: 0 },
+      },
+      {
+        name: 'manual-shrink-dotted',
+        leaderLineStyle: 'dotted',
+        scriptureStyle: {
+          scaleX: 85,
+          letterSpacingEm: -0.04,
+          fontSizeOffsetPt: 0,
+        },
+      },
+      {
+        name: 'manual-extreme-solid',
+        leaderLineStyle: 'solid',
+        scriptureStyle: {
+          scaleX: 105,
+          letterSpacingEm: 0.05,
+          fontSizeOffsetPt: 0,
+        },
+      },
+    ]
+
+    for (const tc of cases) {
+      cleanup()
+      clearOrderRoleFitCache()
+      clearOrderContentFitCache()
+
+      const doc = createFactorySamplePreset()
+      doc.page1.scripture = 'ルカによる福音書2：22〜38'
+      doc.page1.scriptureTestament = '新約'
+      doc.page1.scripturePage = '103'
+      doc.page1.scriptureLeader = '司式者'
+      doc.page1.leaderLineStyle = tc.leaderLineStyle
+      doc.page1.scriptureStyle = tc.scriptureStyle
+
+      const preview = render(<Page1Preview doc={doc} />)
+      const printView = render(<PrintSheets doc={doc} />)
+      const printPage1 = printView.container.querySelector(
+        '[data-page="page1"]',
+      ) as HTMLElement
+
+      for (const root of [preview.container, printPage1]) {
+        // 1. 主要行すべてが固定グリッド .bulletin-order-row を持ち、内容なし行のみ --no-content を付与
+        for (const key of ['prelude', 'call', 'scripture', 'pastoral-prayer']) {
+          const rowEl = root.querySelector(
+            `[data-order-row="${key}"]`,
+          ) as HTMLElement | null
+          expect(rowEl, `${tc.name} missing row ${key}`).not.toBeNull()
+          expect(rowEl!.classList.contains('bulletin-order-row')).toBe(true)
+        }
+        const preludeRow = root.querySelector(
+          '[data-order-row="prelude"]',
+        ) as HTMLElement
+        const pastoralRow = root.querySelector(
+          '[data-order-row="pastoral-prayer"]',
+        ) as HTMLElement
+        const callRow = root.querySelector(
+          '[data-order-row="call"]',
+        ) as HTMLElement
+        const scriptureRow = root.querySelector(
+          '[data-order-row="scripture"]',
+        ) as HTMLElement
+        expect(
+          preludeRow.classList.contains('bulletin-order-row--no-content'),
+        ).toBe(true)
+        expect(
+          pastoralRow.classList.contains('bulletin-order-row--no-content'),
+        ).toBe(true)
+        expect(
+          callRow.classList.contains('bulletin-order-row--no-content'),
+        ).toBe(false)
+        expect(
+          scriptureRow.classList.contains('bulletin-order-row--no-content'),
+        ).toBe(false)
+
+        // 2. 全担当列が固定幅クラス .bulletin-order-role-col / w-[3.5em] / shrink-0 を保持
+        const roleCols = root.querySelectorAll('[data-order-role-col]')
+        expect(roleCols.length).toBeGreaterThan(5)
+        for (const roleCol of roleCols) {
+          expect(roleCol.classList.contains('bulletin-order-role-col')).toBe(
+            true,
+          )
+          expect(roleCol.classList.contains('w-[3.5em]')).toBe(true)
+          expect(roleCol.classList.contains('shrink-0')).toBe(true)
+        }
+
+        // 3. 全内容列が pr-[1em] と内部 .bulletin-order-content-clip を保持
+        const contentCols = root.querySelectorAll('[data-order-content-col]')
+        expect(contentCols.length).toBeGreaterThan(5)
+        for (const col of contentCols) {
+          expect(col.classList.contains('pr-[1em]')).toBe(true)
+          expect(
+            col.querySelector('.bulletin-order-content-clip'),
+          ).not.toBeNull()
+        }
+
+        // 4. 2文字（牧師・一同・当番）と3文字（奏楽者・司式者）の JustifiedLabel 維持
+        for (const key of [
+          'prelude',
+          'call',
+          'open-hymn',
+          'scripture',
+          'pastoral-prayer',
+          'thanksgiving-prayer',
+        ]) {
+          const roleCol = getRoleColDiv(root, key)
+          const justified = roleCol.querySelector(
+            '.justify-between',
+          ) as HTMLElement | null
+          expect(justified, `${tc.name} ${key} JustifiedLabel`).not.toBeNull()
+          expect(justified!.classList.contains('w-[3.5em]')).toBe(true)
+        }
+      }
+    }
+  })
 })
