@@ -392,6 +392,8 @@ export interface RegularMeeting {
   time: string
   /** 集会名の個別字間補正（単位: em、既定値 0 / 範囲 -0.15〜+0.30） */
   nameLetterSpacing?: number
+  /** 集会名の個別横幅倍率（単位: %、既定値 100 / 範囲 65〜110） */
+  nameScaleX?: number
 }
 
 export type RegularMeetingsColumns = 1 | 2

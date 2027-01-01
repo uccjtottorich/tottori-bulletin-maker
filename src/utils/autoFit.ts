@@ -471,6 +471,14 @@ export const REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS = {
 
 export const REGULAR_MEETING_NON_NUMERIC_TIME_LETTER_SPACING_EM = -0.04
 
+export const DEFAULT_REGULAR_MEETING_NAME_SCALE_X = 100
+
+export const REGULAR_MEETING_NAME_SCALE_X_BOUNDS = {
+  min: 65,
+  max: 110,
+  step: 1,
+} as const
+
 export function normalizeRegularMeetingNameLetterSpacing(raw: unknown): number {
   if (typeof raw !== 'number' || !Number.isFinite(raw)) {
     return DEFAULT_REGULAR_MEETING_NAME_LETTER_SPACING_EM
@@ -484,6 +492,46 @@ export function normalizeRegularMeetingNameLetterSpacing(raw: unknown): number {
     2,
   )
   return Math.abs(clamped) < 1e-6 ? 0 : clamped
+}
+
+export function normalizeRegularMeetingNameScaleX(raw: unknown): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+    return DEFAULT_REGULAR_MEETING_NAME_SCALE_X
+  }
+  return roundTo(
+    clamp(
+      raw,
+      REGULAR_MEETING_NAME_SCALE_X_BOUNDS.min,
+      REGULAR_MEETING_NAME_SCALE_X_BOUNDS.max,
+    ),
+    0,
+  )
+}
+
+export function getRegularMeetingNameInlineStyle(
+  baseLetterSpacingEm: number,
+  nameLetterSpacing?: number,
+  nameScaleX?: number,
+): CSSProperties | undefined {
+  const itemLs = normalizeRegularMeetingNameLetterSpacing(nameLetterSpacing)
+  const scaleX = normalizeRegularMeetingNameScaleX(nameScaleX)
+  const hasLs = Math.abs(itemLs) > 1e-6
+  const isScaled = scaleX !== DEFAULT_REGULAR_MEETING_NAME_SCALE_X
+  if (!hasLs && !isScaled) return undefined
+
+  return {
+    ...(hasLs
+      ? { letterSpacing: `${(baseLetterSpacingEm + itemLs).toFixed(3)}em` }
+      : {}),
+    ...(isScaled
+      ? {
+          display: 'inline-block',
+          whiteSpace: 'nowrap',
+          transformOrigin: 'left center',
+          transform: `scaleX(${(scaleX / 100).toFixed(4)})`,
+        }
+      : {}),
+  }
 }
 
 export function isNonNumericRegularMeetingTime(formattedTime: string): boolean {
@@ -501,6 +549,7 @@ export function normalizeRegularMeetings(
       nameLetterSpacing: normalizeRegularMeetingNameLetterSpacing(
         rm.nameLetterSpacing,
       ),
+      nameScaleX: normalizeRegularMeetingNameScaleX(rm.nameScaleX),
     }))
   }
   return raw.map((item, idx) => {
@@ -516,6 +565,7 @@ export function normalizeRegularMeetings(
       nameLetterSpacing: normalizeRegularMeetingNameLetterSpacing(
         rec.nameLetterSpacing,
       ),
+      nameScaleX: normalizeRegularMeetingNameScaleX(rec.nameScaleX),
     }
   })
 }

@@ -5,13 +5,15 @@ import type {
 } from '../../types/bulletin'
 import {
   DEFAULT_NEXT_WEEK_HYMNS_PSALM_STYLE,
+  DEFAULT_REGULAR_MEETING_NAME_SCALE_X,
   DEFAULT_SERVICE_TITLE_STYLE,
   getBlockContainerStyle,
   getNextWeekHymnsPsalmInlineStyle,
+  getRegularMeetingNameInlineStyle,
   getRegularMeetingsListInlineStyle,
   getServiceTitleInlineStyle,
   isNonNumericRegularMeetingTime,
-  normalizeRegularMeetingNameLetterSpacing,
+  normalizeRegularMeetingNameScaleX,
   normalizeRegularMeetingsColumns,
   normalizeRegularMeetingsStyle,
   REGULAR_MEETING_NON_NUMERIC_TIME_LETTER_SPACING_EM,
@@ -118,8 +120,13 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
           style={regularListStyle}
         >
           {regularMeetings.map((rm) => {
-            const itemNameLs = normalizeRegularMeetingNameLetterSpacing(
+            const itemScaleX = normalizeRegularMeetingNameScaleX(rm.nameScaleX)
+            const isNameScaled =
+              itemScaleX !== DEFAULT_REGULAR_MEETING_NAME_SCALE_X
+            const nameInnerStyle = getRegularMeetingNameInlineStyle(
+              regularMeetingsStyle.letterSpacingEm,
               rm.nameLetterSpacing,
+              itemScaleX,
             )
             const displayTime = formatHalfwidthTime(rm.time)
             const isNonNumericTime = isNonNumericRegularMeetingTime(displayTime)
@@ -137,16 +144,14 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
                   ・
                 </span>
                 <span
-                  className="regular-meetings-name"
-                  style={
-                    Math.abs(itemNameLs) > 1e-6
-                      ? {
-                          letterSpacing: `${(regularMeetingsStyle.letterSpacingEm + itemNameLs).toFixed(3)}em`,
-                        }
-                      : undefined
-                  }
+                  className={`regular-meetings-name${isNameScaled ? ' regular-meetings-name--scaled' : ''}`}
                 >
-                  {rm.name}
+                  <span
+                    className="regular-meetings-name-inner"
+                    style={nameInnerStyle}
+                  >
+                    {rm.name}
+                  </span>
                 </span>
                 <span className="regular-meetings-day">{rm.day}</span>
                 <span

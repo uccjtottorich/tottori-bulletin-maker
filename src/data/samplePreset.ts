@@ -512,6 +512,7 @@ export function createFactorySamplePreset(): BulletinDocument {
           day: '毎日曜日',
           time: '10:30',
           nameLetterSpacing: 0,
+          nameScaleX: 100,
         },
         {
           id: 'rm-2',
@@ -519,6 +520,7 @@ export function createFactorySamplePreset(): BulletinDocument {
           day: '毎木曜日',
           time: '13:30',
           nameLetterSpacing: 0,
+          nameScaleX: 100,
         },
         {
           id: 'rm-3',
@@ -526,6 +528,7 @@ export function createFactorySamplePreset(): BulletinDocument {
           day: '毎日曜日',
           time: '9:00',
           nameLetterSpacing: 0,
+          nameScaleX: 100,
         },
       ],
       regularMeetingsPosition: 'bottom',

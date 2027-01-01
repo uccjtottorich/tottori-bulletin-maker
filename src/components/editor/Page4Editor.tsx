@@ -16,13 +16,16 @@ import type {
 } from '../../types/bulletin'
 import {
   DEFAULT_NEXT_WEEK_HYMNS_PSALM_STYLE,
+  DEFAULT_REGULAR_MEETING_NAME_SCALE_X,
   DEFAULT_SERVICE_TITLE_STYLE,
   getEffectiveBlockLayout,
   moveRegularMeetingItem,
   normalizeRegularMeetingNameLetterSpacing,
+  normalizeRegularMeetingNameScaleX,
   normalizeRegularMeetingsColumns,
   normalizeRegularMeetingsStyle,
   REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS,
+  REGULAR_MEETING_NAME_SCALE_X_BOUNDS,
 } from '../../utils/autoFit'
 import {
   getEffectiveNextWeekHymnsPsalmDefault,
@@ -128,7 +131,14 @@ export function Page4Editor({
         ...prev.page4,
         regularMeetings: [
           ...prev.page4.regularMeetings,
-          { id: newId, name: '', day: '', time: '', nameLetterSpacing: 0 },
+          {
+            id: newId,
+            name: '',
+            day: '',
+            time: '',
+            nameLetterSpacing: 0,
+            nameScaleX: DEFAULT_REGULAR_MEETING_NAME_SCALE_X,
+          },
         ],
       },
     }))
@@ -950,14 +960,16 @@ export function Page4Editor({
               const nameLs = normalizeRegularMeetingNameLetterSpacing(
                 rm.nameLetterSpacing,
               )
+              const nameScaleX = normalizeRegularMeetingNameScaleX(
+                rm.nameScaleX,
+              )
               const lsDisplay = `${nameLs > 0 ? '+' : ''}${nameLs.toFixed(2)}em`
+              const scaleDisplay = `${nameScaleX}%`
               const isLsModified = Math.abs(nameLs) > 1e-6
-              const stepNameLs = (delta: number) => {
-                const next = normalizeRegularMeetingNameLetterSpacing(
-                  nameLs + delta,
-                )
-                updateRegularMeeting(rm.id, { nameLetterSpacing: next })
-              }
+              const isScaleModified =
+                nameScaleX !== DEFAULT_REGULAR_MEETING_NAME_SCALE_X
+              const isNameStyleModified = isLsModified || isScaleModified
+              const itemLabel = rm.name || '定例集会'
               return (
                 <div key={rm.id} className="space-y-1">
                   <div className="grid grid-cols-[minmax(0,1fr)_5rem_4.25rem_auto] items-center gap-1.5">
@@ -981,7 +993,7 @@ export function Page4Editor({
                         type="button"
                         disabled={idx === 0}
                         onClick={() => moveRegularMeeting(idx, -1)}
-                        aria-label={`${rm.name || '定例集会'}を上に移動`}
+                        aria-label={`${itemLabel}を上に移動`}
                         title="上へ移動"
                         className="inline-flex h-7 w-6 shrink-0 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
                       >
@@ -991,7 +1003,7 @@ export function Page4Editor({
                         type="button"
                         disabled={idx === page4.regularMeetings.length - 1}
                         onClick={() => moveRegularMeeting(idx, 1)}
-                        aria-label={`${rm.name || '定例集会'}を下に移動`}
+                        aria-label={`${itemLabel}を下に移動`}
                         title="下へ移動"
                         className="inline-flex h-7 w-6 shrink-0 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
                       >
@@ -1000,7 +1012,7 @@ export function Page4Editor({
                       <button
                         type="button"
                         onClick={() => removeRegularMeeting(rm.id)}
-                        aria-label={`${rm.name || '定例集会'}を削除`}
+                        aria-label={`${itemLabel}を削除`}
                         title="削除"
                         className="inline-flex h-7 w-6 shrink-0 cursor-pointer items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-400 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
                       >
@@ -1008,60 +1020,73 @@ export function Page4Editor({
                       </button>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 pl-0.5 text-[10px] text-slate-500">
-                    <span>集会名字間</span>
-                    <div className="inline-flex items-center rounded border border-slate-200 bg-slate-50">
-                      <button
-                        type="button"
-                        disabled={
-                          nameLs <=
-                          REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.min + 1e-6
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-0.5 text-[10px] text-slate-500">
+                    <label className="flex min-w-0 flex-1 items-center gap-1.5">
+                      <span className="shrink-0">字間</span>
+                      <input
+                        type="range"
+                        aria-label={`${itemLabel}の字間`}
+                        min={REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.min}
+                        max={REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.max}
+                        step={REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.step}
+                        value={nameLs}
+                        onChange={(e) =>
+                          updateRegularMeeting(rm.id, {
+                            nameLetterSpacing:
+                              normalizeRegularMeetingNameLetterSpacing(
+                                parseFloat(e.target.value),
+                              ),
+                          })
                         }
-                        onClick={() =>
-                          stepNameLs(
-                            -REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.step,
-                          )
-                        }
-                        aria-label={`${rm.name || '定例集会'}の字間を狭める`}
-                        title="0.01em狭める"
-                        className="inline-flex h-5 w-5 cursor-pointer items-center justify-center text-slate-600 hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-35"
-                      >
-                        −
-                      </button>
+                        className="h-1.5 min-w-[3.5rem] flex-1 cursor-pointer accent-[var(--theme-primary)]"
+                      />
                       <span
                         data-testid={`regular-meeting-ls-${rm.id}`}
-                        className={`min-w-[3.8em] px-1 text-center font-mono font-semibold tabular-nums ${
+                        className={`w-[3.9em] shrink-0 text-right font-mono font-semibold tabular-nums ${
                           isLsModified ? 'text-indigo-700' : 'text-slate-700'
                         }`}
                       >
                         {lsDisplay}
                       </span>
-                      <button
-                        type="button"
-                        disabled={
-                          nameLs >=
-                          REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.max - 1e-6
+                    </label>
+                    <label className="flex min-w-0 flex-1 items-center gap-1.5">
+                      <span className="shrink-0">横幅</span>
+                      <input
+                        type="range"
+                        aria-label={`${itemLabel}の横幅`}
+                        min={REGULAR_MEETING_NAME_SCALE_X_BOUNDS.min}
+                        max={REGULAR_MEETING_NAME_SCALE_X_BOUNDS.max}
+                        step={REGULAR_MEETING_NAME_SCALE_X_BOUNDS.step}
+                        value={nameScaleX}
+                        onChange={(e) =>
+                          updateRegularMeeting(rm.id, {
+                            nameScaleX: normalizeRegularMeetingNameScaleX(
+                              parseFloat(e.target.value),
+                            ),
+                          })
                         }
-                        onClick={() =>
-                          stepNameLs(
-                            REGULAR_MEETING_NAME_LETTER_SPACING_BOUNDS.step,
-                          )
-                        }
-                        aria-label={`${rm.name || '定例集会'}の字間を広げる`}
-                        title="0.01em広げる"
-                        className="inline-flex h-5 w-5 cursor-pointer items-center justify-center text-slate-600 hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-35"
+                        className="h-1.5 min-w-[3.5rem] flex-1 cursor-pointer accent-[var(--theme-primary)]"
+                      />
+                      <span
+                        data-testid={`regular-meeting-scale-${rm.id}`}
+                        className={`w-[3em] shrink-0 text-right font-mono font-semibold tabular-nums ${
+                          isScaleModified ? 'text-indigo-700' : 'text-slate-700'
+                        }`}
                       >
-                        ＋
-                      </button>
-                    </div>
-                    {isLsModified && (
+                        {scaleDisplay}
+                      </span>
+                    </label>
+                    {isNameStyleModified && (
                       <button
                         type="button"
                         onClick={() =>
-                          updateRegularMeeting(rm.id, { nameLetterSpacing: 0 })
+                          updateRegularMeeting(rm.id, {
+                            nameLetterSpacing: 0,
+                            nameScaleX: DEFAULT_REGULAR_MEETING_NAME_SCALE_X,
+                          })
                         }
-                        aria-label={`${rm.name || '定例集会'}の字間をリセット`}
-                        className="cursor-pointer rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100"
+                        aria-label={`${itemLabel}の字間・横幅をリセット`}
+                        className="shrink-0 cursor-pointer rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100"
                       >
                         戻す
                       </button>

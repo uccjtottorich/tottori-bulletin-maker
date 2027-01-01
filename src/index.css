@@ -121,6 +121,11 @@
   word-break: normal;
 }
 
+.regular-meetings-name--scaled {
+  overflow-x: clip;
+  white-space: nowrap;
+}
+
 .regular-meetings-day {
   text-align: right;
   white-space: nowrap;
@@ -313,6 +318,11 @@
 
   .print-only .a5-page .regular-meetings-bullet {
     width: 1em;
+    white-space: nowrap;
+  }
+
+  .print-only .a5-page .regular-meetings-name--scaled {
+    overflow-x: clip;
     white-space: nowrap;
   }
 
