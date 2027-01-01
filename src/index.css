@@ -95,6 +95,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
+  overflow-x: clip;
 }
 
 .regular-meetings-list--2col {
@@ -107,6 +108,7 @@
   align-items: baseline;
   column-gap: 0;
   min-width: 0;
+  overflow-x: clip;
 }
 
 .regular-meetings-bullet {
@@ -117,18 +119,24 @@
 .regular-meetings-name {
   min-width: 0;
   text-align: left;
+  overflow: visible;
   overflow-wrap: anywhere;
   word-break: normal;
 }
 
 .regular-meetings-name--scaled {
-  overflow-x: clip;
+  overflow: visible;
   white-space: nowrap;
+}
+
+.regular-meetings-name-inner {
+  overflow: visible;
 }
 
 .regular-meetings-day {
   text-align: right;
   white-space: nowrap;
+  overflow: visible;
   padding-left: 0.45em;
   padding-right: 0.55em;
 }
@@ -136,6 +144,7 @@
 .regular-meetings-time {
   text-align: right;
   white-space: nowrap;
+  overflow: visible;
   font-variant-numeric: tabular-nums;
 }
 
@@ -302,6 +311,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
+    overflow-x: clip;
   }
 
   .print-only .a5-page .regular-meetings-list--2col {
@@ -314,6 +324,7 @@
     align-items: baseline;
     column-gap: 0;
     min-width: 0;
+    overflow-x: clip;
   }
 
   .print-only .a5-page .regular-meetings-bullet {
@@ -321,14 +332,23 @@
     white-space: nowrap;
   }
 
+  .print-only .a5-page .regular-meetings-name {
+    overflow: visible;
+  }
+
   .print-only .a5-page .regular-meetings-name--scaled {
-    overflow-x: clip;
+    overflow: visible;
     white-space: nowrap;
+  }
+
+  .print-only .a5-page .regular-meetings-name-inner {
+    overflow: visible;
   }
 
   .print-only .a5-page .regular-meetings-day {
     text-align: right;
     white-space: nowrap;
+    overflow: visible;
     padding-left: 0.45em;
     padding-right: 0.55em;
   }
@@ -336,6 +356,7 @@
   .print-only .a5-page .regular-meetings-time {
     text-align: right;
     white-space: nowrap;
+    overflow: visible;
     font-variant-numeric: tabular-nums;
   }
 

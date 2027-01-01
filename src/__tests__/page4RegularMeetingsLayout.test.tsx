@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { useState } from 'react'
 import { cleanup, fireEvent, render, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -1381,5 +1383,125 @@ describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列�
       JSON.stringify({ version: 1, regularMeetingsPreset: 'corrupted' }),
     )
     expect(loadCustomDefaults().regularMeetingsPreset).toBeUndefined()
+  })
+
+  it('曜日・時刻の横幅縮小時に集会名セルのoverflowクリップで末尾文字が切れないCSS構造を保つ（再現条件: 聖書に親しむ集い）', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf-8')
+    const [screenCss, printCss] = css.split('@media print')
+    expect(printCss).toBeTruthy()
+
+    for (const [scopeName, sectionCss] of [
+      ['screen', screenCss],
+      ['print', printCss],
+    ] as const) {
+      const prefix = scopeName === 'print' ? '\\.print-only \\.a5-page ' : ''
+      const getRuleBody = (selector: string): string => {
+        const re = new RegExp(`${prefix}${selector}\\s*\\{([^}]*)\\}`)
+        const match = sectionCss.match(re)
+        expect(match, `${scopeName}: ${selector}`).not.toBeNull()
+        return match![1]
+      }
+
+      // 外側コンテナ・行のみ overflow-x: clip で枠・列境界を保護する
+      expect(getRuleBody('\\.regular-meetings-list')).toContain(
+        'overflow-x: clip',
+      )
+      expect(getRuleBody('\\.regular-meetings-item')).toContain(
+        'overflow-x: clip',
+      )
+
+      // 集会名・曜日・時刻の各セルと内部要素は overflow: visible を維持する
+      for (const cellSel of [
+        '\\.regular-meetings-name',
+        '\\.regular-meetings-name--scaled',
+        '\\.regular-meetings-name-inner',
+        '\\.regular-meetings-day',
+        '\\.regular-meetings-time',
+      ]) {
+        const body = getRuleBody(cellSel)
+        expect(body, `${scopeName} ${cellSel}`).toContain('overflow: visible')
+        expect(body, `${scopeName} ${cellSel}`).not.toContain('overflow: hidden')
+        expect(body, `${scopeName} ${cellSel}`).not.toContain('overflow-x: clip')
+      }
+    }
+
+    // 再現条件: 聖書に親しむ集い (字間 +0.06em / 横幅 82%)、第2・4主日 (字間 -0.03em / 横幅 67%)、礼拝後 (横幅 85%)
+    const doc = createFactorySamplePreset()
+    doc.page4.regularMeetingsColumns = 2
+    doc.page4.regularMeetingsStyle = {
+      fontSizeOffsetPt: -2.7, // 8.3pt
+      letterSpacingEm: 0,
+      lineHeightOffset: 0,
+      columnGapMm: 4.0,
+      dayOffsetX: 0,
+    }
+    doc.page4.regularMeetings = [
+      {
+        id: 'rm-bible',
+        name: '聖書に親しむ集い',
+        day: '第2・4主日',
+        time: '礼拝後',
+        nameLetterSpacing: 0.06,
+        nameScaleX: 82,
+        dayLetterSpacing: -0.03,
+        dayScaleX: 67,
+        timeScaleX: 85,
+      },
+    ]
+
+    const preview = render(<Page4Preview doc={doc} />)
+    const printView = render(<PrintSheets doc={doc} />)
+    const printPage4 = printView.container.querySelector(
+      '.print-only [data-page="page4"]',
+    ) as HTMLElement
+
+    for (const root of [preview.container, printPage4]) {
+      const item = within(root).getByTestId('regular-meetings-item')
+      const nameWrap = item.querySelector(
+        '.regular-meetings-name',
+      ) as HTMLElement
+      const nameInner = item.querySelector(
+        '.regular-meetings-name-inner',
+      ) as HTMLElement
+      const dayInner = item.querySelector(
+        '.regular-meetings-day-inner',
+      ) as HTMLElement
+      const timeInner = item.querySelector(
+        '.regular-meetings-time-inner',
+      ) as HTMLElement
+
+      expect(nameInner.textContent).toBe('聖書に親しむ集い')
+      expect(nameWrap.style.overflow).toBe('')
+      expect(nameInner.style.overflow).toBe('')
+      expect(nameInner.style.whiteSpace).toBe('nowrap')
+      expect(nameInner.style.letterSpacing).toBe('0.060em')
+      expect(nameInner.style.transformOrigin).toBe('left center')
+      expect(nameInner.style.transform).toBe('scaleX(0.8200)')
+
+      expect(dayInner.textContent).toBe('第2・4主日')
+      expect(dayInner.style.letterSpacing).toBe('-0.030em')
+      expect(dayInner.style.transformOrigin).toBe('right center')
+      expect(dayInner.style.transform).toBe('scaleX(0.6700)')
+
+      expect(timeInner.textContent).toBe('礼拝後')
+      expect(timeInner.style.transformOrigin).toBe('right center')
+      expect(timeInner.style.transform).toBe('scaleX(0.8500)')
+    }
+
+    // 縮小後の視覚幅が A5 2列 1列幅に重なり・欠けなく収まる確認
+    const twoColTotalMm = 126.5 - 5.3 - 11.0 - 2.6 - 4.0
+    const singleColWidthPt = (twoColTotalMm / 2) * (72 / 25.4)
+    const availableEmAt8_3pt = singleColWidthPt / 8.3
+    const visualNameEm =
+      (estimateTextWidthEm('聖書に親しむ集い') +
+        Array.from('聖書に親しむ集い').length * 0.06) *
+      0.82
+    const visualDayEm =
+      (estimateTextWidthEm('第2・4主日') +
+        Array.from('第2・4主日').length * -0.03) *
+      0.67
+    const visualTotalEm =
+      1.0 + visualNameEm + 0.25 + visualDayEm + 0.35 + 3.15
+    expect(visualTotalEm).toBeLessThanOrEqual(availableEmAt8_3pt)
   })
 })
