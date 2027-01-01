@@ -392,6 +392,19 @@ export interface RegularMeeting {
   time: string
 }
 
+export type RegularMeetingsColumns = 1 | 2
+
+export interface RegularMeetingsStyle {
+  /** フォントサイズ補正（基準からの差分 pt・既定値 0 / 範囲 -3.5〜+2.0） */
+  fontSizeOffsetPt: number
+  /** 字間（em・既定値 0 / 範囲 -0.10〜+0.10） */
+  letterSpacingEm: number
+  /** 行間補正（倍率差・既定値 0 / 範囲 -0.30〜+0.50） */
+  lineHeightOffset: number
+  /** 2列時の左右列間隔（mm・既定値 4.0 / 範囲 1.0〜12.0） */
+  columnGapMm: number
+}
+
 export interface Page4Data {
   nextWeek: NextWeekPreviewData
   serviceTitleStyle: ServiceTitleStyle
@@ -404,6 +417,8 @@ export interface Page4Data {
   regularMeetings: RegularMeeting[]
   regularMeetingsPosition: 'bottom' | 'top'
   regularMeetingsLabelStyle: 'stacked' | 'vertical'
+  regularMeetingsColumns: RegularMeetingsColumns
+  regularMeetingsStyle: RegularMeetingsStyle
 }
 
 export interface CustomLayoutDefault {
@@ -424,6 +439,7 @@ export interface CustomDefaultsStore {
   blocks?: Record<string, CustomLayoutDefault>
   serviceTitleStyles?: Partial<Record<ServiceTitleStyleKey, ServiceTitleStyle>>
   nextWeekHymnsPsalmStyle?: NextWeekHymnsPsalmStyle
+  regularMeetingsStyle?: RegularMeetingsStyle
   leaderLineStyle?: LeaderLineStyle
   longLabelOverrides?: Record<string, LongLabelStyle>
   offeringLongLabel?: LongLabelStyle

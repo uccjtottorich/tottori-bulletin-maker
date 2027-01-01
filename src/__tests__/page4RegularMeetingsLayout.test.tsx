@@ -1,0 +1,614 @@
+import { useState } from 'react'
+import { cleanup, fireEvent, render, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from '../App'
+import { Page4Editor } from '../components/editor/Page4Editor'
+import { Page4Preview } from '../components/preview/Page4Preview'
+import { PrintSheets } from '../components/preview/PrintSheets'
+import {
+  createFactorySamplePreset,
+  createSamplePreset,
+} from '../data/samplePreset'
+import type {
+  BulletinDocument,
+  CustomDefaultsStore,
+  RegularMeetingsStyle,
+} from '../types/bulletin'
+import {
+  computeRegularMeetingsColumnTrackWidths,
+  DEFAULT_REGULAR_MEETINGS_COLUMNS,
+  DEFAULT_REGULAR_MEETINGS_STYLE,
+  getRegularMeetingsListInlineStyle,
+  normalizeRegularMeetings,
+  normalizeRegularMeetingsColumns,
+  normalizeRegularMeetingsStyle,
+  REGULAR_MEETINGS_STYLE_BOUNDS,
+} from '../utils/autoFit'
+import { carryOverToNextWeek } from '../utils/carryOver'
+import {
+  CUSTOM_DEFAULTS_STORAGE_KEY,
+  loadCustomDefaults,
+  saveCustomDefaults,
+} from '../utils/customDefaults'
+import {
+  mergeWithPreset,
+  parseBulletinJson,
+  serializeBulletinJson,
+} from '../utils/storage'
+import { formatFullwidthTime } from '../utils/textSanitize'
+
+describe('4面 定例集会ボックス（下部固定枠）機能拡張・2列レイアウト・CSS Grid整列', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    sessionStorage.clear()
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    localStorage.clear()
+    sessionStorage.clear()
+  })
+
+  it('集会の追加・編集・個別削除ができ、0件状態も安全に表示される', () => {
+    function Harness() {
+      const [doc, setDoc] = useState<BulletinDocument>(() =>
+        createFactorySamplePreset(),
+      )
+      return (
+        <div>
+          <Page4Editor
+            doc={doc}
+            expandRequest={{ sectionId: 'p4-regular-meetings', seq: 1 }}
+            onUpdateDoc={setDoc}
+            onChangeDensity={(next) =>
+              setDoc((prev) => ({
+                ...prev,
+                density: { ...prev.density, page4: next },
+              }))
+            }
+          />
+          <Page4Preview doc={doc} />
+        </div>
+      )
+    }
+
+    const view = render(<Harness />)
+    const regularSection = view
+      .getByText('定例集会ボックス（下部固定枠）')
+      .closest('section') as HTMLElement
+
+    // 既定の3件が初期表示される
+    expect(
+      within(view.getByTestId('regular-meetings-list')).getAllByTestId(
+        'regular-meetings-item',
+      ),
+    ).toHaveLength(3)
+
+    // 追加ボタンで4件目を追加し、内容を編集する
+    fireEvent.click(
+      within(regularSection).getByRole('button', { name: '集会を追加' }),
+    )
+    const nameInputs = within(regularSection).getAllByPlaceholderText('集会名')
+    const dayInputs =
+      within(regularSection).getAllByPlaceholderText('曜日・頻度')
+    const timeInputs = within(regularSection).getAllByPlaceholderText('時刻')
+    expect(nameInputs).toHaveLength(4)
+
+    fireEvent.change(nameInputs[3], { target: { value: '青年会' } })
+    fireEvent.change(dayInputs[3], { target: { value: '第2日曜' } })
+    fireEvent.change(timeInputs[3], { target: { value: '12:30' } })
+
+    const itemsAfterAdd = within(
+      view.getByTestId('regular-meetings-list'),
+    ).getAllByTestId('regular-meetings-item')
+    expect(itemsAfterAdd).toHaveLength(4)
+    expect(itemsAfterAdd[3].textContent).toContain('青年会')
+    expect(itemsAfterAdd[3].textContent).toContain('第2日曜')
+    expect(itemsAfterAdd[3].textContent).toContain('１２：３０')
+
+    // 個別削除ボタンで1件削除
+    fireEvent.click(
+      within(regularSection).getByRole('button', { name: '青年会を削除' }),
+    )
+    expect(
+      within(view.getByTestId('regular-meetings-list')).getAllByTestId(
+        'regular-meetings-item',
+      ),
+    ).toHaveLength(3)
+
+    // 全件削除で0件案内が表示される
+    for (const label of ['聖日礼拝を削除', '聖書研究・祈祷会を削除', '教会学校を削除']) {
+      fireEvent.click(
+        within(regularSection).getByRole('button', { name: label }),
+      )
+    }
+    expect(
+      within(regularSection).getByText(
+        '定例集会がありません。「＋ 集会を追加」から追加できます。',
+      ),
+    ).toBeTruthy()
+    expect(
+      within(view.getByTestId('regular-meetings-list')).queryAllByTestId(
+        'regular-meetings-item',
+      ),
+    ).toHaveLength(0)
+  })
+
+  it('レイアウトトグルの既定値は「1列（現行準拠）」で、「2列」切替時にプレビュー・印刷とも row-major 順の2列 Grid になる', () => {
+    function Harness() {
+      const [doc, setDoc] = useState<BulletinDocument>(() => {
+        const d = createFactorySamplePreset()
+        d.page4.regularMeetings = [
+          { id: 'rm-1', name: '聖日礼拝', day: '毎日曜', time: '10:30' },
+          { id: 'rm-2', name: '教会学校', day: '毎日曜', time: '9:00' },
+          {
+            id: 'rm-3',
+            name: '聖書研究・祈祷会',
+            day: '毎木曜',
+            time: '13:30',
+          },
+          { id: 'rm-4', name: '青年会', day: '第2日曜', time: '12:30' },
+        ]
+        return d
+      })
+      return (
+        <div>
+          <Page4Editor
+            doc={doc}
+            expandRequest={{ sectionId: 'p4-regular-meetings', seq: 1 }}
+            onUpdateDoc={setDoc}
+            onChangeDensity={(next) =>
+              setDoc((prev) => ({
+                ...prev,
+                density: { ...prev.density, page4: next },
+              }))
+            }
+          />
+          <div data-testid="screen-preview">
+            <Page4Preview doc={doc} />
+          </div>
+          <PrintSheets doc={doc} />
+        </div>
+      )
+    }
+
+    const view = render(<Harness />)
+    const layoutGroup = view.getByRole('group', { name: '定例集会レイアウト' })
+    const btn1 = within(layoutGroup).getByRole('button', {
+      name: '1列（現行準拠）',
+    })
+    const btn2 = within(layoutGroup).getByRole('button', { name: '2列' })
+
+    expect(btn1.getAttribute('aria-pressed')).toBe('true')
+    expect(btn2.getAttribute('aria-pressed')).toBe('false')
+
+    const screenList = within(view.getByTestId('screen-preview')).getByTestId(
+      'regular-meetings-list',
+    )
+    expect(screenList.getAttribute('data-columns')).toBe('1')
+    expect(screenList.style.gridTemplateColumns).toBe('minmax(0, 1fr)')
+
+    // 2列に切替
+    fireEvent.click(btn2)
+    expect(btn1.getAttribute('aria-pressed')).toBe('false')
+    expect(btn2.getAttribute('aria-pressed')).toBe('true')
+
+    const printPage4 = view.container.querySelector(
+      '.print-only [data-page="page4"]',
+    ) as HTMLElement
+    const printList = within(printPage4).getByTestId('regular-meetings-list')
+
+    for (const listEl of [screenList, printList]) {
+      expect(listEl.getAttribute('data-columns')).toBe('2')
+      expect(listEl.className).toContain('regular-meetings-list--2col')
+      expect(listEl.style.gridTemplateColumns).toBe('repeat(2, minmax(0, 1fr))')
+      expect(listEl.style.columnGap).toBe('4.0mm')
+
+      // row-major（左→右）順で配置されること
+      const items = within(listEl).getAllByTestId('regular-meetings-item')
+      expect(items.map((el) => el.querySelector('.regular-meetings-name')?.textContent)).toEqual([
+        '聖日礼拝',
+        '教会学校',
+        '聖書研究・祈祷会',
+        '青年会',
+      ])
+    }
+  })
+
+  it('各項目は auto minmax(0, 1fr) auto auto の CSS Grid で、文字数が異なっても列ごとの曜日・時刻トラック幅が揃う', () => {
+    const doc = createFactorySamplePreset()
+    doc.page4.regularMeetingsColumns = 2
+    doc.page4.regularMeetings = [
+      { id: 'rm-1', name: '礼拝', day: '日曜', time: '9:00' },
+      { id: 'rm-2', name: '祈祷会', day: '第1木曜日', time: '10:30' },
+      {
+        id: 'rm-3',
+        name: 'とても長い名前の定例集会',
+        day: '毎日曜',
+        time: '13:30',
+      },
+      { id: 'rm-4', name: 'CS', day: '日曜', time: '9:00' },
+    ]
+
+    const preview = render(<Page4Preview doc={doc} />)
+    const printView = render(<PrintSheets doc={doc} />)
+
+    const expectedTracks = computeRegularMeetingsColumnTrackWidths(
+      doc.page4.regularMeetings,
+      2,
+      0,
+      formatFullwidthTime,
+    )
+
+    const previewItems = within(preview.container).getAllByTestId(
+      'regular-meetings-item',
+    )
+    const printPage4 = printView.container.querySelector(
+      '.print-only [data-page="page4"]',
+    ) as HTMLElement
+    const printItems = within(printPage4).getAllByTestId('regular-meetings-item')
+
+    for (const items of [previewItems, printItems]) {
+      expect(items).toHaveLength(4)
+      items.forEach((item, idx) => {
+        expect(item.style.gridTemplateColumns).toBe(
+          'auto minmax(0, 1fr) auto auto',
+        )
+        const bullet = item.querySelector('.regular-meetings-bullet')
+        const name = item.querySelector('.regular-meetings-name')
+        const day = item.querySelector('.regular-meetings-day') as HTMLElement
+        const time = item.querySelector('.regular-meetings-time') as HTMLElement
+
+        expect(bullet?.textContent?.trim()).toBe('●')
+        expect(name?.textContent).toBe(doc.page4.regularMeetings[idx].name)
+        expect(time.textContent).toBe(
+          formatFullwidthTime(doc.page4.regularMeetings[idx].time),
+        )
+
+        const colTrack = expectedTracks[idx % 2]
+        expect(day.style.minWidth).toBe(
+          `${colTrack.dayMinWidthEm.toFixed(2)}em`,
+        )
+        expect(time.style.minWidth).toBe(
+          `${colTrack.timeMinWidthEm.toFixed(2)}em`,
+        )
+      })
+
+      // 左列（index 0, 2）同士で day/time の minWidth が完全に一致する
+      const leftDay0 = (
+        items[0].querySelector('.regular-meetings-day') as HTMLElement
+      ).style.minWidth
+      const leftDay2 = (
+        items[2].querySelector('.regular-meetings-day') as HTMLElement
+      ).style.minWidth
+      expect(leftDay0).toBe(leftDay2)
+
+      const rightDay1 = (
+        items[1].querySelector('.regular-meetings-day') as HTMLElement
+      ).style.minWidth
+      const rightDay3 = (
+        items[3].querySelector('.regular-meetings-day') as HTMLElement
+      ).style.minWidth
+      expect(rightDay1).toBe(rightDay3)
+    }
+
+    // ヘルパー関数の戻り値検証
+    const style2col = getRegularMeetingsListInlineStyle(
+      {
+        fontSizeOffsetPt: -1.5,
+        letterSpacingEm: -0.03,
+        lineHeightOffset: 0.12,
+        columnGapMm: 6.5,
+      },
+      2,
+    )
+    expect(style2col).toEqual({
+      gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+      fontSize: 'calc(1em - 1.5pt)',
+      letterSpacing: '-0.030em',
+      lineHeight:
+        'calc(var(--block-lh-regularMeetings, var(--page-line-height, 1.32)) + 0.12)',
+      columnGap: '6.5mm',
+    })
+  })
+
+  it('⚙️ 微調整パネルの4スライダー・列間隔活性制御・リセット・デフォルト保存・標準に戻すが動作する', () => {
+    const view = render(<App />)
+    const pageNav = view.getByRole('navigation', { name: '編集ページ切替' })
+    fireEvent.click(within(pageNav).getByRole('button', { name: /裏表紙/ }))
+
+    // プレビューの「定例集会」ブロックをクリックして該当セクションを展開・表示する
+    const previewBox = view.container.querySelector(
+      '.preview-pane [data-page="page4"]',
+    ) as HTMLElement
+    fireEvent.click(
+      within(previewBox).getByTitle('クリックして「定例集会」を編集'),
+    )
+
+    const regularSection = view
+      .getByText('定例集会ボックス（下部固定枠）')
+      .closest('section') as HTMLElement
+    const toggleBtn = within(regularSection).getByTitle(
+      '定例集会ボックスの文字サイズ・字間・行間・列間隔を微調整',
+    )
+    fireEvent.click(toggleBtn)
+
+    const heading = within(regularSection).getByText(
+      '定例集会リストの調整（文字・字間・行間・列間隔）',
+    )
+    const card = heading.closest('.rounded-md') as HTMLElement
+
+    const fontSlider = within(card).getByLabelText(
+      /^フォントサイズ/,
+    ) as HTMLInputElement
+    const letterSlider = within(card).getByLabelText(/^字間/) as HTMLInputElement
+    const lineSlider = within(card).getByLabelText(/^行間/) as HTMLInputElement
+    const gapSlider = within(card).getByLabelText(/^列間隔/) as HTMLInputElement
+    const resetBtn = within(card).getByRole('button', {
+      name: 'リセット',
+    }) as HTMLButtonElement
+
+    // bounds 確認
+    expect(fontSlider.min).toBe(
+      String(REGULAR_MEETINGS_STYLE_BOUNDS.fontSizeOffsetPt.min),
+    )
+    expect(fontSlider.max).toBe(
+      String(REGULAR_MEETINGS_STYLE_BOUNDS.fontSizeOffsetPt.max),
+    )
+    expect(letterSlider.min).toBe(
+      String(REGULAR_MEETINGS_STYLE_BOUNDS.letterSpacingEm.min),
+    )
+    expect(letterSlider.max).toBe(
+      String(REGULAR_MEETINGS_STYLE_BOUNDS.letterSpacingEm.max),
+    )
+    expect(lineSlider.min).toBe(
+      String(REGULAR_MEETINGS_STYLE_BOUNDS.lineHeightOffset.min),
+    )
+    expect(lineSlider.max).toBe(
+      String(REGULAR_MEETINGS_STYLE_BOUNDS.lineHeightOffset.max),
+    )
+    expect(gapSlider.min).toBe(
+      String(REGULAR_MEETINGS_STYLE_BOUNDS.columnGapMm.min),
+    )
+    expect(gapSlider.max).toBe(
+      String(REGULAR_MEETINGS_STYLE_BOUNDS.columnGapMm.max),
+    )
+
+    // 1列時は列間隔スライダーが disabled
+    expect(gapSlider.disabled).toBe(true)
+    expect(resetBtn.disabled).toBe(true)
+
+    // 2列に切替えると列間隔スライダーが有効になる
+    fireEvent.click(
+      within(regularSection).getByRole('button', { name: '2列' }),
+    )
+    expect(gapSlider.disabled).toBe(false)
+
+    fireEvent.change(fontSlider, { target: { value: '-1.5' } })
+    fireEvent.change(letterSlider, { target: { value: '-0.03' } })
+    fireEvent.change(lineSlider, { target: { value: '-0.1' } })
+    fireEvent.change(gapSlider, { target: { value: '6.5' } })
+
+    expect(resetBtn.disabled).toBe(false)
+    expect(
+      toggleBtn.querySelector('span[title="標準値から微調整中"]'),
+    ).not.toBeNull()
+
+    const previewPage4 = view.container.querySelector(
+      '.preview-pane [data-page="page4"]',
+    ) as HTMLElement
+    const printPage4 = view.container.querySelector(
+      '.print-only [data-page="page4"]',
+    ) as HTMLElement
+    for (const pageEl of [previewPage4, printPage4]) {
+      const listEl = within(pageEl).getByTestId('regular-meetings-list')
+      expect(listEl.style.fontSize).toContain('calc(')
+      expect(listEl.style.letterSpacing).toBe('-0.030em')
+      expect(listEl.style.lineHeight).toContain('calc(')
+      expect(listEl.style.columnGap).toBe('6.5mm')
+    }
+
+    // リセットで既定値へ戻る
+    fireEvent.click(resetBtn)
+    expect(resetBtn.disabled).toBe(true)
+    expect(
+      toggleBtn.querySelector('span[title="標準値から微調整中"]'),
+    ).toBeNull()
+
+    // 再度変更してデフォルト保存
+    fireEvent.change(fontSlider, { target: { value: '-1.0' } })
+    fireEvent.change(letterSlider, { target: { value: '-0.02' } })
+    fireEvent.change(lineSlider, { target: { value: '-0.06' } })
+    fireEvent.change(gapSlider, { target: { value: '5.5' } })
+
+    fireEvent.click(within(card).getByRole('button', { name: 'デフォルト保存' }))
+    expect(within(card).getByText('保存完了 ✓')).toBeTruthy()
+    expect(within(card).getByText('基準設定済')).toBeTruthy()
+    expect(loadCustomDefaults().regularMeetingsStyle).toEqual({
+      fontSizeOffsetPt: -1,
+      letterSpacingEm: -0.02,
+      lineHeightOffset: -0.06,
+      columnGapMm: 5.5,
+    })
+
+    // 一時変更後、ページ調整の「標準に戻す」で保存済みデフォルト値へ戻る
+    fireEvent.change(fontSlider, { target: { value: '1.0' } })
+    const page4Panel = card.closest('.h-full') as HTMLElement
+    fireEvent.click(
+      within(page4Panel).getByTitle(
+        'ページ全体の基準文字サイズ・行間・間隔を調整',
+      ),
+    )
+    fireEvent.click(within(page4Panel).getByRole('button', { name: '標準に戻す' }))
+    expect(fontSlider.value).toBe('-1')
+
+    // 再マウント後も保存済みデフォルト値が反映される
+    cleanup()
+    sessionStorage.clear()
+    const reloaded = render(<App />)
+    const reloadedNav = reloaded.getByRole('navigation', {
+      name: '編集ページ切替',
+    })
+    fireEvent.click(within(reloadedNav).getByRole('button', { name: /裏表紙/ }))
+    const reloadedList = within(
+      reloaded.container.querySelector(
+        '.print-only [data-page="page4"]',
+      ) as HTMLElement,
+    ).getByTestId('regular-meetings-list')
+    expect(reloadedList.style.letterSpacing).toBe('-0.020em')
+    expect(createSamplePreset().page4.regularMeetingsStyle).toEqual({
+      fontSizeOffsetPt: -1,
+      letterSpacingEm: -0.02,
+      lineHeightOffset: -0.06,
+      columnGapMm: 5.5,
+    })
+  })
+
+  it('JSON保存・復元、旧JSON互換、空配列保持、範囲外クランプ、破損localStorage回復が安全に動作する', () => {
+    const doc = createFactorySamplePreset()
+    doc.page4.regularMeetings = [
+      ...doc.page4.regularMeetings,
+      { id: 'rm-4', name: '青年会', day: '第2日曜', time: '12:30' },
+    ]
+    doc.page4.regularMeetingsColumns = 2
+    doc.page4.regularMeetingsStyle = {
+      fontSizeOffsetPt: -1.2,
+      letterSpacingEm: -0.04,
+      lineHeightOffset: 0.08,
+      columnGapMm: 6.0,
+    }
+
+    const reparsed = parseBulletinJson(serializeBulletinJson(doc))
+    expect(reparsed.page4.regularMeetings).toHaveLength(4)
+    expect(reparsed.page4.regularMeetingsColumns).toBe(2)
+    expect(reparsed.page4.regularMeetingsStyle).toEqual({
+      fontSizeOffsetPt: -1.2,
+      letterSpacingEm: -0.04,
+      lineHeightOffset: 0.08,
+      columnGapMm: 6.0,
+    })
+
+    // 欠落フィールドのある旧JSONは既定値・既存3件に正規化される
+    const legacy = mergeWithPreset({
+      page4: {
+        nextWeek: { dateLabel: '1月10日' },
+      },
+    })
+    expect(legacy.page4.regularMeetings).toHaveLength(3)
+    expect(legacy.page4.regularMeetingsColumns).toBe(
+      DEFAULT_REGULAR_MEETINGS_COLUMNS,
+    )
+    expect(legacy.page4.regularMeetingsStyle).toEqual(
+      DEFAULT_REGULAR_MEETINGS_STYLE,
+    )
+
+    // 意図的な空配列はそのまま保持される
+    const emptyList = mergeWithPreset({
+      page4: {
+        regularMeetings: [],
+      },
+    })
+    expect(emptyList.page4.regularMeetings).toEqual([])
+
+    // 範囲外値はクランプされる
+    const clamped = mergeWithPreset({
+      page4: {
+        regularMeetingsColumns: 9 as unknown as 1 | 2,
+        regularMeetingsStyle: {
+          fontSizeOffsetPt: -20,
+          letterSpacingEm: 5,
+          lineHeightOffset: 9,
+          columnGapMm: 0.1,
+        } as RegularMeetingsStyle,
+      },
+    })
+    expect(clamped.page4.regularMeetingsColumns).toBe(1)
+    expect(clamped.page4.regularMeetingsStyle).toEqual({
+      fontSizeOffsetPt: -3.5,
+      letterSpacingEm: 0.1,
+      lineHeightOffset: 0.5,
+      columnGapMm: 1.0,
+    })
+
+    // 個別正規化ヘルパーの安全性確認
+    expect(normalizeRegularMeetingsColumns(2)).toBe(2)
+    expect(normalizeRegularMeetingsColumns('2')).toBe(2)
+    expect(normalizeRegularMeetingsColumns('1')).toBe(1)
+    expect(normalizeRegularMeetingsColumns('invalid')).toBe(1)
+    expect(normalizeRegularMeetingsStyle(null)).toEqual(
+      DEFAULT_REGULAR_MEETINGS_STYLE,
+    )
+    expect(
+      normalizeRegularMeetings([{ name: '臨時集会' }], []),
+    ).toEqual([{ id: 'rm-1', name: '臨時集会', day: '', time: '' }])
+
+    // 破損 / 範囲外 localStorage のサニタイズ確認
+    saveCustomDefaults({
+      version: 1,
+      regularMeetingsStyle: {
+        fontSizeOffsetPt: 99,
+        letterSpacingEm: -99,
+        lineHeightOffset: -99,
+        columnGapMm: 99,
+      },
+    })
+    expect(loadCustomDefaults().regularMeetingsStyle).toEqual({
+      fontSizeOffsetPt: 2.0,
+      letterSpacingEm: -0.1,
+      lineHeightOffset: -0.3,
+      columnGapMm: 12.0,
+    })
+
+    localStorage.setItem(
+      CUSTOM_DEFAULTS_STORAGE_KEY,
+      JSON.stringify({ version: 1, regularMeetingsStyle: 'corrupted' }),
+    )
+    expect(loadCustomDefaults().regularMeetingsStyle).toBeUndefined()
+  })
+
+  it('次週へ繰越では追加した定例集会・2列設定が維持され、スタイルは未保存時に現在値・保存済み時は保存デフォルト値を適用する', () => {
+    const doc = createFactorySamplePreset()
+    doc.page4.regularMeetings = [
+      ...doc.page4.regularMeetings,
+      { id: 'rm-4', name: '青年会', day: '第2日曜', time: '12:30' },
+    ]
+    doc.page4.regularMeetingsColumns = 2
+    doc.page4.regularMeetingsStyle = {
+      fontSizeOffsetPt: -1.4,
+      letterSpacingEm: -0.02,
+      lineHeightOffset: -0.04,
+      columnGapMm: 5.0,
+    }
+
+    const carriedWithoutDefault = carryOverToNextWeek(doc, { version: 1 })
+    expect(carriedWithoutDefault.page4.regularMeetings).toHaveLength(4)
+    expect(carriedWithoutDefault.page4.regularMeetingsColumns).toBe(2)
+    expect(carriedWithoutDefault.page4.regularMeetingsStyle).toEqual({
+      fontSizeOffsetPt: -1.4,
+      letterSpacingEm: -0.02,
+      lineHeightOffset: -0.04,
+      columnGapMm: 5.0,
+    })
+
+    const custom: CustomDefaultsStore = {
+      version: 1,
+      regularMeetingsStyle: {
+        fontSizeOffsetPt: -0.8,
+        letterSpacingEm: -0.01,
+        lineHeightOffset: 0,
+        columnGapMm: 4.5,
+      },
+    }
+    const carriedWithDefault = carryOverToNextWeek(doc, custom)
+    expect(carriedWithDefault.page4.regularMeetings).toHaveLength(4)
+    expect(carriedWithDefault.page4.regularMeetingsColumns).toBe(2)
+    expect(carriedWithDefault.page4.regularMeetingsStyle).toEqual({
+      fontSizeOffsetPt: -0.8,
+      letterSpacingEm: -0.01,
+      lineHeightOffset: 0,
+      columnGapMm: 4.5,
+    })
+  })
+})

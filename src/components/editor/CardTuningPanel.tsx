@@ -10,11 +10,14 @@ import type {
   OfferingLabelStyle,
   PageDensitySettings,
   PageKey,
+  RegularMeetingsColumns,
+  RegularMeetingsStyle,
   ServiceTitleStyle,
 } from '../../types/bulletin'
 import {
   BLOCK_OVERRIDE_BOUNDS,
   DEFAULT_NEXT_WEEK_HYMNS_PSALM_STYLE,
+  DEFAULT_REGULAR_MEETINGS_STYLE,
   DEFAULT_SERVICE_TITLE_STYLE,
   EFFECTIVE_BLOCK_LIMITS,
   getDefaultOfferingLabelStyle,
@@ -22,6 +25,7 @@ import {
   isOfferingLabelStyleModified,
   NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS,
   OFFERING_ITEM_LABEL_BOUNDS,
+  REGULAR_MEETINGS_STYLE_BOUNDS,
   resolveOfferingLabelStyle,
   SERVICE_TITLE_STYLE_BOUNDS,
 } from '../../utils/autoFit'
@@ -30,6 +34,7 @@ import {
   hasCustomBlockDefault,
   isBlockLayoutModified,
   isNextWeekHymnsPsalmStyleModifiedAgainstDefault,
+  isRegularMeetingsStyleModifiedAgainstDefault,
   isServiceTitleModifiedAgainstDefault,
 } from '../../utils/customDefaults'
 
@@ -577,6 +582,116 @@ export function NextWeekHymnsPsalmStyleEditor({
           max={NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.itemGapEm.max}
           step={NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS.itemGapEm.step}
           onChange={(v) => onChange({ ...style, itemGapEm: v })}
+        />
+      </div>
+    </div>
+  )
+}
+
+export function RegularMeetingsStyleEditor({
+  title,
+  style,
+  defaultStyle,
+  hasCustomDefault = false,
+  columns,
+  baseFontSizePt,
+  baseLineHeight,
+  onChange,
+  onSaveDefault,
+}: {
+  title: string
+  style: RegularMeetingsStyle
+  defaultStyle?: RegularMeetingsStyle
+  hasCustomDefault?: boolean
+  columns: RegularMeetingsColumns
+  baseFontSizePt: number
+  baseLineHeight: number
+  onChange: (next: RegularMeetingsStyle) => void
+  onSaveDefault?: (style: RegularMeetingsStyle) => void
+}) {
+  const base = defaultStyle ?? DEFAULT_REGULAR_MEETINGS_STYLE
+  const modified = isRegularMeetingsStyleModifiedAgainstDefault(style, base)
+  const deltaFont = roundTo(style.fontSizeOffsetPt - base.fontSizeOffsetPt, 1)
+  const deltaLetter = roundTo(style.letterSpacingEm - base.letterSpacingEm, 2)
+  const deltaLh = roundTo(style.lineHeightOffset - base.lineHeightOffset, 2)
+  const deltaGap = roundTo(style.columnGapMm - base.columnGapMm, 1)
+
+  const effectiveFontSizePt = roundTo(baseFontSizePt + style.fontSizeOffsetPt, 1)
+  const effectiveLineHeight = roundTo(baseLineHeight + style.lineHeightOffset, 2)
+
+  const letterBaseText =
+    Math.abs(style.letterSpacingEm) < 1e-6
+      ? '0.00 em'
+      : `${style.letterSpacingEm > 0 ? '+' : ''}${style.letterSpacingEm.toFixed(2)} em`
+  const letterDisplay = `${letterBaseText} (${formatSigned(deltaLetter, 2, '')})`
+  const gapDisplay =
+    columns === 2
+      ? `${style.columnGapMm.toFixed(1)} mm (${formatSigned(deltaGap, 1, '')})`
+      : `${style.columnGapMm.toFixed(1)} mm（2列時）`
+
+  return (
+    <div className="rounded-md border border-[var(--md-sys-outline-hairline)] bg-[var(--md-sys-color-surface-container-low)] p-2.5">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="text-[11px] font-semibold text-slate-700">{title}</span>
+          {hasCustomDefault && (
+            <span className="shrink-0 rounded bg-indigo-100 px-1.5 py-0.5 text-[9.5px] font-semibold text-indigo-700">
+              基準設定済
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5">
+          {onSaveDefault && (
+            <SaveDefaultButton onSave={() => onSaveDefault({ ...style })} />
+          )}
+          <button
+            type="button"
+            disabled={!modified}
+            onClick={() => onChange({ ...base })}
+            className="inline-flex cursor-pointer items-center gap-0.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100 disabled:cursor-default disabled:opacity-35"
+          >
+            <RotateCcw className="h-2.5 w-2.5" />
+            リセット
+          </button>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+        <SliderRow
+          label="フォントサイズ"
+          value={style.fontSizeOffsetPt}
+          display={`${effectiveFontSizePt.toFixed(1)}pt (${formatSigned(deltaFont, 1, '')})`}
+          min={REGULAR_MEETINGS_STYLE_BOUNDS.fontSizeOffsetPt.min}
+          max={REGULAR_MEETINGS_STYLE_BOUNDS.fontSizeOffsetPt.max}
+          step={REGULAR_MEETINGS_STYLE_BOUNDS.fontSizeOffsetPt.step}
+          onChange={(v) => onChange({ ...style, fontSizeOffsetPt: v })}
+        />
+        <SliderRow
+          label="字間"
+          value={style.letterSpacingEm}
+          display={letterDisplay}
+          min={REGULAR_MEETINGS_STYLE_BOUNDS.letterSpacingEm.min}
+          max={REGULAR_MEETINGS_STYLE_BOUNDS.letterSpacingEm.max}
+          step={REGULAR_MEETINGS_STYLE_BOUNDS.letterSpacingEm.step}
+          onChange={(v) => onChange({ ...style, letterSpacingEm: v })}
+        />
+        <SliderRow
+          label="行間"
+          value={style.lineHeightOffset}
+          display={`${effectiveLineHeight.toFixed(2)}× (${formatSigned(deltaLh, 2, '')})`}
+          min={REGULAR_MEETINGS_STYLE_BOUNDS.lineHeightOffset.min}
+          max={REGULAR_MEETINGS_STYLE_BOUNDS.lineHeightOffset.max}
+          step={REGULAR_MEETINGS_STYLE_BOUNDS.lineHeightOffset.step}
+          onChange={(v) => onChange({ ...style, lineHeightOffset: v })}
+        />
+        <SliderRow
+          label="列間隔"
+          value={style.columnGapMm}
+          display={gapDisplay}
+          min={REGULAR_MEETINGS_STYLE_BOUNDS.columnGapMm.min}
+          max={REGULAR_MEETINGS_STYLE_BOUNDS.columnGapMm.max}
+          step={REGULAR_MEETINGS_STYLE_BOUNDS.columnGapMm.step}
+          disabled={columns !== 2}
+          onChange={(v) => onChange({ ...style, columnGapMm: v })}
         />
       </div>
     </div>

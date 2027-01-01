@@ -7,10 +7,12 @@ import {
 import {
   cloneDefaultDensity,
   cloneDefaultNextWeekHymnsPsalmStyle,
+  cloneDefaultRegularMeetingsStyle,
   cloneDefaultServiceTitleStyle,
   DEFAULT_BOTTOM_NOTE_OFFSET_Y,
   DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM,
   DEFAULT_OFFERING_LONG_LABEL_SCALE_X,
+  DEFAULT_REGULAR_MEETINGS_COLUMNS,
 } from '../utils/autoFit'
 import {
   cloneDefaultChurchHeaderLayout,
@@ -21,6 +23,7 @@ import {
   getEffectiveLeaderLineDefault,
   getEffectiveNextWeekHymnsPsalmDefault,
   getEffectiveOfferingLongLabelDefault,
+  getEffectiveRegularMeetingsStyleDefault,
   getEffectiveServiceTitleDefault,
   loadCustomDefaults,
 } from '../utils/customDefaults'
@@ -509,6 +512,8 @@ export function createFactorySamplePreset(): BulletinDocument {
       ],
       regularMeetingsPosition: 'bottom',
       regularMeetingsLabelStyle: 'stacked',
+      regularMeetingsColumns: DEFAULT_REGULAR_MEETINGS_COLUMNS,
+      regularMeetingsStyle: cloneDefaultRegularMeetingsStyle(),
       serviceTitleStyle: cloneDefaultServiceTitleStyle(),
       nextWeekHymnsPsalmStyle: cloneDefaultNextWeekHymnsPsalmStyle(),
     },
@@ -566,6 +571,7 @@ export function createSamplePreset(
         store,
       ),
       nextWeekHymnsPsalmStyle: getEffectiveNextWeekHymnsPsalmDefault(store),
+      regularMeetingsStyle: getEffectiveRegularMeetingsStyleDefault(store),
     },
   }
 }

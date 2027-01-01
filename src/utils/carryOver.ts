@@ -13,6 +13,9 @@ import {
   cloneBlockOverrides,
   normalizeBottomNoteOffsetY,
   normalizeNextWeekHymnsPsalmStyle,
+  normalizeRegularMeetings,
+  normalizeRegularMeetingsColumns,
+  normalizeRegularMeetingsStyle,
   PAGE_BLOCK_SPECS,
 } from './autoFit'
 import {
@@ -20,6 +23,7 @@ import {
   getEffectiveLeaderLineDefault,
   getEffectiveNextWeekHymnsPsalmDefault,
   getEffectiveOfferingLongLabelDefault,
+  getEffectiveRegularMeetingsStyleDefault,
   getEffectiveServiceTitleDefault,
   hasCustomBlockDefault,
   hasCustomPageDefault,
@@ -610,6 +614,9 @@ export function carryOverToNextWeek(
   const nextP4HymnsPsalmStyle = store.nextWeekHymnsPsalmStyle
     ? getEffectiveNextWeekHymnsPsalmDefault(store)
     : normalizeNextWeekHymnsPsalmStyle(doc.page4.nextWeekHymnsPsalmStyle)
+  const nextP4RegularMeetingsStyle = store.regularMeetingsStyle
+    ? getEffectiveRegularMeetingsStyleDefault(store)
+    : normalizeRegularMeetingsStyle(doc.page4.regularMeetingsStyle)
 
   const nextPage1Base: Page1Data = {
     ...doc.page1,
@@ -766,6 +773,17 @@ export function carryOverToNextWeek(
       ...doc.page4,
       serviceTitleStyle: nextP4ServiceTitleStyle,
       nextWeekHymnsPsalmStyle: nextP4HymnsPsalmStyle,
+      regularMeetings: normalizeRegularMeetings(doc.page4.regularMeetings, []),
+      regularMeetingsPosition:
+        doc.page4.regularMeetingsPosition === 'top' ? 'top' : 'bottom',
+      regularMeetingsLabelStyle:
+        doc.page4.regularMeetingsLabelStyle === 'vertical'
+          ? 'vertical'
+          : 'stacked',
+      regularMeetingsColumns: normalizeRegularMeetingsColumns(
+        doc.page4.regularMeetingsColumns,
+      ),
+      regularMeetingsStyle: nextP4RegularMeetingsStyle,
       nextWeek: {
         dateLabel: formatMonthDay(followingDate),
         serviceTitle: '',

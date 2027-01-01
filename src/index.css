@@ -90,6 +90,49 @@
   overflow-x: clip;
 }
 
+/* Page 4 Regular Meetings box: strict CSS Grid alignment (1-col & 2-col row-major) */
+.regular-meetings-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.regular-meetings-list--2col {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.regular-meetings-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  column-gap: 0.35em;
+  min-width: 0;
+}
+
+.regular-meetings-bullet {
+  white-space: nowrap;
+}
+
+.regular-meetings-name {
+  min-width: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.regular-meetings-day {
+  text-align: right;
+  white-space: nowrap;
+  padding-left: 0.25em;
+}
+
+.regular-meetings-time {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  padding-left: 0.25em;
+}
+
 .bulletin-section-badge {
   display: inline-flex;
   align-items: center;
@@ -242,6 +285,37 @@
     flex-shrink: 0;
     box-sizing: border-box;
     overflow-x: clip;
+  }
+
+  .print-only .a5-page .regular-meetings-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .print-only .a5-page .regular-meetings-list--2col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .print-only .a5-page .regular-meetings-item {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: baseline;
+    column-gap: 0.35em;
+    min-width: 0;
+  }
+
+  .print-only .a5-page .regular-meetings-day {
+    text-align: right;
+    white-space: nowrap;
+    padding-left: 0.25em;
+  }
+
+  .print-only .a5-page .regular-meetings-time {
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    padding-left: 0.25em;
   }
 
   .preview-interactive-block {

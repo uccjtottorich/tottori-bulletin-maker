@@ -30,6 +30,9 @@ import {
   normalizeMeetingLetterSpacing,
   normalizeNextWeekHymnsPsalmStyle,
   normalizeOfferingLabelStyle,
+  normalizeRegularMeetings,
+  normalizeRegularMeetingsColumns,
+  normalizeRegularMeetingsStyle,
   ZERO_BLOCK_OFFSETS,
 } from './autoFit'
 import {
@@ -788,9 +791,24 @@ export function mergeWithPreset(partial: unknown): BulletinDocument {
       forWorship: Array.isArray(raw.page4?.forWorship)
         ? raw.page4.forWorship
         : base.page4.forWorship,
-      regularMeetings: Array.isArray(raw.page4?.regularMeetings)
-        ? raw.page4.regularMeetings
-        : base.page4.regularMeetings,
+      regularMeetings: normalizeRegularMeetings(
+        raw.page4?.regularMeetings,
+        base.page4.regularMeetings,
+      ),
+      regularMeetingsPosition:
+        raw.page4?.regularMeetingsPosition === 'top' ? 'top' : 'bottom',
+      regularMeetingsLabelStyle:
+        raw.page4?.regularMeetingsLabelStyle === 'vertical'
+          ? 'vertical'
+          : 'stacked',
+      regularMeetingsColumns: normalizeRegularMeetingsColumns(
+        raw.page4?.regularMeetingsColumns,
+        base.page4.regularMeetingsColumns,
+      ),
+      regularMeetingsStyle: normalizeRegularMeetingsStyle(
+        raw.page4?.regularMeetingsStyle,
+        base.page4.regularMeetingsStyle,
+      ),
     },
   }
 }

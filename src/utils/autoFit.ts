@@ -10,6 +10,9 @@ import type {
   PageDensitySettings,
   PageKey,
   PageMeasurement,
+  RegularMeeting,
+  RegularMeetingsColumns,
+  RegularMeetingsStyle,
 } from '../types/bulletin'
 
 export const BASE_FONT_SIZE_PT = 11.0
@@ -330,6 +333,218 @@ export function getNextWeekHymnsPsalmInlineStyle(
       ? { letterSpacing: `${style.letterSpacingEm.toFixed(3)}em` }
       : {}),
   }
+}
+
+export const DEFAULT_REGULAR_MEETINGS_COLUMNS: RegularMeetingsColumns = 1
+
+export const DEFAULT_REGULAR_MEETINGS_STYLE: RegularMeetingsStyle = {
+  fontSizeOffsetPt: 0,
+  letterSpacingEm: 0,
+  lineHeightOffset: 0,
+  columnGapMm: 4.0,
+}
+
+export const REGULAR_MEETINGS_STYLE_BOUNDS = {
+  fontSizeOffsetPt: { min: -3.5, max: 2.0, step: 0.1 },
+  letterSpacingEm: { min: -0.1, max: 0.1, step: 0.01 },
+  lineHeightOffset: { min: -0.3, max: 0.5, step: 0.02 },
+  columnGapMm: { min: 1.0, max: 12.0, step: 0.5 },
+} as const
+
+export function cloneDefaultRegularMeetingsStyle(): RegularMeetingsStyle {
+  return { ...DEFAULT_REGULAR_MEETINGS_STYLE }
+}
+
+export function normalizeRegularMeetingsColumns(
+  raw: unknown,
+  fallback: RegularMeetingsColumns = DEFAULT_REGULAR_MEETINGS_COLUMNS,
+): RegularMeetingsColumns {
+  if (raw === 2 || raw === '2') return 2
+  if (raw === 1 || raw === '1') return 1
+  return fallback
+}
+
+export function normalizeRegularMeetingsStyle(
+  raw: unknown,
+  fallback: RegularMeetingsStyle = DEFAULT_REGULAR_MEETINGS_STYLE,
+): RegularMeetingsStyle {
+  const safeFallback: RegularMeetingsStyle = {
+    fontSizeOffsetPt: roundTo(
+      clamp(
+        fallback.fontSizeOffsetPt,
+        REGULAR_MEETINGS_STYLE_BOUNDS.fontSizeOffsetPt.min,
+        REGULAR_MEETINGS_STYLE_BOUNDS.fontSizeOffsetPt.max,
+      ),
+      1,
+    ),
+    letterSpacingEm: roundTo(
+      clamp(
+        fallback.letterSpacingEm,
+        REGULAR_MEETINGS_STYLE_BOUNDS.letterSpacingEm.min,
+        REGULAR_MEETINGS_STYLE_BOUNDS.letterSpacingEm.max,
+      ),
+      2,
+    ),
+    lineHeightOffset: roundTo(
+      clamp(
+        fallback.lineHeightOffset,
+        REGULAR_MEETINGS_STYLE_BOUNDS.lineHeightOffset.min,
+        REGULAR_MEETINGS_STYLE_BOUNDS.lineHeightOffset.max,
+      ),
+      2,
+    ),
+    columnGapMm: roundTo(
+      clamp(
+        fallback.columnGapMm,
+        REGULAR_MEETINGS_STYLE_BOUNDS.columnGapMm.min,
+        REGULAR_MEETINGS_STYLE_BOUNDS.columnGapMm.max,
+      ),
+      1,
+    ),
+  }
+
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return safeFallback
+  }
+  const rec = raw as Partial<RegularMeetingsStyle>
+  return {
+    fontSizeOffsetPt:
+      typeof rec.fontSizeOffsetPt === 'number' &&
+      Number.isFinite(rec.fontSizeOffsetPt)
+        ? roundTo(
+            clamp(
+              rec.fontSizeOffsetPt,
+              REGULAR_MEETINGS_STYLE_BOUNDS.fontSizeOffsetPt.min,
+              REGULAR_MEETINGS_STYLE_BOUNDS.fontSizeOffsetPt.max,
+            ),
+            1,
+          )
+        : safeFallback.fontSizeOffsetPt,
+    letterSpacingEm:
+      typeof rec.letterSpacingEm === 'number' &&
+      Number.isFinite(rec.letterSpacingEm)
+        ? roundTo(
+            clamp(
+              rec.letterSpacingEm,
+              REGULAR_MEETINGS_STYLE_BOUNDS.letterSpacingEm.min,
+              REGULAR_MEETINGS_STYLE_BOUNDS.letterSpacingEm.max,
+            ),
+            2,
+          )
+        : safeFallback.letterSpacingEm,
+    lineHeightOffset:
+      typeof rec.lineHeightOffset === 'number' &&
+      Number.isFinite(rec.lineHeightOffset)
+        ? roundTo(
+            clamp(
+              rec.lineHeightOffset,
+              REGULAR_MEETINGS_STYLE_BOUNDS.lineHeightOffset.min,
+              REGULAR_MEETINGS_STYLE_BOUNDS.lineHeightOffset.max,
+            ),
+            2,
+          )
+        : safeFallback.lineHeightOffset,
+    columnGapMm:
+      typeof rec.columnGapMm === 'number' && Number.isFinite(rec.columnGapMm)
+        ? roundTo(
+            clamp(
+              rec.columnGapMm,
+              REGULAR_MEETINGS_STYLE_BOUNDS.columnGapMm.min,
+              REGULAR_MEETINGS_STYLE_BOUNDS.columnGapMm.max,
+            ),
+            1,
+          )
+        : safeFallback.columnGapMm,
+  }
+}
+
+export function normalizeRegularMeetings(
+  raw: unknown,
+  fallback: RegularMeeting[],
+): RegularMeeting[] {
+  if (!Array.isArray(raw)) {
+    return fallback.map((rm) => ({ ...rm }))
+  }
+  return raw.map((item, idx) => {
+    const rec =
+      item && typeof item === 'object' && !Array.isArray(item)
+        ? (item as Partial<RegularMeeting>)
+        : {}
+    return {
+      id: typeof rec.id === 'string' && rec.id ? rec.id : `rm-${idx + 1}`,
+      name: typeof rec.name === 'string' ? rec.name : '',
+      day: typeof rec.day === 'string' ? rec.day : '',
+      time: typeof rec.time === 'string' ? rec.time : '',
+    }
+  })
+}
+
+export function isRegularMeetingsStyleModified(
+  style: RegularMeetingsStyle,
+  baseline: RegularMeetingsStyle = DEFAULT_REGULAR_MEETINGS_STYLE,
+): boolean {
+  return (
+    Math.abs(style.fontSizeOffsetPt - baseline.fontSizeOffsetPt) > 1e-6 ||
+    Math.abs(style.letterSpacingEm - baseline.letterSpacingEm) > 1e-6 ||
+    Math.abs(style.lineHeightOffset - baseline.lineHeightOffset) > 1e-6 ||
+    Math.abs(style.columnGapMm - baseline.columnGapMm) > 1e-6
+  )
+}
+
+export function getRegularMeetingsListInlineStyle(
+  style: RegularMeetingsStyle,
+  columns: RegularMeetingsColumns,
+): CSSProperties {
+  const next: CSSProperties = {
+    gridTemplateColumns:
+      columns === 2 ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)',
+  }
+  if (Math.abs(style.fontSizeOffsetPt) > 1e-6) {
+    const sign = style.fontSizeOffsetPt > 0 ? '+' : '-'
+    next.fontSize = `calc(1em ${sign} ${Math.abs(style.fontSizeOffsetPt).toFixed(1)}pt)`
+  }
+  if (Math.abs(style.letterSpacingEm) > 1e-6) {
+    next.letterSpacing = `${style.letterSpacingEm.toFixed(3)}em`
+  }
+  if (Math.abs(style.lineHeightOffset) > 1e-6) {
+    const sign = style.lineHeightOffset > 0 ? '+' : '-'
+    next.lineHeight = `calc(var(--block-lh-regularMeetings, var(--page-line-height, 1.32)) ${sign} ${Math.abs(style.lineHeightOffset).toFixed(2)})`
+  }
+  if (columns === 2) {
+    next.columnGap = `${style.columnGapMm.toFixed(1)}mm`
+  }
+  return next
+}
+
+export function computeRegularMeetingsColumnTrackWidths(
+  items: RegularMeeting[],
+  columns: RegularMeetingsColumns,
+  letterSpacingEm = 0,
+  formatTime: (time: string) => string = (t) => t,
+): Array<{ dayMinWidthEm: number; timeMinWidthEm: number }> {
+  const groupCount = columns === 2 ? 2 : 1
+  const groups = Array.from({ length: groupCount }, () => ({
+    dayMinWidthEm: 0,
+    timeMinWidthEm: 0,
+  }))
+
+  const measure = (raw: string): number => {
+    const trimmed = raw.trim()
+    if (!trimmed) return 0
+    const w =
+      estimateTextWidthEm(trimmed) + Array.from(trimmed).length * letterSpacingEm
+    return roundTo(Math.max(0.5, w), 2)
+  }
+
+  items.forEach((rm, idx) => {
+    const g = groups[columns === 2 ? idx % 2 : 0]
+    const dayW = measure(rm.day)
+    const timeW = measure(formatTime(rm.time))
+    if (dayW > g.dayMinWidthEm) g.dayMinWidthEm = dayW
+    if (timeW > g.timeMinWidthEm) g.timeMinWidthEm = timeW
+  })
+
+  return groups
 }
 
 export function estimateTextWidthEm(text: string): number {

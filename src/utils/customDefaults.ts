@@ -6,6 +6,7 @@ import type {
   NextWeekHymnsPsalmStyle,
   PageDensitySettings,
   PageKey,
+  RegularMeetingsStyle,
   ServiceTitleStyle,
   ServiceTitleStyleKey,
 } from '../types/bulletin'
@@ -14,6 +15,7 @@ import {
   DEFAULT_NEXT_WEEK_HYMNS_PSALM_STYLE,
   DEFAULT_OFFERING_LONG_LABEL_LETTER_SPACING_EM,
   DEFAULT_OFFERING_LONG_LABEL_SCALE_X,
+  DEFAULT_REGULAR_MEETINGS_STYLE,
   DEFAULT_SERVICE_TITLE_STYLE,
   DENSITY_BOUNDS,
   EFFECTIVE_BLOCK_LIMITS,
@@ -23,6 +25,7 @@ import {
   NEXT_WEEK_HYMNS_PSALM_STYLE_BOUNDS,
   OFFERING_LONG_LABEL_BOUNDS,
   PAGE_BLOCK_SPECS,
+  REGULAR_MEETINGS_STYLE_BOUNDS,
   SERVICE_TITLE_STYLE_BOUNDS,
 } from './autoFit'
 import {
@@ -170,6 +173,59 @@ function sanitizeNextWeekHymnsPsalmStyle(
   }
 }
 
+function sanitizeRegularMeetingsStyle(
+  raw: unknown,
+): RegularMeetingsStyle | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const r = raw as Partial<RegularMeetingsStyle>
+  if (
+    typeof r.fontSizeOffsetPt !== 'number' ||
+    !Number.isFinite(r.fontSizeOffsetPt) ||
+    typeof r.letterSpacingEm !== 'number' ||
+    !Number.isFinite(r.letterSpacingEm) ||
+    typeof r.lineHeightOffset !== 'number' ||
+    !Number.isFinite(r.lineHeightOffset) ||
+    typeof r.columnGapMm !== 'number' ||
+    !Number.isFinite(r.columnGapMm)
+  ) {
+    return null
+  }
+  return {
+    fontSizeOffsetPt: roundTo(
+      clamp(
+        r.fontSizeOffsetPt,
+        REGULAR_MEETINGS_STYLE_BOUNDS.fontSizeOffsetPt.min,
+        REGULAR_MEETINGS_STYLE_BOUNDS.fontSizeOffsetPt.max,
+      ),
+      1,
+    ),
+    letterSpacingEm: roundTo(
+      clamp(
+        r.letterSpacingEm,
+        REGULAR_MEETINGS_STYLE_BOUNDS.letterSpacingEm.min,
+        REGULAR_MEETINGS_STYLE_BOUNDS.letterSpacingEm.max,
+      ),
+      2,
+    ),
+    lineHeightOffset: roundTo(
+      clamp(
+        r.lineHeightOffset,
+        REGULAR_MEETINGS_STYLE_BOUNDS.lineHeightOffset.min,
+        REGULAR_MEETINGS_STYLE_BOUNDS.lineHeightOffset.max,
+      ),
+      2,
+    ),
+    columnGapMm: roundTo(
+      clamp(
+        r.columnGapMm,
+        REGULAR_MEETINGS_STYLE_BOUNDS.columnGapMm.min,
+        REGULAR_MEETINGS_STYLE_BOUNDS.columnGapMm.max,
+      ),
+      1,
+    ),
+  }
+}
+
 function sanitizeLongLabelStyle(
   raw: unknown,
   bounds: {
@@ -282,6 +338,13 @@ export function loadCustomDefaults(): CustomDefaultsStore {
       store.nextWeekHymnsPsalmStyle = sanitizedNextWeekHymnsPsalm
     }
 
+    const sanitizedRegularMeetingsStyle = sanitizeRegularMeetingsStyle(
+      raw.regularMeetingsStyle,
+    )
+    if (sanitizedRegularMeetingsStyle) {
+      store.regularMeetingsStyle = sanitizedRegularMeetingsStyle
+    }
+
     if (
       raw.leaderLineStyle === 'none' ||
       raw.leaderLineStyle === 'dotted' ||
@@ -357,6 +420,7 @@ export function hasAnyCustomDefaults(store?: CustomDefaultsStore): boolean {
       (store.serviceTitleStyles &&
         Object.keys(store.serviceTitleStyles).length > 0) ||
       store.nextWeekHymnsPsalmStyle !== undefined ||
+      store.regularMeetingsStyle !== undefined ||
       store.leaderLineStyle !== undefined ||
       (store.longLabelOverrides &&
         Object.keys(store.longLabelOverrides).length > 0) ||
@@ -499,6 +563,26 @@ export function isNextWeekHymnsPsalmStyleModifiedAgainstDefault(
     style.scaleX !== def.scaleX ||
     Math.abs(style.letterSpacingEm - def.letterSpacingEm) > 1e-6 ||
     Math.abs(style.itemGapEm - def.itemGapEm) > 1e-6
+  )
+}
+
+export function getEffectiveRegularMeetingsStyleDefault(
+  store?: CustomDefaultsStore,
+): RegularMeetingsStyle {
+  return store?.regularMeetingsStyle
+    ? { ...store.regularMeetingsStyle }
+    : { ...DEFAULT_REGULAR_MEETINGS_STYLE }
+}
+
+export function isRegularMeetingsStyleModifiedAgainstDefault(
+  style: RegularMeetingsStyle,
+  def: RegularMeetingsStyle,
+): boolean {
+  return (
+    Math.abs(style.fontSizeOffsetPt - def.fontSizeOffsetPt) > 1e-6 ||
+    Math.abs(style.letterSpacingEm - def.letterSpacingEm) > 1e-6 ||
+    Math.abs(style.lineHeightOffset - def.lineHeightOffset) > 1e-6 ||
+    Math.abs(style.columnGapMm - def.columnGapMm) > 1e-6
   )
 }
 

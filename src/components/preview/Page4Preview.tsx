@@ -4,11 +4,15 @@ import type {
   PageKey,
 } from '../../types/bulletin'
 import {
+  computeRegularMeetingsColumnTrackWidths,
   DEFAULT_NEXT_WEEK_HYMNS_PSALM_STYLE,
   DEFAULT_SERVICE_TITLE_STYLE,
   getBlockContainerStyle,
   getNextWeekHymnsPsalmInlineStyle,
+  getRegularMeetingsListInlineStyle,
   getServiceTitleInlineStyle,
+  normalizeRegularMeetingsColumns,
+  normalizeRegularMeetingsStyle,
 } from '../../utils/autoFit'
 import {
   appendPageLabel,
@@ -48,6 +52,22 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
     regularMeetingsPosition = 'bottom',
     regularMeetingsLabelStyle = 'stacked',
   } = page4
+  const regularMeetingsColumns = normalizeRegularMeetingsColumns(
+    page4.regularMeetingsColumns,
+  )
+  const regularMeetingsStyle = normalizeRegularMeetingsStyle(
+    page4.regularMeetingsStyle,
+  )
+  const regularListStyle = getRegularMeetingsListInlineStyle(
+    regularMeetingsStyle,
+    regularMeetingsColumns,
+  )
+  const columnTrackWidths = computeRegularMeetingsColumnTrackWidths(
+    regularMeetings,
+    regularMeetingsColumns,
+    regularMeetingsStyle.letterSpacingEm,
+    formatFullwidthTime,
+  )
   const showMovedMeetingReports =
     doc.page3.meetingReportsPage === 4 && hasMeetingReportsContent(doc.page3)
 
@@ -92,19 +112,58 @@ export function Page4Preview({ doc, onSelectSection }: Page4PreviewProps) {
             </>
           )}
         </div>
-        <div className="flex flex-1 flex-col gap-0">
-          {regularMeetings.map((rm) => (
-            <div
-              key={rm.id}
-              className="grid grid-cols-[1fr_5em_minmax(5.2em,auto)] items-baseline gap-x-1.5"
-            >
-              <span className="whitespace-nowrap">● {rm.name}</span>
-              <span className="whitespace-nowrap">{rm.day}</span>
-              <span className="text-right tabular-nums whitespace-nowrap">
-                {formatFullwidthTime(rm.time)}
-              </span>
-            </div>
-          ))}
+        <div
+          data-testid="regular-meetings-list"
+          data-columns={String(regularMeetingsColumns)}
+          className={`regular-meetings-list flex-1 min-w-0 ${
+            regularMeetingsColumns === 2 ? 'regular-meetings-list--2col' : ''
+          }`}
+          style={regularListStyle}
+        >
+          {regularMeetings.map((rm, idx) => {
+            const track = columnTrackWidths[
+              regularMeetingsColumns === 2 ? idx % 2 : 0
+            ] ?? {
+              dayMinWidthEm: 0,
+              timeMinWidthEm: 0,
+            }
+            return (
+              <div
+                key={rm.id}
+                data-testid="regular-meetings-item"
+                className="regular-meetings-item"
+                style={{ gridTemplateColumns: 'auto minmax(0, 1fr) auto auto' }}
+              >
+                <span
+                  className="regular-meetings-bullet select-none"
+                  aria-hidden="true"
+                >
+                  ●
+                </span>
+                <span className="regular-meetings-name">{rm.name}</span>
+                <span
+                  className="regular-meetings-day"
+                  style={
+                    track.dayMinWidthEm > 0
+                      ? { minWidth: `${track.dayMinWidthEm.toFixed(2)}em` }
+                      : { paddingLeft: 0 }
+                  }
+                >
+                  {rm.day}
+                </span>
+                <span
+                  className="regular-meetings-time"
+                  style={
+                    track.timeMinWidthEm > 0
+                      ? { minWidth: `${track.timeMinWidthEm.toFixed(2)}em` }
+                      : { paddingLeft: 0 }
+                  }
+                >
+                  {formatFullwidthTime(rm.time)}
+                </span>
+              </div>
+            )
+          })}
         </div>
       </div>
     </div>

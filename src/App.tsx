@@ -50,6 +50,7 @@ import type {
   PageKey,
   PageMeasurement,
   PreviewMode,
+  RegularMeetingsStyle,
   ServiceTitleStyle,
   ServiceTitleStyleKey,
 } from './types/bulletin'
@@ -65,6 +66,7 @@ import {
   getBlockDefaultId,
   getEffectiveLeaderLineDefault,
   getEffectiveNextWeekHymnsPsalmDefault,
+  getEffectiveRegularMeetingsStyleDefault,
   getEffectiveServiceTitleDefault,
   hasAnyCustomDefaults,
   loadCustomDefaults,
@@ -405,6 +407,16 @@ export function App() {
       updateCustomDefaults((prev) => ({
         ...prev,
         nextWeekHymnsPsalmStyle: { ...style },
+      }))
+    },
+    [updateCustomDefaults],
+  )
+
+  const handleSaveRegularMeetingsStyleDefault = useCallback(
+    (style: RegularMeetingsStyle) => {
+      updateCustomDefaults((prev) => ({
+        ...prev,
+        regularMeetingsStyle: { ...style },
       }))
     },
     [updateCustomDefaults],
@@ -1484,6 +1496,9 @@ export function App() {
                   onSaveNextWeekHymnsPsalmStyleDefault={
                     handleSaveNextWeekHymnsPsalmStyleDefault
                   }
+                  onSaveRegularMeetingsStyleDefault={
+                    handleSaveRegularMeetingsStyleDefault
+                  }
                   onBeforeBulkChange={handleBeforeBulkChange}
                   highlightedSection={highlightedSection}
                   expandRequest={expandRequest}
@@ -1518,6 +1533,18 @@ export function App() {
                           ...prev.page4,
                           nextWeekHymnsPsalmStyle:
                             getEffectiveNextWeekHymnsPsalmDefault(
+                              customDefaults,
+                            ),
+                        },
+                      }))
+                    }
+                    onRegularMeetingsStyleReset={() =>
+                      setDoc((prev) => ({
+                        ...prev,
+                        page4: {
+                          ...prev.page4,
+                          regularMeetingsStyle:
+                            getEffectiveRegularMeetingsStyleDefault(
                               customDefaults,
                             ),
                         },
